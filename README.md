@@ -84,6 +84,10 @@ ctest --test-dir build -C Release --output-on-failure
 
 You need Visual Studio 2022 or newer with the C++ desktop workload and CMake 3.24 or newer. The VISE SDK is downloaded and verified automatically. See [building from source](documentation/building.md).
 
+## Community
+
+Join the [Veyron community on Fluxer](https://fluxer.gg/JafHQNAH) for help, feedback and updates.
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) first. Veyron is for offline story mode only, so online features will not be accepted.
