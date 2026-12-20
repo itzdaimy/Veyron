@@ -3,7 +3,7 @@
 
 namespace veyron::ui {
 
-static void wordmark(Drawing d) noexcept
+void wordmark(Drawing d) noexcept
 {
     d.x += 21 * d.scale;
     d.y += 25 * d.scale;
@@ -60,9 +60,8 @@ void Banner::draw(const Drawing& d) noexcept
 {
     constexpr Color night{0.105f, 0.094f, 0.17f};
     if (draw_image(d))
-        d.gradient(0, 0, 252, header_height, night.alpha(0.55f), night.alpha(0));
-    else
-        d.gradient(0, 0, width, header_height, night, {0.26f, 0.16f, 0.28f});
+        return;
+    d.gradient(0, 0, width, header_height, night, {0.26f, 0.16f, 0.28f});
     wordmark(d);
 }
 

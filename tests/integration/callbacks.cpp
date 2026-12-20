@@ -1,5 +1,7 @@
 #include "input/gamepad.hpp"
 #include "platform/platform.hpp"
+#include "vise/controls.hpp"
+#include "../gameplay/world.hpp"
 
 #include <vise_game.hpp>
 #include <vise_natives.hpp>
@@ -26,9 +28,7 @@ namespace {
 bool foreground = true;
 std::uint64_t clock_ms = 1000;
 bool menu_open = false;
-bool pad_failure = false;
 bool in_tick = false;
-std::set<std::pair<int, unsigned>> disabled;
 std::string_view missing;
 std::string_view build = "1.0.2.1";
 vise_tick_fn tick{};
@@ -41,6 +41,12 @@ int polls = 0;
 bool reading_controller = false;
 std::string screen;
 std::filesystem::path preferences;
+test::World world;
+std::set<std::uint32_t> disabled[3];
+bool fail_controls = false;
+bool bridge_available = true;
+bool pad_blocked = false;
+std::set<int> blocked_keys;
 
 vise_host_api_v1 make_host()
 {
@@ -56,21 +62,20 @@ vise_host_api_v1 make_host()
         target->build = vise::view(build);
         return VISE_OK;
     };
-    host.resolve_native_name = [](void*, vise_str_view_t name, uint64_t* hash) {
-        CHECK(vise::view(name) == "PAD::DISABLE_CONTROL_ACTION");
-        *hash = vise::natives::PAD::DISABLE_CONTROL_ACTION;
-        return VISE_OK;
-    };
     host.is_menu_open = [](void*, int32_t* open) {
         *open = menu_open;
         return VISE_OK;
     };
     host.invoke_native = [](void*, uint64_t hash, vise_native_ctx_v1* call) {
-        CHECK(in_tick && hash == vise::natives::PAD::DISABLE_CONTROL_ACTION);
-        CHECK(call->arg_count == 3 && call->args[2] == 1);
-        CHECK(call->args[0] == 0 || call->args[0] == 2);
-        CHECK(disabled.emplace(static_cast<int>(call->args[0]), static_cast<unsigned>(call->args[1])).second);
-        return pad_failure ? VISE_ERR_UNAVAILABLE : VISE_OK;
+        CHECK(in_tick);
+        if (hash == vise::natives::PAD::DISABLE_CONTROL_ACTION) {
+            CHECK(call->arg_count == 3 && call->args[2] == 1);
+            const auto group = call->args[0];
+            CHECK(group == 0 || group == 2);
+            CHECK(disabled[group].insert(static_cast<std::uint32_t>(call->args[1])).second);
+            return fail_controls ? VISE_ERR_UNAVAILABLE : VISE_OK;
+        }
+        return world.invoke(hash, *call);
     };
     host.register_tick = [](void*, vise_tick_fn fn, void*, vise_handle_t* handle) {
         tick = fn;
@@ -129,22 +134,41 @@ void render(bool visible)
     CHECK(visible ? rectangles > 0 && labels > 0 : rectangles == 0 && labels == 0);
 }
 
-void step(bool capture, bool closing = false)
+void step(bool visible)
 {
-    disabled.clear();
+    const auto previous_polls = polls;
+    pad_blocked = false;
+    blocked_keys.clear();
+    for (auto& actions : disabled)
+        actions.clear();
     in_tick = true;
     tick(nullptr, 1.0 / 60.0);
     in_tick = false;
-    if (capture) {
-        for (auto action : {"INPUT_MOVE_LR", "INPUT_LOOK_UD", "INPUT_ATTACK", "INPUT_VEH_BRAKE",
-                            "INPUT_VEH_ACCELERATE", "INPUT_VEH_MOVE_LR", "INPUT_VEH_EXIT"}) {
-            for (int group : {0, 2})
-                CHECK(disabled.contains({group, vise::game::joaat32(action)}));
-        }
+    const bool captured = bridge_available && polls != previous_polls;
+    CHECK(pad_blocked == captured);
+    if (captured) {
+        const std::set<int> menu_keys{VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+        CHECK(blocked_keys == menu_keys);
     } else {
-        CHECK(disabled.empty());
+        CHECK(blocked_keys.empty());
     }
-    render(capture && !closing);
+    if (polls == previous_polls) {
+        CHECK(!visible && disabled[0].empty() && disabled[2].empty());
+    } else if (fail_controls) {
+        CHECK(disabled[0].size() == 1 && disabled[2].empty());
+    } else {
+        CHECK(disabled[0] == disabled[2]);
+        for (auto name : {"INPUT_PHONE", "INPUT_HUD_SPECIAL", "INPUT_VEH_RADIO_WHEEL",
+                          "INPUT_DETONATE", "INPUT_JUMP", "INPUT_DUCK", "INPUT_VEH_HANDBRAKE",
+                          "INPUT_GAME_MENU_UP", "INPUT_GAME_MENU_DOWN", "INPUT_GAME_MENU_LEFT",
+                          "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_ACCEPT", "INPUT_GAME_MENU_CANCEL"})
+            CHECK(disabled[0].contains(vise::game::joaat32(name)));
+        for (auto name : {"INPUT_MOVE_LR", "INPUT_MOVE_UD", "INPUT_LOOK_LR", "INPUT_LOOK_UD",
+                          "INPUT_SPRINT", "INPUT_ATTACK", "INPUT_AIM", "INPUT_VEH_MOVE_LR",
+                          "INPUT_VEH_ACCELERATE", "INPUT_VEH_BRAKE", "INPUT_VEH_EXIT", "INPUT_COVER"})
+            CHECK(!disabled[0].contains(vise::game::joaat32(name)));
+    }
+    render(visible);
 }
 
 void toggle()
@@ -153,9 +177,110 @@ void toggle()
     key(nullptr, VK_F3, 0, 0);
 }
 
+void press(unsigned vk)
+{
+    key(nullptr, vk, 1, 0);
+    key(nullptr, vk, 0, 0);
+    step(true);
+}
+
+void test_tools()
+{
+    toggle();
+    step(true);
+    const auto saved_at = std::filesystem::last_write_time(preferences);
+    CHECK(screen.find("Player") != std::string::npos && world.calls == 0);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Repair vehicle") != std::string::npos && world.calls == 0);
+    press(VK_RETURN);
+    CHECK(screen.find("Enter a vehicle") != std::string::npos && !world.repairs);
+    world.in_vehicle = true;
+    world.exists = false;
+    press(VK_RETURN);
+    CHECK(!world.repairs);
+    world.exists = true;
+    press(VK_RETURN);
+    CHECK(screen.find("Vehicle repaired") != std::string::npos);
+    key(nullptr, VK_RETURN, 1, VISE_KEY_MOD_REPEAT);
+    step(true);
+    CHECK(world.repairs == 1 && world.tyres == 255 && world.health == 3);
+    press(VK_BACK);
+    CHECK(screen.find("2  /  6") != std::string::npos);
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("Vehicle repaired") == std::string::npos);
+    world.mission = true;
+    press(VK_RETURN);
+    CHECK(screen.find("Free roam only") != std::string::npos && !world.clears);
+    world.mission = false;
+    world.alive = false;
+    press(VK_RETURN);
+    CHECK(screen.find("Player unavailable") != std::string::npos && !world.clears);
+    world.alive = true;
+    world.failure = vise::natives::PLAYER::CLEAR_PLAYER_WANTED_LEVEL;
+    press(VK_RETURN);
+    CHECK(screen.find("Unavailable") != std::string::npos && !world.clears);
+    world.failure = 0;
+    press(VK_RETURN);
+    CHECK(screen.find("Checking heat") != std::string::npos && world.wanted == 0);
+    clock_ms += 500;
+    step(true);
+    CHECK(screen.find("Heat clear unavailable") != std::string::npos);
+    press(VK_RETURN);
+    CHECK(screen.find("Checking heat") != std::string::npos && world.clears == 1);
+    press(VK_BACK);
+    const int calls = world.calls;
+    clock_ms += 500;
+    step(true);
+    CHECK(world.calls == calls);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("12:00") != std::string::npos);
+    for (int i = 0; i < 12; ++i)
+        press(VK_RIGHT);
+    CHECK(screen.find("00:00") != std::string::npos && !world.changes);
+    pad = {5, veyron::Prompts::playstation};
+    step(true);
+    pad.x = -32767;
+    step(true);
+    CHECK(screen.find("23:00") != std::string::npos && !world.changes);
+    pad.x = 0;
+    pad.select = true;
+    step(true);
+    step(true);
+    CHECK(screen.find("Time set") != std::string::npos && world.changes == 1 && world.hour == 23);
+    pad = {};
+    step(true);
+    press(VK_RIGHT);
+    CHECK(screen.find("Time set") == std::string::npos && world.changes == 1);
+    world.apply = false;
+    press(VK_RETURN);
+    CHECK(screen.find("Could not confirm") != std::string::npos);
+    world.apply = true;
+    press(VK_BACK);
+    CHECK(screen.find("3  /  6") != std::string::npos);
+    toggle();
+    step(false);
+    CHECK(std::filesystem::last_write_time(preferences) == saved_at);
+}
+
 }
 
 namespace veyron {
+MenuButtons menu_buttons() noexcept
+{
+    if (!bridge_available)
+        return {};
+    return {
+        [](std::uint32_t flags) {
+            CHECK(in_tick && flags == VH_BLOCK_PAD_NAV && !pad_blocked);
+            pad_blocked = true;
+        },
+        [](int vk) { CHECK(in_tick && blocked_keys.insert(vk).second); }
+    };
+}
 std::filesystem::path settings_path() { return preferences; }
 bool focused() noexcept { return foreground; }
 std::uint64_t now_ms() noexcept { return clock_ms; }
@@ -220,6 +345,22 @@ int main()
     step(false);
     CHECK(!reading_controller);
 
+    pad = {1, veyron::Prompts::playstation};
+    toggle();
+    step(true);
+    pad.y = -32767;
+    step(true);
+    CHECK(screen.find("6  /  6") != std::string::npos);
+    step(true);
+    pad = {};
+    fail_controls = true;
+    press(VK_DOWN);
+    CHECK(screen.find("1  /  6") != std::string::npos);
+    fail_controls = false;
+    step(true);
+    toggle();
+    step(false);
+
     toggle();
     step(true);
     menu_open = true;
@@ -259,25 +400,20 @@ int main()
     hud(nullptr, nullptr);
     step(false);
 
-    toggle();
-    pad_failure = true;
-    disabled.clear();
-    in_tick = true;
-    tick(nullptr, 0.016);
-    in_tick = false;
-    CHECK(disabled.size() == 1);
-    pad_failure = false;
-    step(false);
-
     pad = {1, veyron::Prompts::xbox, 0, 0, true};
     toggle();
     step(true);
-    CHECK(screen.find("Settings") != std::string::npos && screen.find("Controls") != std::string::npos);
+    CHECK(screen.find("Settings") != std::string::npos && screen.find("Vehicle") != std::string::npos);
     CHECK(screen.find("A\n") != std::string::npos);
     step(true);
     CHECK(screen.find("Settings") != std::string::npos);
     pad.select = false;
-    step(true);
+    for (int i = 0; i < 3; ++i) {
+        pad.y = 32767;
+        step(true);
+        pad.y = 0;
+        step(true);
+    }
     pad.select = true;
     step(true);
     step(true);
@@ -326,7 +462,7 @@ int main()
     pad.back = false;
     step(true);
     pad.back = true;
-    step(true, true);
+    step(false);
     step(false);
     pad = {3, veyron::Prompts::nintendo};
     toggle();
@@ -336,7 +472,7 @@ int main()
     step(true);
     pad.y = 0;
     pad.select = true;
-    step(true, true);
+    step(false);
     step(false);
 
     pad = {1, veyron::Prompts::xbox, 0, 32767};
@@ -344,6 +480,15 @@ int main()
     step(true);
     clock_ms += 400;
     step(true);
+    CHECK(screen.find("1  /  6") != std::string::npos);
+    pad.y = 0;
+    step(true);
+    for (int i = 0; i < 3; ++i) {
+        pad.y = 32767;
+        step(true);
+        pad.y = 0;
+        step(true);
+    }
     pad.select = true;
     step(true);
     CHECK(screen.find("UI scale") != std::string::npos);
@@ -354,18 +499,15 @@ int main()
     pad.back = false;
     step(true);
     pad.back = true;
-    step(true, true);
+    step(false);
     step(false);
 
     pad = {};
-    const auto press = [](unsigned vk) {
-        key(nullptr, vk, 1, 0);
-        key(nullptr, vk, 0, 0);
-        step(true);
-    };
+    test_tools();
     toggle();
     step(true);
-    press(VK_DOWN);
+    press(VK_UP);
+    press(VK_UP);
     press(VK_RETURN);
     CHECK(screen.find("Navigate") != std::string::npos);
     CHECK(screen.find("Open menu") != std::string::npos);
@@ -387,10 +529,14 @@ int main()
     vise_plugin_shutdown(&host);
     CHECK(!reading_controller);
     CHECK(!tick && !key && !hud);
+    bridge_available = false;
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     toggle();
     step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("105%") != std::string::npos && screen.find("90%") != std::string::npos);
     press(VK_UP);
@@ -406,6 +552,9 @@ int main()
     step(false);
     toggle();
     step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("100%") != std::string::npos && screen.find("95%") != std::string::npos);
     const auto locked = CreateFileW(preferences.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -427,6 +576,9 @@ int main()
     step(false);
     toggle();
     step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("110%") != std::string::npos);
     vise_plugin_shutdown(&host);

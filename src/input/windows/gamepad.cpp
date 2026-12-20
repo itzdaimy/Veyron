@@ -41,27 +41,37 @@ struct SdlApi {
     SDL_Gamepad* (*find)(std::uint32_t) = resolve<decltype(find)>("SDL_GetGamepadFromID");
     const char* (*name)(std::uint32_t) = resolve<decltype(name)>("SDL_GetJoystickNameForID");
     bool (*button)(SDL_Gamepad*, int) = resolve<decltype(button)>("SDL_GetGamepadButton");
-    std::int16_t (*axis)(SDL_Gamepad*, int) = resolve<decltype(axis)>("SDL_GetGamepadAxis");
     int (*label)(SDL_Gamepad*, int) = resolve<decltype(label)>("SDL_GetGamepadButtonLabel");
 
-    Gamepad read() const noexcept
+    std::uint32_t active = 0;
+    std::uint64_t retry_at = 0;
+
+    Gamepad read(std::uint64_t now) noexcept
     {
-        if (!lock || !unlock || !list || !release || !find || !name || !button || !axis)
+        if (now < retry_at || !lock || !unlock || !list || !release || !find || !name || !button)
             return {};
 
         Gamepad pad;
         lock();
-        int count = 0;
-        auto* ids = list(&count);
-        for (int i = 0; ids && i < count; ++i) {
-            auto* device = find(ids[i]);
-            const auto* device_name = name(ids[i]);
-            if (!device || (device_name && std::string_view(device_name) == "VISE Virtual Controller"))
-                continue;
-
-            pad.id = ids[i];
-            pad.x = axis(device, 0);
-            pad.y = axis(device, 1);
+        auto* device = active ? find(active) : nullptr;
+        if (!device) {
+            active = 0;
+            int count = 0;
+            auto* ids = list(&count);
+            for (int i = 0; ids && i < count; ++i) {
+                const auto* device_name = name(ids[i]);
+                if (device_name && std::string_view(device_name) == "VISE Virtual Controller")
+                    continue;
+                device = find(ids[i]);
+                if (device) {
+                    active = ids[i];
+                    break;
+                }
+            }
+            release(ids);
+        }
+        if (device) {
+            pad.id = active;
             pad.select = button(device, south);
             pad.back = button(device, east);
             apply_dpad(pad, button(device, dpad_up), button(device, dpad_down),
@@ -72,9 +82,9 @@ struct SdlApi {
                 case label_b: pad.prompts = Prompts::nintendo; break;
                 }
             }
-            break;
+        } else {
+            retry_at = now + 500;
         }
-        release(ids);
         unlock();
         return pad;
     }
@@ -95,8 +105,6 @@ Gamepad read_xinput() noexcept
         const auto& input = state.Gamepad;
         Gamepad pad;
         pad.id = (1ULL << 32) + i;
-        pad.x = input.sThumbLX;
-        pad.y = -input.sThumbLY;
         pad.select = (input.wButtons & XINPUT_GAMEPAD_A) != 0;
         pad.back = (input.wButtons & XINPUT_GAMEPAD_B) != 0;
         apply_dpad(pad, input.wButtons & XINPUT_GAMEPAD_DPAD_UP, input.wButtons & XINPUT_GAMEPAD_DPAD_DOWN,
@@ -110,11 +118,14 @@ Gamepad read_xinput() noexcept
 
 Gamepad read_gamepad() noexcept
 {
-    if (auto pad = dualsense.poll(now_ms()); pad.id)
+    const auto now = now_ms();
+    if (auto pad = dualsense.poll(now); pad.id)
         return pad;
     if (auto module = GetModuleHandleW(L"SDL3.dll")) {
-        static const SdlApi sdl{module};
-        if (auto pad = sdl.read(); pad.id)
+        static SdlApi sdl{module};
+        if (sdl.module != module)
+            sdl = SdlApi{module};
+        if (auto pad = sdl.read(now); pad.id)
             return pad;
     }
     return read_xinput();

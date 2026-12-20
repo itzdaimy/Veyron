@@ -1,4 +1,5 @@
 #include "controls.hpp"
+#include "gameplay/tools.hpp"
 #include "input/dualsense.hpp"
 #include "input/gamepad.hpp"
 #include "menu/overlay.hpp"
@@ -24,7 +25,10 @@ struct Session {
     bool offline = false;
     bool first_tick = true;
     veyron::Menu menu;
+    veyron::Gameplay gameplay;
     veyron::Navigation navigation;
+    veyron::MenuButtons buttons;
+    bool warned_controls = false;
     std::uint64_t pad_id = 0;
     bool polling = false;
     std::uint64_t save_at = 0;
@@ -36,7 +40,7 @@ std::atomic<veyron::Menu> display{};
 veyron::Overlay overlay;
 std::atomic<Action> keyboard{Action::none};
 std::atomic<std::uint64_t> last_frame{0};
-std::atomic<std::uint64_t> last_capture{0};
+std::atomic<std::uint64_t> last_tick{0};
 constexpr std::uint64_t frame_timeout_ms = 500;
 
 void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t modifiers)
@@ -72,7 +76,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
     }
 
     const auto state = panel.load();
-    const auto capture = last_capture.load();
+    const auto tick_time = last_tick.load();
     const auto now = veyron::now_ms();
     const auto previous = last_frame.exchange(now);
     if (state == Panel::closed) {
@@ -80,7 +84,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
         return;
     }
     if (!veyron::focused() || (previous && now - previous > frame_timeout_ms) ||
-        (state == Panel::visible && now - capture > frame_timeout_ms)) {
+        (state == Panel::visible && now - tick_time > frame_timeout_ms)) {
         panel = Panel::closed;
         overlay.hide(*draw);
         return;
@@ -118,7 +122,16 @@ bool navigate(bool opening)
         menu.prompts = pad.prompts;
 
     const auto previous = menu.preferences;
-    const bool keep_open = menu.handle(key != Action::none ? key : controller);
+    const auto action = key != Action::none ? key : controller;
+    const auto tool = menu.selected_tool();
+    if (action == Action::back || panel != Panel::visible)
+        session.gameplay.cancel();
+    else if (session.gameplay.pending())
+        menu.result = session.gameplay.update(session.host, veyron::now_ms());
+    else if (action == Action::select && tool != veyron::Tool::none)
+        menu.result = session.gameplay.run(session.host, tool, menu.hour, veyron::now_ms());
+    menu.heat_progress = static_cast<std::uint8_t>(session.gameplay.progress());
+    const bool keep_open = menu.handle(action);
     if (menu.preferences != previous)
         session.save_at = veyron::now_ms() + 350;
     display = menu;
@@ -135,17 +148,16 @@ void update_panel()
         return;
     }
 
-    if (veyron::suppress_controls(session.host) != VISE_OK) {
-        panel = Panel::closed;
-        session.host.log(VISE_LOG_ERROR, "Veyron: PAD control suppression failed, closing panel");
-        return;
+    session.buttons.capture();
+    if (veyron::suppress_menu_actions(session.host) != VISE_OK && !session.warned_controls) {
+        session.warned_controls = true;
+        session.host.log(VISE_LOG_WARN, "Veyron: some menu inputs may also trigger game actions");
     }
-
     if (!navigate(panel == Panel::requested)) {
         panel = Panel::closed;
         return;
     }
-    last_capture = veyron::now_ms();
+    last_tick = veyron::now_ms();
     Panel pending = Panel::requested;
     if (panel.compare_exchange_strong(pending, Panel::visible))
         session.host.log(VISE_LOG_INFO, "Veyron: menu opened");
@@ -174,6 +186,7 @@ void VISE_CALL on_tick(void*, double)
     if (panel != Panel::closed)
         update_panel();
     if (panel == Panel::closed && session.polling) {
+        session.gameplay.cancel();
         veyron::release_gamepad();
         session.polling = false;
     }
@@ -195,7 +208,7 @@ void stop()
     save_changes();
     overlay = {};
     last_frame = 0;
-    last_capture = 0;
+    last_tick = 0;
     session = {};
 }
 
@@ -218,17 +231,12 @@ vise_status_t start(vise::Host host)
             host.log(VISE_LOG_ERROR, "Veyron: expected GTA VI build 1.0.2.1");
             return VISE_ERR_NOT_SUPPORTED;
         }
-        std::uint64_t hash = 0;
-        if (host.resolve_native_name("PAD::DISABLE_CONTROL_ACTION", &hash) != VISE_OK ||
-            hash != vise::natives::PAD::DISABLE_CONTROL_ACTION) {
-            host.log(VISE_LOG_ERROR, "Veyron: PAD::DISABLE_CONTROL_ACTION unavailable");
-            return VISE_ERR_NOT_SUPPORTED;
-        }
     }
 
     if (auto result = host.register_tick(on_tick, nullptr, &session.tick); result != VISE_OK)
         return result;
     if (!session.offline) {
+        session.buttons = veyron::menu_buttons();
         try {
             const auto directory = veyron::settings_path().parent_path();
             if (!directory.empty())

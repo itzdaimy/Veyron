@@ -7,10 +7,8 @@ Gamepad decode_dualsense(std::span<const std::uint8_t> report) noexcept
     if (report.empty())
         return {};
 
-    std::size_t stick = 1;
     std::size_t buttons = 0;
     if (report[0] == 0x31 && report.size() == 78) {
-        stick = 2;
         buttons = 9;
     } else if (report[0] == 0x01 && report.size() == 64) {
         buttons = 8;
@@ -30,9 +28,6 @@ Gamepad decode_dualsense(std::span<const std::uint8_t> report) noexcept
         constexpr int vertical[] = {-1, -1, 0, 1, 1, 1, 0, -1};
         pad.x = horizontal[hat] * 32767;
         pad.y = vertical[hat] * 32767;
-    } else {
-        pad.x = (report[stick] - 128) * 256;
-        pad.y = (report[stick + 1] - 128) * 256;
     }
     return pad;
 }

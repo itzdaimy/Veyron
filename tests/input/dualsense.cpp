@@ -36,14 +36,18 @@ int main()
 
     std::array<std::uint8_t, 78> bluetooth{0x31, 0xA0, 128, 255, 128, 128, 0, 0, 0, 0x28};
     auto pad = decode_dualsense(bluetooth);
-    CHECK(pad.select && !pad.back && !pad.x && pad.y > 30000);
+    CHECK(pad.select && !pad.back && !pad.x && !pad.y);
     bluetooth[9] = 0x46;
     pad = decode_dualsense(bluetooth);
     CHECK(!pad.select && pad.back && pad.x < -30000 && !pad.y);
 
     const std::array<std::uint8_t, 10> basic{1, 0, 128, 128, 128, 0x28, 0, 0, 0x48, 0};
     pad = decode_dualsense(basic);
-    CHECK(pad.select && !pad.back && pad.x < -30000 && !pad.y);
+    CHECK(pad.select && !pad.back && !pad.x && !pad.y);
+    usb[1] = 255;
+    usb[2] = 0;
+    usb[8] = 8;
+    CHECK(nav.poll(decode_dualsense(usb), 550) == Action::none);
     bluetooth.fill(0);
     std::copy(basic.begin(), basic.end(), bluetooth.begin());
     CHECK(decode_dualsense(bluetooth).select);

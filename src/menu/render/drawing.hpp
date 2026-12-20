@@ -67,16 +67,17 @@ struct Drawing {
     void arc(float cx, float cy, float radius, float from, float to, Color c, float weight = 2) const noexcept
     {
         const int segments = radius > 5 ? 20 : 10;
-        const float overlap = (0.25f * weight + 0.6f) / (radius * (to - from) / segments);
-        float px = cx + radius * std::cos(from);
-        float py = cy + radius * std::sin(from);
-        for (int i = 1; i <= segments; ++i) {
-            const float angle = from + (to - from) * i / segments;
-            const float nx = cx + radius * std::cos(angle);
-            const float ny = cy + radius * std::sin(angle);
+        const float step = (to - from) / segments;
+        const float overlap = (0.25f * weight + 0.6f) / (radius * step);
+        const float cosine = std::cos(step), sine = std::sin(step);
+        float px = radius * std::cos(from);
+        float py = radius * std::sin(from);
+        for (int i = 0; i < segments; ++i) {
+            const float nx = px * cosine - py * sine;
+            const float ny = py * cosine + px * sine;
             const float dx = (nx - px) * overlap;
             const float dy = (ny - py) * overlap;
-            line(px - dx, py - dy, nx + dx, ny + dy, c, weight);
+            line(cx + px - dx, cy + py - dy, cx + nx + dx, cy + ny + dy, c, weight);
             px = nx;
             py = ny;
         }

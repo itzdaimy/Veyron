@@ -9,6 +9,7 @@
 namespace veyron::ui {
 
 struct Drawing;
+void wordmark(Drawing d) noexcept;
 
 class Banner {
 public:

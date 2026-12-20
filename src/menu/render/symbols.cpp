@@ -19,40 +19,71 @@ static void sliders(const Drawing& d, Color c) noexcept
     }
 }
 
-void row_icon(const Drawing& draw, Page page, int row, float x, float y, Color c) noexcept
+void row_icon(const Drawing& draw, Icon icon, float x, float y, Color c) noexcept
 {
     auto d = draw;
     d.x += x * d.scale;
     d.y += y * d.scale;
-    if (page == Page::home) {
-        if (row == 0) {
-            sliders(d, c);
-        } else if (row == 1) {
-            d.path({{-3, 5}, {-8, 9}, {-11, 8}, {-12, 5}, {-10, -5}, {-7, -8}, {-4, -8},
-                    {-2, -7}, {2, -7}, {4, -8}, {7, -8}, {10, -5}, {12, 5}, {11, 8}, {8, 9},
-                    {3, 5}, {-3, 5}}, c, 1.8f);
-            d.line(-8, -1, -2, -1, c, 1.7f);
-            d.line(-5, -4, -5, 2, c, 1.7f);
-            d.circle(4, 0, 1.35f, c);
-            d.circle(7, -3, 1.35f, c);
-        } else {
-            d.path({{2, -5}, {2, -9}, {-9, -9}, {-9, 9}, {2, 9}, {2, 5}}, c);
-            d.line(-3, 0, 11, 0, c);
-            chevron(d, 8, 0, 1, c);
+    switch (icon) {
+    case Icon::person:
+        d.arc(0, -5, 4.6f, 0, 6.29f, c, 2);
+        d.path({{-9, 10}, {-9, 8}, {-7, 5}, {-3, 3}, {3, 3}, {7, 5}, {9, 8}, {9, 10}, {-9, 10}}, c);
+        break;
+    case Icon::car:
+        d.path({{-10, 5}, {-10, 0}, {-8, -2}, {-6, -7}, {6, -7}, {8, -2}, {10, 0}, {10, 5}, {-10, 5}}, c);
+        d.line(-8, -2, 8, -2, c);
+        for (const int side : {-1, 1}) {
+            d.line(5.f * side, 1.5f, 8.f * side, 1.5f, c, 2);
+            d.rect(8.f * side - 2, 5, 4, 4, c, 1);
         }
-    } else if (row == 0) {
+        break;
+    case Icon::globe:
+        d.arc(0, 0, 10, 0, 6.29f, c, 1.8f);
+        d.line(-10, 0, 10, 0, c, 1.7f);
+        for (const int side : {-1, 1})
+            d.path({{0, -10}, {3.f * side, -6}, {4.f * side, 0}, {3.f * side, 6}, {0, 10}}, c, 1.6f);
+        break;
+    case Icon::sliders:
+        sliders(d, c);
+        break;
+    case Icon::pad:
+        d.path({{-3, 5}, {-8, 9}, {-11, 8}, {-12, 5}, {-10, -5}, {-7, -8}, {-4, -8},
+                {-2, -7}, {2, -7}, {4, -8}, {7, -8}, {10, -5}, {12, 5}, {11, 8}, {8, 9},
+                {3, 5}, {-3, 5}}, c, 1.8f);
+        d.line(-8, -1, -2, -1, c, 1.7f);
+        d.line(-5, -4, -5, 2, c, 1.7f);
+        d.circle(4, 0, 1.35f, c);
+        d.circle(7, -3, 1.35f, c);
+        break;
+    case Icon::exit:
+        d.path({{2, -5}, {2, -9}, {-9, -9}, {-9, 9}, {2, 9}, {2, 5}}, c);
+        d.line(-3, 0, 11, 0, c);
+        chevron(d, 8, 0, 1, c);
+        break;
+    case Icon::star:
+        d.path({{0, -11}, {3, -4}, {11, -3}, {5, 2}, {7, 10}, {0, 6}, {-7, 10}, {-5, 2},
+                {-11, -3}, {-3, -4}, {0, -11}}, c, 1.8f);
+        break;
+    case Icon::clock:
+        d.arc(0, 0, 10, 0, 6.29f, c, 2);
+        d.path({{0, -6}, {0, 0}, {5, 3}}, c);
+        break;
+    case Icon::scale:
         d.path({{-9, -2}, {-9, -9}, {-2, -9}}, c);
         d.path({{9, -2}, {9, -9}, {2, -9}}, c);
         d.path({{-9, 2}, {-9, 9}, {-2, 9}}, c);
         d.path({{9, 2}, {9, 9}, {2, 9}}, c);
         d.rect(-4, -3, 8, 6, c);
-    } else if (row == 1) {
+        break;
+    case Icon::opacity:
         d.arc(0, 0, 9, 0, 6.29f, c);
         for (int i = -8; i <= 8; ++i)
             d.line(0, static_cast<float>(i), std::sqrt(81.f - i * i), static_cast<float>(i), c, 1.3f);
-    } else {
+        break;
+    case Icon::reset:
         d.arc(0, 0, 8.5f, -2.65f, 2.85f, c);
         d.path({{-8, -10}, {-8, -3}, {-1, -3}}, c);
+        break;
     }
 }
 

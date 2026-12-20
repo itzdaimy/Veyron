@@ -8,6 +8,34 @@ static float letter(const Drawing& d, char glyph) noexcept
     const auto stroke = [&](std::initializer_list<Point> points) { d.path(points, pink, weight); };
     const auto stem = [&](float x) { d.rect(x, 0, weight, 19, pink); };
     switch (glyph) {
+    case 'P':
+        stem(0);
+        d.rect(1, 0, 4, weight, pink);
+        d.rect(1, 9, 4, weight, pink);
+        d.arc(5, 5.9f, 4.5f, -1.57f, 1.57f, pink, weight);
+        break;
+    case 'A':
+        stroke({{1.4f, 18.8f}, {5, 1.2f}, {6, 1.2f}, {9.6f, 18.8f}});
+        d.rect(3, 11, 5, weight, pink);
+        return 13;
+    case 'Y':
+        stroke({{1, 0.6f}, {5.4f, 10}, {9.8f, 0.6f}});
+        d.rect(4, 9, weight, 10, pink);
+        return 13;
+    case 'V':
+        stroke({{1.2f, 0.3f}, {5.4f, 18}, {6.2f, 18}, {10.4f, 0.3f}});
+        return 14;
+    case 'W':
+        stroke({{1.3f, 0.3f}, {4, 18}, {8, 6}, {12, 18}, {14.7f, 0.3f}});
+        return 18;
+    case 'D':
+        stem(0);
+        d.rect(1, 0, 4, weight, pink);
+        d.rect(1, 16.2f, 4, weight, pink);
+        d.arc(5, 5.4f, 4, -1.57f, 0, pink, weight);
+        d.rect(7.6f, 5, weight, 9, pink);
+        d.arc(5, 13.6f, 4, 0, 1.57f, pink, weight);
+        return 13;
     case 'H':
         stem(0);
         stem(7);

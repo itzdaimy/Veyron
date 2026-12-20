@@ -1,4 +1,5 @@
 #include "banner.hpp"
+#include "drawing.hpp"
 
 #include <windows.h>
 #include <objidl.h>
@@ -7,6 +8,37 @@
 #include <algorithm>
 
 namespace veyron::ui {
+
+static Gdiplus::Color rgb(float r, float g, float b) noexcept
+{
+    return {static_cast<BYTE>(255 * r), static_cast<BYTE>(255 * g), static_cast<BYTE>(255 * b)};
+}
+
+static void compose(Gdiplus::Graphics& graphics, float scale)
+{
+    graphics.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeDefault);
+    const Gdiplus::RectF area(0, 0, 252 * scale, header_height * scale);
+    Gdiplus::LinearGradientBrush shade(area, Gdiplus::Color(140, 27, 24, 43), Gdiplus::Color(0, 27, 24, 43),
+                                       Gdiplus::LinearGradientModeHorizontal);
+    graphics.FillRectangle(&shade, area);
+    vise_draw_api_v1 api{};
+    api.ctx = &graphics;
+    api.draw_line = [](void* ctx, float x, float y, float u, float v, float r, float g, float b, float, float w) {
+        Gdiplus::Pen pen(rgb(r, g, b), w);
+        static_cast<Gdiplus::Graphics*>(ctx)->DrawLine(&pen, x, y, u, v);
+    };
+    api.draw_rect = [](void* ctx, float x, float y, float w, float h, float r, float g, float b, float, float radius) {
+        Gdiplus::SolidBrush brush(rgb(r, g, b));
+        auto& surface = *static_cast<Gdiplus::Graphics*>(ctx);
+        if (radius)
+            surface.FillEllipse(&brush, x, y, w, h);
+        else
+            surface.FillRectangle(&brush, x, y, w, h);
+    };
+    wordmark({api, 0, 0, scale});
+}
 
 static bool render_crop(const std::filesystem::path& path, int w, int h, std::uint8_t* pixels)
 {
@@ -34,8 +66,11 @@ static bool render_crop(const std::filesystem::path& path, int w, int h, std::ui
     graphics.SetCompositingMode(CompositingModeSourceCopy);
     ImageAttributes edges;
     edges.SetWrapMode(WrapModeTileFlipXY);
-    return graphics.DrawImage(&source, RectF(0, 0, static_cast<float>(w), static_cast<float>(h)),
-                              left, top, crop_w, crop_h, UnitPixel, &edges) == Ok;
+    if (graphics.DrawImage(&source, RectF(0, 0, static_cast<float>(w), static_cast<float>(h)),
+                           left, top, crop_w, crop_h, UnitPixel, &edges) != Ok)
+        return false;
+    compose(graphics, w / width);
+    return graphics.GetLastStatus() == Ok;
 }
 
 Banner::Banner(const std::filesystem::path& path) noexcept
@@ -55,7 +90,7 @@ Banner::Banner(const std::filesystem::path& path) noexcept
             pixels.swap(bgra);
         }
     } catch (...) {
-        
+        pixels.clear();
     }
     Gdiplus::GdiplusShutdown(token);
 }

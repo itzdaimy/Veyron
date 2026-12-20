@@ -18,7 +18,7 @@ bool drawable(const vise_draw_api_v1* draw) noexcept
 static void binding(const Drawing& d, int row, Prompts device, float y, Color color) noexcept
 {
     constexpr std::string_view keyboard[] = {"F3", "Up / Down", "Left / Right", "Enter", "Backspace", "F3 / Backspace"};
-    constexpr std::string_view gamepad[] = {"F3", "D-pad / Stick", "Left / Right"};
+    constexpr std::string_view gamepad[] = {"F3", "D-pad", "D-pad Left / Right"};
     if (device != Prompts::keyboard && row >= 3)
         face_button(d, device, row == 3, 340, y);
     else
@@ -27,8 +27,6 @@ static void binding(const Drawing& d, int row, Prompts device, float y, Color co
 
 static void row_content(const Drawing& d, const Menu& menu, int row, float y, float pulse) noexcept
 {
-    constexpr std::string_view home[] = {"Settings", "Controls", "Close menu"};
-    constexpr std::string_view settings[] = {"UI scale", "Panel opacity", "Restore defaults"};
     constexpr std::string_view controls[] = {"Open menu", "Navigate", "Adjust value", "Select", "Go back", "Close menu"};
     const bool selected = row == menu.row;
     const auto color = selected ? ink : white;
@@ -44,24 +42,32 @@ static void row_content(const Drawing& d, const Menu& menu, int row, float y, fl
         binding(d, row, menu.prompts, y, color);
         return;
     }
-    const bool is_home = menu.page == Page::home;
-    row_icon(d, menu.page, row, 37 + inset, y, color);
-    d.text(is_home ? home[row] : settings[row], 61 + inset, y, 22, color);
-    if (row == 2)
-        return;
-
-    if (is_home) {
+    const auto& item = menu.entries()[row];
+    row_icon(d, item.icon, 37 + inset, y, color);
+    d.text(item.label, 61 + inset, y, 22, color);
+    if (item.destination != Page::home)
         chevron(d, 344, y, 1, color);
-    } else {
-        const int value = row == 0 ? menu.preferences.scale : menu.preferences.opacity;
-        char label[8];
-        std::snprintf(label, sizeof(label), "%d%%", value);
-        d.text(label, 305, y, 20, color, VISE_TEXT_ALIGN_CENTER);
-        if (selected) {
-            chevron(d, 261, y, -1, color);
-            chevron(d, 349, y, 1, color);
-        }
+    if (item.tool != Tool::set_time && item.icon != Icon::scale && item.icon != Icon::opacity)
+        return;
+    char label[8];
+    if (item.tool == Tool::set_time)
+        std::snprintf(label, sizeof(label), "%02d:00", menu.hour);
+    else
+        std::snprintf(label, sizeof(label), "%d%%", row == 0 ? menu.preferences.scale : menu.preferences.opacity);
+    d.text(label, 305, y, 20, color, VISE_TEXT_ALIGN_CENTER);
+    if (selected) {
+        chevron(d, 261, y, -1, color);
+        chevron(d, 349, y, 1, color);
     }
+}
+
+static std::string_view select_label(const Menu& menu) noexcept
+{
+    if (menu.page == Page::settings)
+        return menu.row == 2 ? "RESTORE" : "ADJUST";
+    if (menu.selected_tool() != Tool::none)
+        return menu.selected_tool() == Tool::set_time ? "SET TIME" : "APPLY";
+    return "SELECT";
 }
 
 static void footer(const Drawing& d, const Menu& menu, float y) noexcept
@@ -69,16 +75,17 @@ static void footer(const Drawing& d, const Menu& menu, float y) noexcept
     d.gradient(15, y - 24, 354, 1, pink.alpha(0.82f), pink.alpha(0.1f));
     const bool keys = menu.prompts == Prompts::keyboard;
     const bool home = menu.page == Page::home;
-    if (menu.page != Page::controls) {
+    const bool checking = menu.result == ToolResult::checking;
+    if (menu.page != Page::controls && !checking) {
         const float button = keys ? 187.f : 252.f;
-        const auto label = home ? "SELECT" : menu.row == 2 ? "RESTORE" : "ADJUST";
-        d.text(label, button - (keys ? 35 : 19), y, 16, white, VISE_TEXT_ALIGN_RIGHT, VISE_TEXT_WEIGHT_BOLD);
+        d.text(select_label(menu), button - (keys ? 35 : 19), y, 16, white, VISE_TEXT_ALIGN_RIGHT, VISE_TEXT_WEIGHT_BOLD);
         if (keys)
             keycap(d, "Enter", button, y, 50);
         else
             face_button(d, menu.prompts, true, button, y);
     }
-    d.text(home ? "CLOSE" : "BACK", keys ? 266.f : 335.f, y, 16, white, VISE_TEXT_ALIGN_RIGHT, VISE_TEXT_WEIGHT_BOLD);
+    d.text(home ? "CLOSE" : checking ? "CANCEL" : "BACK", keys ? 266.f : 335.f, y, 16, white,
+           VISE_TEXT_ALIGN_RIGHT, VISE_TEXT_WEIGHT_BOLD);
     if (keys)
         keycap(d, "Backspace", 320, y, 90);
     else
@@ -93,6 +100,8 @@ static float ease_out(std::uint64_t elapsed, float duration) noexcept
 
 void Overlay::hide(const vise_draw_api_v1& api) noexcept
 {
+    if (!visible)
+        return;
     banner.release(api);
     visible = false;
 }
@@ -115,14 +124,15 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
                         * menu.preferences.scale / 100.f;
     Drawing d{api, api.viewport_width * 0.025f - 9 * slide * scale, api.viewport_height * 0.13f, scale};
     const float bottom = list_top + row_height * menu.visible_rows();
-    const float height = bottom + 56;
+    const float footer_top = bottom + (menu.selected_tool() != Tool::none ? tool_note_height : 0);
+    const float height = footer_top + 56;
     const float alpha = menu.preferences.opacity / 100.f;
     d.rect(3, 4, width + 1, height, {0.03f, 0.02f, 0.06f, 0.16f});
     d.gradient(0, header_height, width, height - header_height,
                {0.10f, 0.10f, 0.155f, alpha}, {0.22f, 0.14f, 0.25f, alpha});
     banner.draw(d);
-    const auto title = menu.page == Page::home ? "HOME" : menu.page == Page::settings ? "SETTINGS" : "CONTROLS";
-    heading(d, title);
+    constexpr std::string_view headings[] = {"HOME", "PLAYER", "VEHICLE", "WORLD", "SETTINGS", "CONTROLS"};
+    heading(d, headings[static_cast<unsigned>(menu.page)]);
     char position[16];
     std::snprintf(position, sizeof(position), "%d  /  %d", menu.row + 1, menu.rows());
     d.text(menu.save_failed ? "Save failed" : position, 364, 111, 17, menu.save_failed ? pink : muted,
@@ -144,7 +154,9 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
         d.rect(375, list_top, 3, bottom - list_top, white.alpha(0.17f), 1.5f);
         d.rect(375, list_top + menu.first_row * unit, 3, unit * menu.visible_rows(), pink, 1.5f);
     }
-    footer(d, menu, bottom + 30);
+    if (menu.selected_tool() != Tool::none)
+        tool_note(d, menu, bottom + tool_note_height / 2 + 3);
+    footer(d, menu, footer_top + 30);
 }
 
 }

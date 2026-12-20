@@ -1,4 +1,5 @@
 #include "menu/overlay.hpp"
+#include "menu/render/symbols.hpp"
 
 #include <windows.h>
 #include <objidl.h>
@@ -38,13 +39,15 @@ struct Frame {
     float width, height;
     int clips = 0;
     int labels = 0;
+    int primitives = 0;
     std::vector<BYTE> pixels;
     unsigned canvas_width = 0, canvas_height = 0;
     int uploads = 0, draws = 0;
     bool reject_upload = false;
 
-    void bounds(float x, float y, float w = 0, float h = 0) const
+    void bounds(float x, float y, float w = 0, float h = 0)
     {
+        ++primitives;
         check(x >= 0 && y > height * 0.11f && x + w < width * 0.34f && y + h < height * 0.63f,
               "Drawing outside panel safe area");
     }
@@ -103,6 +106,7 @@ vise_draw_api_v1 renderer(Frame& frame)
         auto& f = *static_cast<Frame*>(ctx);
         f.bounds(x, y);
         f.bounds(u, v);
+        --f.primitives;
         Pen pen(rgba(r, g, b, a), thickness);
         f.graphics.DrawLine(&pen, x, y, u, v);
     };
@@ -150,7 +154,8 @@ void preview(float width, float height, Menu menu, const wchar_t* name, bool bri
 {
     const auto scale = std::min(width / 1600.f, height / 1080.f) * menu.preferences.scale / 100.f;
     const auto w = static_cast<int>(std::ceil(384 * scale)) + 48;
-    const auto h = static_cast<int>(std::ceil((192 + 48 * menu.visible_rows()) * scale)) + 48;
+    const auto note = menu.selected_tool() != Tool::none ? ui::tool_note_height : 0;
+    const auto h = static_cast<int>(std::ceil((192 + 48 * menu.visible_rows() + note) * scale)) + 48;
     Bitmap image(w, h);
     Graphics graphics(&image);
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
@@ -162,13 +167,15 @@ void preview(float width, float height, Menu menu, const wchar_t* name, bool bri
     graphics.TranslateTransform(24 - width * 0.025f, 24 - height * 0.13f);
     Overlay overlay(banner_path);
     overlay.draw(api, menu, 10);
-    check(frame.clips == 0 && frame.labels >= 6, "Invalid opening frame");
+    check(frame.clips == 0 && frame.labels >= 4, "Invalid opening frame");
     graphics.ResetTransform();
     graphics.FillRectangle(&scene, 0, 0, w, h);
     graphics.TranslateTransform(24 - width * 0.025f, 24 - height * 0.13f);
     frame.labels = 0;
+    frame.primitives = 0;
     overlay.draw(api, menu, 200);
-    check(frame.clips == 0 && frame.labels >= 6, "Invalid settled frame");
+    std::printf("%ls: %d HUD draw calls\n", name, frame.primitives);
+    check(frame.clips == 0 && frame.labels >= 4, "Invalid settled frame");
 
     if (!banner_path.empty())
         check(frame.uploads == 1 && frame.draws == 2, "Banner should be uploaded once per opening");
@@ -204,7 +211,7 @@ void test_banner()
     overlay.draw(api, {}, 3);
     check(frame.draws == 1, "Reopen did not retry banner");
     for (unsigned y : {5u, frame.canvas_height - 6}) {
-        const auto i = (y * frame.canvas_width + frame.canvas_width / 2) * 4;
+        const auto i = (y * frame.canvas_width + frame.canvas_width * 3 / 4) * 4;
         check(frame.pixels[i + 2] > 245 && frame.pixels[i] < 10, "Wrong banner crop or colors");
     }
     overlay.hide(api);
@@ -226,7 +233,26 @@ int wmain(int argc, wchar_t** argv)
     Menu menu;
     preview(1920, 1080, menu, L"home.png", true);
     menu.handle(Action::select);
+    preview(1920, 1080, menu, L"player.png", false);
+    menu.result = ToolResult::checking;
+    menu.heat_progress = 60;
+    preview(1920, 1080, menu, L"checking.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.result = ToolResult::no_vehicle;
+    preview(1280, 720, menu, L"on-foot.png", true);
     menu.prompts = Prompts::playstation;
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.hour = 19;
+    preview(2560, 1440, menu, L"time.png", false);
+    menu.result = ToolResult::time_set;
+    preview(1920, 1080, menu, L"applied.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
     preview(1920, 1080, menu, L"settings.png", false);
     menu.preferences = {125, 60};
     menu.handle(Action::up);
