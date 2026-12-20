@@ -1,5 +1,6 @@
 #include "overlay.hpp"
 #include "render/symbols.hpp"
+#include "gameplay/travel/landmarks.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -43,17 +44,27 @@ static void row_content(const Drawing& d, const Menu& menu, int row, float y, fl
         return;
     }
     const auto& item = menu.entries()[row];
+    const bool location = item.tool == Tool::location;
     row_icon(d, item.icon, 37 + inset, y, color);
-    d.text(item.label, 61 + inset, y, 22, color);
+    d.text(location ? landmarks[menu.location].name : item.label, 61 + inset, y, 22, color);
     if (item.destination != Page::home)
         chevron(d, 344, y, 1, color);
-    if (item.tool != Tool::set_time && item.icon != Icon::scale && item.icon != Icon::opacity)
+    if (item.toggle != Toggle::none || item.setting == Setting::remember) {
+        const bool on = item.toggle != Toggle::none ? menu.enabled(item.toggle) : menu.preferences.remember_toggles;
+        switch_mark(d, 334, y, on, selected);
         return;
-    char label[8];
+    }
+    const bool percentage = item.setting == Setting::scale || item.setting == Setting::opacity;
+    if (item.tool != Tool::set_time && !location && !percentage)
+        return;
+    char label[12];
     if (item.tool == Tool::set_time)
         std::snprintf(label, sizeof(label), "%02d:00", menu.hour);
+    else if (location)
+        std::snprintf(label, sizeof(label), "%d / %d", menu.location + 1, static_cast<int>(landmarks.size()));
     else
-        std::snprintf(label, sizeof(label), "%d%%", row == 0 ? menu.preferences.scale : menu.preferences.opacity);
+        std::snprintf(label, sizeof(label), "%d%%",
+                      item.setting == Setting::scale ? menu.preferences.scale : menu.preferences.opacity);
     d.text(label, 305, y, 20, color, VISE_TEXT_ALIGN_CENTER);
     if (selected) {
         chevron(d, 261, y, -1, color);
@@ -63,11 +74,22 @@ static void row_content(const Drawing& d, const Menu& menu, int row, float y, fl
 
 static std::string_view select_label(const Menu& menu) noexcept
 {
-    if (menu.page == Page::settings)
-        return menu.row == 2 ? "RESTORE" : "ADJUST";
-    if (menu.selected_tool() != Tool::none)
-        return menu.selected_tool() == Tool::set_time ? "SET TIME" : "APPLY";
-    return "SELECT";
+    switch (menu.selected_setting()) {
+    case Setting::none: break;
+    case Setting::reset: return "RESTORE";
+    case Setting::remember: return menu.preferences.remember_toggles ? "TURN OFF" : "TURN ON";
+    default: return "ADJUST";
+    }
+    if (const auto toggle = menu.selected_toggle(); toggle != Toggle::none)
+        return menu.enabled(toggle) ? "TURN OFF" : "TURN ON";
+    switch (menu.selected_tool()) {
+    case Tool::none: return "SELECT";
+    case Tool::set_time: return "SET TIME";
+    case Tool::waypoint:
+    case Tool::location: return "TELEPORT";
+    case Tool::undo_teleport: return "UNDO";
+    default: return "APPLY";
+    }
 }
 
 static void footer(const Drawing& d, const Menu& menu, float y) noexcept
@@ -124,14 +146,14 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
                         * menu.preferences.scale / 100.f;
     Drawing d{api, api.viewport_width * 0.025f - 9 * slide * scale, api.viewport_height * 0.13f, scale};
     const float bottom = list_top + row_height * menu.visible_rows();
-    const float footer_top = bottom + (menu.selected_tool() != Tool::none ? tool_note_height : 0);
+    const float footer_top = bottom + (menu.has_note() ? tool_note_height : 0);
     const float height = footer_top + 56;
     const float alpha = menu.preferences.opacity / 100.f;
     d.rect(3, 4, width + 1, height, {0.03f, 0.02f, 0.06f, 0.16f});
     d.gradient(0, header_height, width, height - header_height,
                {0.10f, 0.10f, 0.155f, alpha}, {0.22f, 0.14f, 0.25f, alpha});
     banner.draw(d);
-    constexpr std::string_view headings[] = {"HOME", "PLAYER", "VEHICLE", "WORLD", "SETTINGS", "CONTROLS"};
+    constexpr std::string_view headings[] = {"HOME", "PLAYER", "VEHICLE", "TELEPORT", "WORLD", "SETTINGS", "CONTROLS"};
     heading(d, headings[static_cast<unsigned>(menu.page)]);
     char position[16];
     std::snprintf(position, sizeof(position), "%d  /  %d", menu.row + 1, menu.rows());
@@ -154,7 +176,7 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
         d.rect(375, list_top, 3, bottom - list_top, white.alpha(0.17f), 1.5f);
         d.rect(375, list_top + menu.first_row * unit, 3, unit * menu.visible_rows(), pink, 1.5f);
     }
-    if (menu.selected_tool() != Tool::none)
+    if (menu.has_note())
         tool_note(d, menu, bottom + tool_note_height / 2 + 3);
     footer(d, menu, footer_top + 30);
 }

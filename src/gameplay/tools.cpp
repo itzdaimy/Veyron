@@ -1,10 +1,10 @@
 #include "tools.hpp"
+#include "natives.hpp"
 
 #include <vise_game.hpp>
 #include <vise_story.hpp>
 
 #include <cstdio>
-#include <optional>
 
 namespace veyron {
 
@@ -12,21 +12,6 @@ using vise::game::NativeInvoker;
 using vise::game::Vehicle;
 using vise::NativeHandle;
 using namespace vise::natives;
-
-template <typename... Args>
-static std::optional<int> read_int(NativeInvoker game, std::uint64_t hash, Args... args) noexcept
-{
-    vise::NativeCall call;
-    if (!(NativeInvoker::push_arg(call, args) && ...) || !game.call_raw(hash, call) || !call.ctx.return_count)
-        return std::nullopt;
-    return call.return_i32();
-}
-
-static bool available(NativeInvoker game, NativeHandle entity) noexcept
-{
-    return entity.valid() && game.call<bool>(ENTITY::DOES_ENTITY_EXIST, entity)
-           && read_int(game, ENTITY::IS_ENTITY_DEAD, entity) == 0;
-}
 
 static ToolResult repair(NativeInvoker game, NativeHandle ped) noexcept
 {
@@ -89,7 +74,7 @@ static ToolResult check_player(vise::Host host, NativeHandle& ped) noexcept
     return available(game, ped) ? ToolResult::none : ToolResult::no_player;
 }
 
-ToolResult Gameplay::run(vise::Host host, Tool tool, int hour, std::uint64_t now) noexcept
+ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept
 {
     if (pending())
         return ToolResult::checking;
@@ -101,18 +86,23 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int hour, std::uint64_t now
     case Tool::none: return ToolResult::none;
     case Tool::repair: return repair(game, ped);
     case Tool::clear_wanted: return clear_wanted(host, ped, now);
-    case Tool::set_time: return set_time(game, hour);
+    case Tool::set_time: return set_time(game, choice);
+    case Tool::waypoint: return travel.to_waypoint(host, ped, now);
+    case Tool::location: return travel.to_landmark(host, ped, choice, now);
+    case Tool::undo_teleport: return travel.undo(host, ped, now);
     }
     return ToolResult::unavailable;
 }
 
 ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
 {
-    if (!pending())
+    if (travel.pending())
+        return travel.update(host, now);
+    if (!player.valid())
         return ToolResult::none;
     if (now - started >= 4000) {
         host.log(VISE_LOG_WARN, "Veyron: heat check timed out");
-        cancel();
+        stop_heat_check();
         return ToolResult::timed_out;
     }
     if (now < check_at || heat.busy())
@@ -120,7 +110,7 @@ ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
 
     const auto result = check_wanted(host, now);
     if (result != ToolResult::checking)
-        cancel();
+        stop_heat_check();
     return result;
 }
 

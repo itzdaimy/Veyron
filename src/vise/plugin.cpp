@@ -1,4 +1,5 @@
 #include "controls.hpp"
+#include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "input/dualsense.hpp"
 #include "input/gamepad.hpp"
@@ -26,6 +27,7 @@ struct Session {
     bool first_tick = true;
     veyron::Menu menu;
     veyron::Gameplay gameplay;
+    veyron::Toggles toggles;
     veyron::Navigation navigation;
     veyron::MenuButtons buttons;
     bool warned_controls = false;
@@ -124,13 +126,14 @@ bool navigate(bool opening)
     const auto previous = menu.preferences;
     const auto action = key != Action::none ? key : controller;
     const auto tool = menu.selected_tool();
+    const int choice = tool == veyron::Tool::location ? menu.location : menu.hour;
     if (action == Action::back || panel != Panel::visible)
-        session.gameplay.cancel();
+        session.gameplay.cancel(session.host);
     else if (session.gameplay.pending())
         menu.result = session.gameplay.update(session.host, veyron::now_ms());
     else if (action == Action::select && tool != veyron::Tool::none)
-        menu.result = session.gameplay.run(session.host, tool, menu.hour, veyron::now_ms());
-    menu.heat_progress = static_cast<std::uint8_t>(session.gameplay.progress());
+        menu.result = session.gameplay.run(session.host, tool, choice, veyron::now_ms());
+    menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
     const bool keep_open = menu.handle(action);
     if (menu.preferences != previous)
         session.save_at = veyron::now_ms() + 350;
@@ -186,10 +189,11 @@ void VISE_CALL on_tick(void*, double)
     if (panel != Panel::closed)
         update_panel();
     if (panel == Panel::closed && session.polling) {
-        session.gameplay.cancel();
+        session.gameplay.cancel(session.host);
         veyron::release_gamepad();
         session.polling = false;
     }
+    session.toggles.update(session.host, session.menu.preferences.toggles, veyron::now_ms());
     if (session.save_at && (panel == Panel::closed || veyron::now_ms() >= session.save_at))
         save_changes();
 }

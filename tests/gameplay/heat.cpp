@@ -114,7 +114,7 @@ int main()
         check(gameplay.run(host, Tool::clear_wanted, 0, 0) == ToolResult::checking, "Clear did not start");
         check(gameplay.update(host, 500) == ToolResult::checking, "Unexpected profile mismatch");
         check(gameplay.pending(), "Heat check was not scheduled");
-        gameplay.cancel();
+        gameplay.cancel(host);
         check(!gameplay.pending() && crossing[52] == tier && end_record[52] == tier, "Cancellation wrote data");
         world.wanted = stars;
         check(gameplay.run(host, Tool::clear_wanted, 0, 0) == ToolResult::checking, "Retry did not start");

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.3.3 LANGUAGES CXX)
+project(Veyron VERSION 0.4.1 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -46,7 +46,9 @@ target_link_libraries(veyron_menu PUBLIC veyron_input vise::sdk_cpp PRIVATE gdip
 
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
+    src/gameplay/toggles.cpp
     src/gameplay/tools.cpp
+    src/gameplay/travel/teleport.cpp
 )
 target_link_libraries(veyron_gameplay PUBLIC veyron_common vise::sdk_cpp)
 
@@ -81,6 +83,14 @@ if(BUILD_TESTING)
     add_executable(gameplay_tests tests/gameplay/tools.cpp)
     target_link_libraries(gameplay_tests PRIVATE veyron_gameplay)
     add_test(NAME gameplay COMMAND gameplay_tests)
+
+    add_executable(toggle_tests tests/gameplay/toggles.cpp)
+    target_link_libraries(toggle_tests PRIVATE veyron_gameplay)
+    add_test(NAME toggles COMMAND toggle_tests)
+
+    add_executable(teleport_tests tests/gameplay/teleport.cpp)
+    target_link_libraries(teleport_tests PRIVATE veyron_gameplay)
+    add_test(NAME teleport COMMAND teleport_tests)
 
     add_executable(heat_tests tests/gameplay/heat.cpp)
     target_link_libraries(heat_tests PRIVATE veyron_gameplay)

@@ -4,33 +4,34 @@
 
 #include <vise.hpp>
 #include "law/heat.hpp"
+#include "result.hpp"
+#include "travel/teleport.hpp"
 
 namespace veyron {
 
-enum class Tool : std::uint8_t { none, repair, clear_wanted, set_time };
-
-enum class ToolResult : std::uint8_t {
-    none, repaired, cleared, time_set, no_vehicle, no_wanted, in_mission,
-    no_player, unavailable, incomplete, unconfirmed, checking, heat_unavailable, stars_only, timed_out
-};
-
 class Gameplay {
 public:
-    ToolResult run(vise::Host host, Tool tool, int hour, std::uint64_t now) noexcept;
+    ToolResult run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
-    bool pending() const noexcept { return player.valid(); }
-    unsigned progress() const noexcept { return heat.progress(); }
-    void cancel() noexcept
+    bool pending() const noexcept { return player.valid() || travel.pending(); }
+    unsigned progress() const noexcept { return travel.pending() ? travel.progress() : heat.progress(); }
+    void cancel(vise::Host host) noexcept
     {
-        player = {};
-        heat.cancel();
+        stop_heat_check();
+        travel.cancel(host);
     }
 
 private:
     ToolResult check_wanted(vise::Host host, std::uint64_t now) noexcept;
     ToolResult clear_wanted(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
+    void stop_heat_check() noexcept
+    {
+        player = {};
+        heat.cancel();
+    }
     vise::NativeHandle player{};
     HeatSearch heat;
+    Teleport travel;
     std::uint64_t started = 0;
     std::uint64_t check_at = 0;
     bool had_stars = false;

@@ -8,14 +8,86 @@ void chevron(const Drawing& d, float x, float y, int side, Color color) noexcept
     d.path({{x - offset, y - 6}, {x + offset, y}, {x - offset, y + 6}}, color, 2.2f);
 }
 
+void switch_mark(const Drawing& d, float x, float y, bool on, bool selected) noexcept
+{
+    const auto base = selected ? ink : white;
+    d.rect(x - 17, y - 9.5f, 34, 19, on ? pink : base.alpha(0.26f), 9.5f);
+    d.circle(on ? x + 7.5f : x - 7.5f, y, 6.5f, on ? white : base);
+}
+
+static constexpr float weight = 1.9f;
+static constexpr float pi = 3.14159265f;
+
+static void ring(const Drawing& d, float x, float y, float radius, Color c) noexcept
+{
+    d.arc(x, y, radius, 0, 2 * pi + 0.05f, c, weight);
+}
+
+static void box(const Drawing& d, float left, float top, float w, float h, float r, Color c) noexcept
+{
+    const float right = left + w;
+    const float bottom = top + h;
+    d.line(left + r, top, right - r, top, c, weight);
+    d.line(left + r, bottom, right - r, bottom, c, weight);
+    d.line(left, top + r, left, bottom - r, c, weight);
+    d.line(right, top + r, right, bottom - r, c, weight);
+    const int pieces = r > 4 ? 5 : 3;
+    d.arc(left + r, top + r, r, pi, 1.5f * pi, c, weight, pieces);
+    d.arc(right - r, top + r, r, 1.5f * pi, 2 * pi, c, weight, pieces);
+    d.arc(right - r, bottom - r, r, 0, 0.5f * pi, c, weight, pieces);
+    d.arc(left + r, bottom - r, r, 0.5f * pi, pi, c, weight, pieces);
+}
+
+static void arrowhead(const Drawing& d, float x, float y, float direction, Color c) noexcept
+{
+    constexpr float size = 4.2f, spread = 0.62f;
+    d.path({{x - size * std::cos(direction - spread), y - size * std::sin(direction - spread)},
+            {x, y},
+            {x - size * std::cos(direction + spread), y - size * std::sin(direction + spread)}}, c, weight);
+}
+
+static void turning_arrow(const Drawing& d, float radius, float from, float to, bool clockwise, Color c) noexcept
+{
+    d.arc(0, 0, radius, from, to, c, weight);
+    const float tip = clockwise ? to : from;
+    arrowhead(d, radius * std::cos(tip), radius * std::sin(tip), clockwise ? tip + pi / 2 : tip - pi / 2, c);
+}
+
+static void star(const Drawing& d, Color c) noexcept
+{
+    Point points[11];
+    for (int i = 0; i < 10; ++i) {
+        const float radius = i % 2 ? 4.3f : 10.f;
+        const float angle = -pi / 2 + i * pi / 5;
+        points[i] = {radius * std::cos(angle), 0.9f + radius * std::sin(angle)};
+    }
+    points[10] = points[0];
+    for (int i = 0; i < 10; ++i) {
+        d.line(points[i].x, points[i].y, points[i + 1].x, points[i + 1].y, c, weight);
+        d.circle(points[i].x, points[i].y, weight / 2, c);
+    }
+}
+
+static void globe(const Drawing& d, Color c) noexcept
+{
+    ring(d, 0, 0, 9.5f, c);
+    d.line(-9.5f, 0, 9.5f, 0, c, weight);
+    constexpr int segments = 18;
+    for (int i = 0; i < segments; ++i) {
+        const float a = 2 * pi * i / segments;
+        const float b = 2 * pi * (i + 1) / segments;
+        d.line(4.2f * std::cos(a), 9.5f * std::sin(a), 4.2f * std::cos(b), 9.5f * std::sin(b), c, weight);
+    }
+}
+
 static void sliders(const Drawing& d, Color c) noexcept
 {
+    constexpr float knobs[] = {-3.5f, 4.f, -5.5f};
     for (int i = 0; i < 3; ++i) {
-        const float x = 7.f * (i - 1);
-        const float y = i == 1 ? 4.f : -3.f;
-        d.line(x, -10, x, y - 3, c, 1.8f);
-        d.arc(x, y, 2.6f, 0, 6.29f, c, 1.6f);
-        d.line(x, y + 3, x, 10, c, 1.8f);
+        const float y = -6.5f + 6.5f * i;
+        d.line(-10, y, knobs[i] - 3.4f, y, c, weight);
+        d.circle(knobs[i], y, 2.4f, c);
+        d.line(knobs[i] + 3.4f, y, 10, y, c, weight);
     }
 }
 
@@ -26,63 +98,78 @@ void row_icon(const Drawing& draw, Icon icon, float x, float y, Color c) noexcep
     d.y += y * d.scale;
     switch (icon) {
     case Icon::person:
-        d.arc(0, -5, 4.6f, 0, 6.29f, c, 2);
-        d.path({{-9, 10}, {-9, 8}, {-7, 5}, {-3, 3}, {3, 3}, {7, 5}, {9, 8}, {9, 10}, {-9, 10}}, c);
+        ring(d, 0, -4.5f, 4.2f, c);
+        d.arc(0, 10.5f, 8.2f, pi, 2 * pi, c, weight);
         break;
     case Icon::car:
-        d.path({{-10, 5}, {-10, 0}, {-8, -2}, {-6, -7}, {6, -7}, {8, -2}, {10, 0}, {10, 5}, {-10, 5}}, c);
-        d.line(-8, -2, 8, -2, c);
-        for (const int side : {-1, 1}) {
-            d.line(5.f * side, 1.5f, 8.f * side, 1.5f, c, 2);
-            d.rect(8.f * side - 2, 5, 4, 4, c, 1);
-        }
+        box(d, -10, -1.5f, 20, 7.5f, 2.5f, c);
+        d.path({{-6.8f, -1.5f}, {-4.8f, -7.5f}, {4.8f, -7.5f}, {6.8f, -1.5f}}, c, weight);
+        d.circle(-5.5f, 2.3f, 1.4f, c);
+        d.circle(5.5f, 2.3f, 1.4f, c);
+        d.rect(-8.5f, 6, 3.4f, 3.2f, c, 1);
+        d.rect(5.1f, 6, 3.4f, 3.2f, c, 1);
         break;
     case Icon::globe:
-        d.arc(0, 0, 10, 0, 6.29f, c, 1.8f);
-        d.line(-10, 0, 10, 0, c, 1.7f);
-        for (const int side : {-1, 1})
-            d.path({{0, -10}, {3.f * side, -6}, {4.f * side, 0}, {3.f * side, 6}, {0, 10}}, c, 1.6f);
+        globe(d, c);
         break;
     case Icon::sliders:
         sliders(d, c);
         break;
     case Icon::pad:
-        d.path({{-3, 5}, {-8, 9}, {-11, 8}, {-12, 5}, {-10, -5}, {-7, -8}, {-4, -8},
-                {-2, -7}, {2, -7}, {4, -8}, {7, -8}, {10, -5}, {12, 5}, {11, 8}, {8, 9},
-                {3, 5}, {-3, 5}}, c, 1.8f);
-        d.line(-8, -1, -2, -1, c, 1.7f);
-        d.line(-5, -4, -5, 2, c, 1.7f);
-        d.circle(4, 0, 1.35f, c);
-        d.circle(7, -3, 1.35f, c);
+        box(d, -11, -6.5f, 22, 13.5f, 6.5f, c);
+        d.line(-8, 0.5f, -3, 0.5f, c, weight);
+        d.line(-5.5f, -2, -5.5f, 3, c, weight);
+        d.circle(4.f, -0.8f, 1.45f, c);
+        d.circle(7.2f, 2.2f, 1.45f, c);
         break;
     case Icon::exit:
-        d.path({{2, -5}, {2, -9}, {-9, -9}, {-9, 9}, {2, 9}, {2, 5}}, c);
-        d.line(-3, 0, 11, 0, c);
-        chevron(d, 8, 0, 1, c);
+        d.path({{1, -9}, {-6, -9}, {-8.5f, -6.5f}, {-8.5f, 6.5f}, {-6, 9}, {1, 9}}, c, weight);
+        d.line(-3, 0, 9.5f, 0, c, weight);
+        arrowhead(d, 9.5f, 0, 0, c);
         break;
     case Icon::star:
-        d.path({{0, -11}, {3, -4}, {11, -3}, {5, 2}, {7, 10}, {0, 6}, {-7, 10}, {-5, 2},
-                {-11, -3}, {-3, -4}, {0, -11}}, c, 1.8f);
+        star(d, c);
         break;
     case Icon::clock:
-        d.arc(0, 0, 10, 0, 6.29f, c, 2);
-        d.path({{0, -6}, {0, 0}, {5, 3}}, c);
+        ring(d, 0, 0, 9.5f, c);
+        d.path({{0, -5.5f}, {0, 0}, {4, 2.7f}}, c, weight);
         break;
     case Icon::scale:
-        d.path({{-9, -2}, {-9, -9}, {-2, -9}}, c);
-        d.path({{9, -2}, {9, -9}, {2, -9}}, c);
-        d.path({{-9, 2}, {-9, 9}, {-2, 9}}, c);
-        d.path({{9, 2}, {9, 9}, {2, 9}}, c);
-        d.rect(-4, -3, 8, 6, c);
+        d.path({{-9.5f, -4}, {-9.5f, -9.5f}, {-4, -9.5f}}, c, weight);
+        d.path({{4, -9.5f}, {9.5f, -9.5f}, {9.5f, -4}}, c, weight);
+        d.path({{9.5f, 4}, {9.5f, 9.5f}, {4, 9.5f}}, c, weight);
+        d.path({{-4, 9.5f}, {-9.5f, 9.5f}, {-9.5f, 4}}, c, weight);
+        box(d, -3.8f, -3.8f, 7.6f, 7.6f, 1.5f, c);
         break;
     case Icon::opacity:
-        d.arc(0, 0, 9, 0, 6.29f, c);
-        for (int i = -8; i <= 8; ++i)
-            d.line(0, static_cast<float>(i), std::sqrt(81.f - i * i), static_cast<float>(i), c, 1.3f);
+        ring(d, 0, 0, 9.5f, c);
+        for (float i = -7.f; i <= 7.f; i += 2.f)
+            d.line(0, i, std::sqrt(64.f - i * i), i, c, 1.6f);
         break;
     case Icon::reset:
-        d.arc(0, 0, 8.5f, -2.65f, 2.85f, c);
-        d.path({{-8, -10}, {-8, -3}, {-1, -3}}, c);
+        turning_arrow(d, 8.5f, -0.62f * pi, pi, false, c);
+        break;
+    case Icon::shield:
+        d.path({{0, -10}, {8, -7}, {8, -1}, {6.6f, 3.8f}, {3.6f, 7.4f}, {0, 10}, {-3.6f, 7.4f},
+                {-6.6f, 3.8f}, {-8, -1}, {-8, -7}, {0, -10}}, c, weight);
+        break;
+    case Icon::bolt:
+        d.path({{1.5f, -10}, {-7, 1.5f}, {-0.5f, 1.5f}, {-1.5f, 10}, {7, -1.5f}, {0.5f, -1.5f}, {1.5f, -10}},
+               c, weight);
+        break;
+    case Icon::pin:
+        d.arc(0, -2.5f, 7, 0.75f * pi, 2.25f * pi, c, weight);
+        d.path({{-4.95f, 2.45f}, {0, 10}, {4.95f, 2.45f}}, c, weight);
+        d.circle(0, -2.5f, 2.2f, c);
+        break;
+    case Icon::flip:
+        turning_arrow(d, 8.5f, 1.15f * pi, 1.88f * pi, true, c);
+        turning_arrow(d, 8.5f, 0.15f * pi, 0.88f * pi, true, c);
+        break;
+    case Icon::save:
+        box(d, -9, -9, 18, 18, 2.5f, c);
+        d.path({{-5, -9}, {-5, -4}, {4, -4}, {4, -9}}, c, weight);
+        d.path({{-5.5f, 9}, {-5.5f, 3}, {5.5f, 3}, {5.5f, 9}}, c, weight);
         break;
     }
 }

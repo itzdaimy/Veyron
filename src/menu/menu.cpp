@@ -1,4 +1,5 @@
 #include "menu.hpp"
+#include "gameplay/travel/landmarks.hpp"
 
 #include <algorithm>
 
@@ -7,6 +8,7 @@ namespace veyron {
 static constexpr Entry categories[] = {
     {"Player", Icon::person, Page::player},
     {"Vehicle", Icon::car, Page::vehicle},
+    {"Teleport", Icon::pin, Page::teleport},
     {"World", Icon::globe, Page::world},
     {"Settings", Icon::sliders, Page::settings},
     {"Controls", Icon::pad, Page::controls},
@@ -15,16 +17,34 @@ static constexpr Entry categories[] = {
 
 std::span<const Entry> Menu::entries() const noexcept
 {
-    static constexpr Entry player[] = {{"Clear wanted & heat", Icon::star, Page::home, Tool::clear_wanted}};
-    static constexpr Entry vehicle[] = {{"Repair vehicle", Icon::car, Page::home, Tool::repair}};
+    static constexpr Entry player[] = {
+        {"Clear wanted & heat", Icon::star, Page::home, Tool::clear_wanted},
+        {"God mode", Icon::shield, Page::home, Tool::none, Toggle::god_mode},
+        {"Never wanted", Icon::star, Page::home, Tool::none, Toggle::never_wanted},
+        {"Infinite stamina", Icon::bolt, Page::home, Tool::none, Toggle::infinite_stamina}
+    };
+    static constexpr Entry vehicle[] = {
+        {"Repair vehicle", Icon::car, Page::home, Tool::repair},
+        {"Vehicle god mode", Icon::shield, Page::home, Tool::none, Toggle::vehicle_god_mode},
+        {"Auto flip", Icon::flip, Page::home, Tool::none, Toggle::auto_flip}
+    };
+    static constexpr Entry teleport[] = {
+        {"To waypoint", Icon::pin, Page::home, Tool::waypoint},
+        {"Location", Icon::globe, Page::home, Tool::location},
+        {"Undo teleport", Icon::reset, Page::home, Tool::undo_teleport}
+    };
     static constexpr Entry world[] = {{"Time of day", Icon::clock, Page::home, Tool::set_time}};
     static constexpr Entry settings[] = {
-        {"UI scale", Icon::scale}, {"Panel opacity", Icon::opacity}, {"Restore defaults", Icon::reset}
+        {.label = "UI scale", .icon = Icon::scale, .setting = Setting::scale},
+        {.label = "Panel opacity", .icon = Icon::opacity, .setting = Setting::opacity},
+        {.label = "Remember toggles", .icon = Icon::save, .setting = Setting::remember},
+        {.label = "Restore defaults", .icon = Icon::reset, .setting = Setting::reset}
     };
     switch (page) {
     case Page::home: return categories;
     case Page::player: return player;
     case Page::vehicle: return vehicle;
+    case Page::teleport: return teleport;
     case Page::world: return world;
     case Page::settings: return settings;
     case Page::controls: return {};
@@ -43,6 +63,18 @@ Tool Menu::selected_tool() const noexcept
     return row < items.size() ? items[row].tool : Tool::none;
 }
 
+Toggle Menu::selected_toggle() const noexcept
+{
+    const auto items = entries();
+    return row < items.size() ? items[row].toggle : Toggle::none;
+}
+
+Setting Menu::selected_setting() const noexcept
+{
+    const auto items = entries();
+    return row < items.size() ? items[row].setting : Setting::none;
+}
+
 void Menu::home() noexcept
 {
     page = Page::home;
@@ -52,6 +84,7 @@ void Menu::home() noexcept
 
 bool Menu::handle(Action action) noexcept
 {
+    const bool adjust = action == Action::left || action == Action::right;
     if (action == Action::back) {
         if (page == Page::home)
             return false;
@@ -77,17 +110,28 @@ bool Menu::handle(Action action) noexcept
             return false;
         page = next;
         first_row = row = 0;
-    } else if (page == Page::world &&
-               (action == Action::left || action == Action::right)) {
+    } else if (action == Action::select && selected_toggle() != Toggle::none) {
+        preferences.toggles ^= bit(selected_toggle());
+    } else if (adjust && selected_tool() == Tool::set_time) {
         hour = static_cast<std::uint8_t>((hour + (action == Action::left ? 23 : 1)) % 24);
         result = ToolResult::none;
+    } else if (adjust && selected_tool() == Tool::location) {
+        const auto count = static_cast<int>(landmarks.size());
+        location = static_cast<std::uint8_t>((location + (action == Action::left ? count - 1 : 1)) % count);
+        result = ToolResult::none;
     } else if (page == Page::settings) {
-        if (row == 2 && action == Action::select) {
+        const auto setting = selected_setting();
+        if (setting == Setting::reset && action == Action::select) {
+            const auto toggles = preferences.toggles;
             preferences = {};
-        } else if (row < 2 && (action == Action::left || action == Action::right || action == Action::select)) {
-            auto& value = row == 0 ? preferences.scale : preferences.opacity;
-            const int minimum = row == 0 ? 80 : 60;
-            const int maximum = row == 0 ? 125 : 100;
+            preferences.toggles = toggles;
+        } else if (setting == Setting::remember && action == Action::select) {
+            preferences.remember_toggles = !preferences.remember_toggles;
+        } else if ((setting == Setting::scale || setting == Setting::opacity) && (adjust || action == Action::select)) {
+            const bool scale = setting == Setting::scale;
+            auto& value = scale ? preferences.scale : preferences.opacity;
+            const int minimum = scale ? 80 : 60;
+            const int maximum = scale ? 125 : 100;
             const int next = value + (action == Action::left ? -5 : 5);
             value = static_cast<std::uint8_t>(action == Action::select && next > maximum
                                               ? minimum : std::clamp(next, minimum, maximum));

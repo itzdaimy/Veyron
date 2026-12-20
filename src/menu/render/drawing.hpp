@@ -64,9 +64,10 @@ struct Drawing {
         rect(cx - radius, cy - radius, 2 * radius, 2 * radius, c, radius);
     }
 
-    void arc(float cx, float cy, float radius, float from, float to, Color c, float weight = 2) const noexcept
+    void arc(float cx, float cy, float radius, float from, float to, Color c, float weight = 2,
+             int pieces = 0) const noexcept
     {
-        const int segments = radius > 5 ? 20 : 10;
+        const int segments = pieces ? pieces : radius > 5 ? 20 : 10;
         const float step = (to - from) / segments;
         const float overlap = (0.25f * weight + 0.6f) / (radius * step);
         const float cosine = std::cos(step), sine = std::sin(step);

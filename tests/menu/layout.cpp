@@ -154,7 +154,7 @@ void preview(float width, float height, Menu menu, const wchar_t* name, bool bri
 {
     const auto scale = std::min(width / 1600.f, height / 1080.f) * menu.preferences.scale / 100.f;
     const auto w = static_cast<int>(std::ceil(384 * scale)) + 48;
-    const auto note = menu.selected_tool() != Tool::none ? ui::tool_note_height : 0;
+    const auto note = menu.has_note() ? ui::tool_note_height : 0;
     const auto h = static_cast<int>(std::ceil((192 + 48 * menu.visible_rows() + note) * scale)) + 48;
     Bitmap image(w, h);
     Graphics graphics(&image);
@@ -182,6 +182,23 @@ void preview(float width, float height, Menu menu, const wchar_t* name, bool bri
     overlay.hide(api);
     check(!frame.canvas_width, "Banner canvas was not released");
     check(image.Save(name, &png) == Ok, "Preview save failed");
+}
+
+void icon_sheet()
+{
+    constexpr int count = static_cast<int>(Icon::save) + 1;
+    Bitmap image(count * 72 + 24, 96);
+    Graphics graphics(&image);
+    graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+    SolidBrush background(Color(255, 44, 34, 60));
+    graphics.FillRectangle(&background, 0, 0, static_cast<INT>(image.GetWidth()), 96);
+    Frame frame{graphics, 4000, 2000};
+    auto api = renderer(frame);
+    graphics.TranslateTransform(0, -400);
+    const ui::Drawing d{api, 0, 0, 3};
+    for (int i = 0; i < count; ++i)
+        ui::row_icon(d, static_cast<Icon>(i), (48 + 72.f * i) / 3, 448 / 3.f, ui::white);
+    check(image.Save(L"icons.png", &png) == Ok, "Icon sheet save failed");
 }
 
 void test_banner()
@@ -228,6 +245,7 @@ int wmain(int argc, wchar_t** argv)
     ULONG_PTR token{};
     check(GdiplusStartup(&token, &input, nullptr) == Ok, "GDI+ failed to start");
     test_banner();
+    icon_sheet();
     if (argc > 1)
         banner_path = argv[1];
     Menu menu;
@@ -235,14 +253,28 @@ int wmain(int argc, wchar_t** argv)
     menu.handle(Action::select);
     preview(1920, 1080, menu, L"player.png", false);
     menu.result = ToolResult::checking;
-    menu.heat_progress = 60;
+    menu.progress = 60;
     preview(1920, 1080, menu, L"checking.png", false);
+    menu.result = ToolResult::none;
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    preview(1920, 1080, menu, L"toggles.png", false);
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
     menu.result = ToolResult::no_vehicle;
     preview(1280, 720, menu, L"on-foot.png", true);
     menu.prompts = Prompts::playstation;
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.handle(Action::down);
+    menu.handle(Action::right);
+    menu.handle(Action::right);
+    preview(1920, 1080, menu, L"teleport.png", true);
+    menu.result = ToolResult::checking;
+    menu.progress = 40;
+    preview(1920, 1080, menu, L"teleporting.png", false);
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
