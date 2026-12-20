@@ -97,10 +97,19 @@ vise_draw_api_v1 renderer(Frame& frame)
         auto& f = *static_cast<Frame*>(ctx);
         f.bounds(x, y, w, h);
         SolidBrush brush(rgba(r, g, b, a));
-        if (radius > 0 && w == h)
-            f.graphics.FillEllipse(&brush, x, y, w, h);
-        else
+        const float corner = std::min(radius, std::min(w, h) / 2);
+        if (corner <= 0) {
             f.graphics.FillRectangle(&brush, x, y, w, h);
+            return;
+        }
+        const float d = 2 * corner;
+        GraphicsPath shape;
+        shape.AddArc(x, y, d, d, 180, 90);
+        shape.AddArc(x + w - d, y, d, d, 270, 90);
+        shape.AddArc(x + w - d, y + h - d, d, d, 0, 90);
+        shape.AddArc(x, y + h - d, d, d, 90, 90);
+        shape.CloseFigure();
+        f.graphics.FillPath(&brush, &shape);
     };
     api.draw_line = [](void* ctx, float x, float y, float u, float v, float r, float g, float b, float a, float thickness) {
         auto& f = *static_cast<Frame*>(ctx);
