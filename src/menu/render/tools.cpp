@@ -61,11 +61,11 @@ void tool_note(const Drawing& d, const Menu& menu, float y) noexcept
                          menu.result == ToolResult::time_set || menu.result == ToolResult::stars_only ||
                          menu.result == ToolResult::teleported;
     if (menu.result == ToolResult::none || menu.result == ToolResult::checking) {
-        d.text(message(menu), 22, y, 17, muted);
+        d.text(message(menu), 22, y, 16, muted, VISE_TEXT_ALIGN_LEFT, Face::body);
         if (menu.result == ToolResult::checking) {
-            d.rect(164, y - 2, 194, 4, white.alpha(0.2f), 2);
+            d.rect(164, y - 2, 194, 4, white.alpha(0.2f));
             if (menu.progress)
-                d.rect(164, y - 2, 1.94f * menu.progress, 4, pink, 2);
+                d.rect(164, y - 2, 1.94f * menu.progress, 4, pink);
         }
         return;
     }
@@ -77,7 +77,7 @@ void tool_note(const Drawing& d, const Menu& menu, float y) noexcept
         d.circle(30, y - 3.5f, 1.2f, accent);
         d.rect(29, y - 1, 2, 5, accent);
     }
-    d.text(message(menu), 47, y, 18, white);
+    d.text(message(menu), 47, y, 17, white);
 }
 
 }

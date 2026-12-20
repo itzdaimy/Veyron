@@ -44,7 +44,7 @@ All tests run offline, without the game.
 | `dualsense` | DualSense USB and Bluetooth report parsing |
 | `layout` | Menu layout at 720p, 1080p, 1440p and ultrawide |
 
-The `layout` test also renders preview images such as `home.png`, `player.png` and `teleport.png` into the build folder. They approximate the in-game HUD with GDI+, so fonts can differ slightly. CI uploads them as the `menu-previews` artifact on every run.
+The `layout` test also renders preview images such as `home.png`, `player.png` and `teleport.png` into the build folder. Shapes are approximated with GDI+, while text uses the same Oswald and Outfit rendering as the game. CI uploads them as the `menu-previews` artifact on every run.
 
 With a DualSense plugged in, an optional hardware check opens and releases the controller three times:
 
@@ -70,6 +70,7 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/vise` | Plugin entry, VISE callbacks and menu input reservation |
 | `src/menu` | Menu state, pages and the HUD overlay |
 | `src/menu/render` | Drawing helpers, wordmark, icons and the header image |
+| `src/menu/render/text` | Embedded fonts, text rendering and the label cache |
 | `src/gameplay` | Toggles and one-time actions |
 | `src/gameplay/law` | Wanted level and heat |
 | `src/gameplay/travel` | Teleport and landmarks |
@@ -78,4 +79,7 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/settings` | `Veyron.ini` loading and saving |
 | `src/platform` | Windows helpers |
 | `tests` | Offline tests, organized like `src` |
+| `assets/fonts` | Oswald and Outfit, compiled into `Veyron.asi` |
+| `assets/branding` | Logo and banner. `banner-header.jpg` is the built-in header, a 960×220 crop of `banner.png` compiled into `Veyron.asi` |
+| `cmake` | Build helper that embeds the fonts and header image |
 | `scripts` | Packaging and release helpers |

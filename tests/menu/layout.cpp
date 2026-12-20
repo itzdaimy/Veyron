@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -34,14 +35,22 @@ Color rgba(float r, float g, float b, float a)
     return Color(byte(a), byte(r), byte(g), byte(b));
 }
 
+struct Canvas {
+    unsigned width = 0, height = 0;
+    std::vector<BYTE> pixels;
+};
+
 struct Frame {
     Graphics& graphics;
     float width, height;
     int clips = 0;
     int labels = 0;
+    int fallback_labels = 0;
     int primitives = 0;
-    std::vector<BYTE> pixels;
-    unsigned canvas_width = 0, canvas_height = 0;
+    std::map<unsigned, Canvas> canvases;
+    unsigned next_canvas = 1;
+    unsigned banner = 0;
+    int created = 0;
     int uploads = 0, draws = 0;
     bool reject_upload = false;
 
@@ -62,36 +71,64 @@ vise_draw_api_v1 renderer(Frame& frame)
     api.viewport_height = frame.height;
     api.create_canvas = [](void* ctx, unsigned w, unsigned h) {
         auto& f = *static_cast<Frame*>(ctx);
-        check(!f.canvas_width && w && w <= 1024 && h <= 1024 && w * 88 == h * 384, "Invalid banner canvas");
-        f.canvas_width = w;
-        f.canvas_height = h;
-        return 1u;
+        check(w && h && w <= 2048 && h <= 1024, "Invalid canvas size");
+        const unsigned id = f.next_canvas++;
+        f.canvases[id] = {w, h};
+        ++f.created;
+        if (w >= 384 && w * 88 == h * 384) {
+            check(!f.banner, "Second banner canvas");
+            f.banner = id;
+        }
+        return id;
     };
     api.update_canvas = [](void* ctx, unsigned id, const BYTE* data, size_t length, unsigned stride) {
         auto& f = *static_cast<Frame*>(ctx);
-        check(id == 1 && stride == f.canvas_width * 4 && length == stride * f.canvas_height, "Invalid RGBA upload");
-        ++f.uploads;
+        check(f.canvases.count(id) == 1, "Upload to unknown canvas");
+        auto& canvas = f.canvases[id];
+        check(stride == canvas.width * 4 && length == stride * canvas.height, "Invalid RGBA upload");
+        if (id == f.banner)
+            ++f.uploads;
         if (f.reject_upload)
             return 0;
-        f.pixels.assign(data, data + length);
+        canvas.pixels.assign(data, data + length);
         for (size_t i = 0; i < length; i += 4)
-            std::swap(f.pixels[i], f.pixels[i + 2]);
+            std::swap(canvas.pixels[i], canvas.pixels[i + 2]);
         return 1;
     };
-    api.draw_canvas = [](void* ctx, unsigned id, float x, float y, float w, float h, float, float, float, float) {
+    api.draw_canvas = [](void* ctx, unsigned id, float x, float y, float w, float h, float r, float g, float b,
+                         float a) {
         auto& f = *static_cast<Frame*>(ctx);
         f.bounds(x, y, w, h);
-        check(id == 1 && !f.pixels.empty(), "Missing canvas upload");
-        Bitmap bitmap(f.canvas_width, f.canvas_height, f.canvas_width * 4, PixelFormat32bppARGB, f.pixels.data());
-        check(f.graphics.DrawImage(&bitmap, x, y, w, h) == Ok, "Banner drawing failed");
-        ++f.draws;
+        check(f.canvases.count(id) == 1 && !f.canvases[id].pixels.empty(), "Missing canvas upload");
+        auto& canvas = f.canvases[id];
+        Bitmap bitmap(canvas.width, canvas.height, canvas.width * 4, PixelFormat32bppARGB, canvas.pixels.data());
+        if (id == f.banner) {
+            check(f.graphics.DrawImage(&bitmap, x, y, w, h) == Ok, "Banner drawing failed");
+            ++f.draws;
+            return 1;
+        }
+        check(x == std::round(x) && y == std::round(y) && w == canvas.width && h == canvas.height,
+              "Text is not pixel aligned");
+        ColorMatrix tint{{{r, 0, 0, 0, 0}, {0, g, 0, 0, 0}, {0, 0, b, 0, 0}, {0, 0, 0, a, 0}, {0, 0, 0, 0, 1}}};
+        ImageAttributes attributes;
+        attributes.SetColorMatrix(&tint);
+        const auto mode = f.graphics.GetPixelOffsetMode();
+        const auto sampling = f.graphics.GetInterpolationMode();
+        f.graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
+        f.graphics.SetInterpolationMode(InterpolationModeNearestNeighbor);
+        const Rect area(static_cast<INT>(x), static_cast<INT>(y), static_cast<INT>(w), static_cast<INT>(h));
+        check(f.graphics.DrawImage(&bitmap, area, 0, 0, area.Width, area.Height, UnitPixel, &attributes) == Ok,
+              "Text drawing failed");
+        f.graphics.SetPixelOffsetMode(mode);
+        f.graphics.SetInterpolationMode(sampling);
+        ++f.labels;
         return 1;
     };
     api.destroy_canvas = [](void* ctx, unsigned id) {
         auto& f = *static_cast<Frame*>(ctx);
-        check(id == 1 && f.canvas_width, "Double canvas release");
-        f.canvas_width = 0;
-        f.pixels.clear();
+        check(f.canvases.erase(id) == 1, "Double canvas release");
+        if (id == f.banner)
+            f.banner = 0;
     };
     api.draw_rect = [](void* ctx, float x, float y, float w, float h, float r, float g, float b, float a, float radius) {
         auto& f = *static_cast<Frame*>(ctx);
@@ -145,6 +182,7 @@ vise_draw_api_v1 renderer(Frame& frame)
         f.bounds(bounds.X, bounds.Y, bounds.Width, bounds.Height);
         f.graphics.DrawString(label.c_str(), -1, &font, anchor, &format, &brush);
         ++f.labels;
+        ++f.fallback_labels;
     };
     api.push_clip_rect = [](void* ctx, float x, float y, float w, float h) {
         auto& f = *static_cast<Frame*>(ctx);
@@ -173,23 +211,29 @@ void preview(float width, float height, Menu menu, const wchar_t* name, bool bri
                               bright ? Color(255, 215, 164) : Color(58, 46, 78), 60.f);
     Frame frame{graphics, width, height};
     auto api = renderer(frame);
-    graphics.TranslateTransform(24 - width * 0.025f, 24 - height * 0.13f);
+    const float left = 24 - std::round(width * 0.025f);
+    const float top = 24 - std::round(height * 0.13f);
+    graphics.TranslateTransform(left, top);
     Overlay overlay(banner_path);
     overlay.draw(api, menu, 10);
     check(frame.clips == 0 && frame.labels >= 4, "Invalid opening frame");
     graphics.ResetTransform();
     graphics.FillRectangle(&scene, 0, 0, w, h);
-    graphics.TranslateTransform(24 - width * 0.025f, 24 - height * 0.13f);
+    graphics.TranslateTransform(left, top);
     frame.labels = 0;
+    frame.fallback_labels = 0;
     frame.primitives = 0;
+    const int created = frame.created;
     overlay.draw(api, menu, 200);
     std::printf("%ls: %d HUD draw calls\n", name, frame.primitives);
     check(frame.clips == 0 && frame.labels >= 4, "Invalid settled frame");
+    check(!frame.fallback_labels, "Text fell back to the default font");
+    check(frame.created == created, "Labels were not cached between frames");
 
     if (!banner_path.empty())
         check(frame.uploads == 1 && frame.draws == 2, "Banner should be uploaded once per opening");
     overlay.hide(api);
-    check(!frame.canvas_width, "Banner canvas was not released");
+    check(frame.canvases.empty(), "Canvases were not released");
     check(image.Save(name, &png) == Ok, "Preview save failed");
 }
 
@@ -231,19 +275,29 @@ void test_banner()
     frame.reject_upload = true;
     overlay.draw(api, {}, 1);
     overlay.draw(api, {}, 2);
-    check(!frame.canvas_width && frame.uploads == 1 && !frame.draws && frame.labels, "Upload fallback failed");
+    check(frame.canvases.empty() && frame.uploads == 1 && !frame.draws && frame.fallback_labels,
+          "Upload fallback failed");
     overlay.hide(api);
     frame.reject_upload = false;
+    frame.fallback_labels = 0;
     overlay.draw(api, {}, 3);
-    check(frame.draws == 1, "Reopen did not retry banner");
-    for (unsigned y : {5u, frame.canvas_height - 6}) {
-        const auto i = (y * frame.canvas_width + frame.canvas_width * 3 / 4) * 4;
-        check(frame.pixels[i + 2] > 245 && frame.pixels[i] < 10, "Wrong banner crop or colors");
+    check(frame.draws == 1 && !frame.fallback_labels, "Reopen did not retry canvases");
+    const auto& photo = frame.canvases.at(frame.banner);
+    for (unsigned y : {5u, photo.height - 6}) {
+        const auto i = (y * photo.width + photo.width * 3 / 4) * 4;
+        check(photo.pixels[i + 2] > 245 && photo.pixels[i] < 10, "Wrong banner crop or colors");
     }
     overlay.hide(api);
     Overlay missing(path);
     missing.draw(api, {}, 4);
-    check(!frame.canvas_width && frame.draws == 1, "Missing banner fallback failed");
+    const auto& builtin = frame.canvases.at(frame.banner);
+    const auto sky = (5 * builtin.width + builtin.width * 3 / 4) * 4;
+    const auto horizon = ((builtin.height - 6) * builtin.width + builtin.width * 3 / 4) * 4;
+    check(frame.draws == 2 && builtin.pixels[sky + 3] == 255 && builtin.pixels[sky] > builtin.pixels[sky + 2] &&
+          builtin.pixels[horizon + 2] > builtin.pixels[horizon],
+          "Missing banner should use the built-in harbor header");
+    missing.hide(api);
+    check(frame.canvases.empty(), "Fallback canvases were not released");
 }
 
 }

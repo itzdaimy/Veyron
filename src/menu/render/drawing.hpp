@@ -1,32 +1,51 @@
 #pragma once
 
+#include "color.hpp"
+#include "text/typesetter.hpp"
+
 #include <vise.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 
 namespace veyron::ui {
-
-struct Color {
-    float r, g, b, a = 1.f;
-    Color alpha(float value) const noexcept { return {r, g, b, value}; }
-};
-
-inline constexpr Color white{0.985f, 0.975f, 0.985f};
-inline constexpr Color pink{1.f, 0.49f, 0.67f};
-inline constexpr Color ink{0.12f, 0.12f, 0.18f};
-inline constexpr Color muted{0.85f, 0.83f, 0.87f};
 
 struct Point { float x, y; };
 
 struct Drawing {
     const vise_draw_api_v1& api;
     float x, y, scale;
+    Typesetter* type = nullptr;
+    bool snap = false;
+
+    struct Area { float x, y, w, h; };
+
+    Area area(float left, float top, float w, float h, bool square) const noexcept
+    {
+        const float l = x + left * scale;
+        const float t = y + top * scale;
+        if (!snap || !square)
+            return {l, t, w * scale, h * scale};
+        const float sl = std::round(l);
+        const float st = std::round(t);
+        const float sw = w > 0 ? std::max(1.f, std::round(l + w * scale) - sl) : 0.f;
+        const float sh = h > 0 ? std::max(1.f, std::round(t + h * scale) - st) : 0.f;
+        return {sl, st, sw, sh};
+    }
 
     void rect(float left, float top, float w, float h, Color c, float radius = 0) const noexcept
     {
-        api.draw_rect(api.ctx, x + left * scale, y + top * scale, w * scale, h * scale,
-                      c.r, c.g, c.b, c.a, radius * scale);
+        const Area a = area(left, top, w, h, radius == 0);
+        api.draw_rect(api.ctx, a.x, a.y, a.w, a.h, c.r, c.g, c.b, c.a, radius * scale);
+    }
+
+    void frame(float left, float top, float w, float h, Color c) const noexcept
+    {
+        rect(left, top, w, 1, c);
+        rect(left, top + h - 1, w, 1, c);
+        rect(left, top + 1, 1, h - 2, c);
+        rect(left + w - 1, top + 1, 1, h - 2, c);
     }
 
     void gradient(float left, float top, float w, float h, Color a, Color b, bool vertical = false) const noexcept
@@ -35,8 +54,8 @@ struct Drawing {
             rect(left, top, w, h, a.alpha((a.a + b.a) / 2));
             return;
         }
-        api.draw_rect_gradient(api.ctx, x + left * scale, y + top * scale, w * scale, h * scale,
-                               a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a,
+        const Area box = area(left, top, w, h, true);
+        api.draw_rect_gradient(api.ctx, box.x, box.y, box.w, box.h, a.r, a.g, a.b, a.a, b.r, b.g, b.b, b.a,
                                vertical ? VISE_GRADIENT_VERTICAL : VISE_GRADIENT_HORIZONTAL);
     }
 
@@ -84,11 +103,19 @@ struct Drawing {
         }
     }
 
-    void text(std::string_view label, float left, float center_y, float size, Color c,
-              int align = VISE_TEXT_ALIGN_LEFT, int weight = VISE_TEXT_WEIGHT_SEMIBOLD) const noexcept
+    void text(std::string_view label, float left, float middle, float size, Color c,
+              int align = VISE_TEXT_ALIGN_LEFT, Face face = Face::label) const noexcept
     {
-        api.draw_text_px(api.ctx, x + left * scale, y + (center_y - size / 2) * scale,
-                         vise::view(label), size * scale, weight, c.r, c.g, c.b, c.a, align);
+        const float pixels = std::max(1.f, std::round(size * scale));
+        const float at = x + left * scale;
+        const float center = y + middle * scale;
+        if (type && type->draw(api, label, face, static_cast<int>(pixels), at, center, align, c))
+            return;
+        const int weight = face == Face::body    ? VISE_TEXT_WEIGHT_REGULAR
+                           : face == Face::label ? VISE_TEXT_WEIGHT_SEMIBOLD
+                                                 : VISE_TEXT_WEIGHT_BOLD;
+        api.draw_text_px(api.ctx, std::round(at), std::round(center - pixels / 2), vise::view(label), pixels,
+                         weight, c.r, c.g, c.b, c.a, align);
     }
 };
 
@@ -96,7 +123,5 @@ inline constexpr float width = 384;
 inline constexpr float header_height = 88;
 inline constexpr float list_top = 136;
 inline constexpr float row_height = 48;
-
-void heading(Drawing draw, std::string_view title) noexcept;
 
 }

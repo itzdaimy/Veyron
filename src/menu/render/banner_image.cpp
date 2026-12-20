@@ -1,9 +1,11 @@
 #include "banner.hpp"
 #include "drawing.hpp"
+#include "images.hpp"
 
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>
+#include <shlwapi.h>
 
 #include <algorithm>
 
@@ -40,12 +42,10 @@ static void compose(Gdiplus::Graphics& graphics, float scale)
     wordmark({api, 0, 0, scale});
 }
 
-static bool render_crop(const std::filesystem::path& path, int w, int h, std::uint8_t* pixels)
+static bool render_crop(Gdiplus::Bitmap& source, int w, int h, std::uint8_t* pixels)
 {
     using namespace Gdiplus;
-    Bitmap source(path.c_str());
-    GUID format{};
-    if (source.GetLastStatus() != Ok || source.GetRawFormat(&format) != Ok || format != ImageFormatPNG)
+    if (source.GetLastStatus() != Ok)
         return false;
 
     const float sw = static_cast<float>(source.GetWidth());
@@ -73,18 +73,55 @@ static bool render_crop(const std::filesystem::path& path, int w, int h, std::ui
     return graphics.GetLastStatus() == Ok;
 }
 
-Banner::Banner(const std::filesystem::path& path) noexcept
+static bool render_file(const std::filesystem::path& path, int w, int h, std::uint8_t* pixels)
 {
     if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-        return;
+        return false;
+    Gdiplus::Bitmap source(path.c_str());
+    GUID format{};
+    return source.GetLastStatus() == Gdiplus::Ok && source.GetRawFormat(&format) == Gdiplus::Ok &&
+           format == Gdiplus::ImageFormatPNG && render_crop(source, w, h, pixels);
+}
 
+static bool render_builtin(int w, int h, std::uint8_t* pixels)
+{
+    IStream* stream = SHCreateMemStream(images::banner.data(), static_cast<UINT>(images::banner.size()));
+    if (!stream)
+        return false;
+    bool rendered = false;
+    {
+        Gdiplus::Bitmap source(stream);
+        rendered = render_crop(source, w, h, pixels);
+    }
+    stream->Release();
+    return rendered;
+}
+
+static bool render_plain(int w, int h, std::uint8_t* pixels)
+{
+    using namespace Gdiplus;
+    Bitmap target(w, h, w * 4, PixelFormat32bppARGB, pixels);
+    Graphics graphics(&target);
+    graphics.SetCompositingMode(CompositingModeSourceCopy);
+    LinearGradientBrush night(RectF(0, 0, static_cast<REAL>(w), static_cast<REAL>(h)), Gdiplus::Color(255, 27, 24, 43),
+                              Gdiplus::Color(255, 66, 41, 71), LinearGradientModeHorizontal);
+    night.SetWrapMode(WrapModeTileFlipXY);
+    graphics.FillRectangle(&night, 0, 0, w, h);
+    compose(graphics, w / width);
+    return graphics.GetLastStatus() == Ok;
+}
+
+Banner::Banner(const std::filesystem::path& path) noexcept
+{
     Gdiplus::GdiplusStartupInput input;
     ULONG_PTR token{};
     if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok)
         return;
     try {
         std::vector<std::uint8_t> bgra(pixel_width * pixel_height * 4);
-        if (render_crop(path, pixel_width, pixel_height, bgra.data())) {
+        if (render_file(path, pixel_width, pixel_height, bgra.data()) ||
+            render_builtin(pixel_width, pixel_height, bgra.data()) ||
+            render_plain(pixel_width, pixel_height, bgra.data())) {
             for (size_t i = 0; i < bgra.size(); i += 4)
                 std::swap(bgra[i], bgra[i + 2]);
             pixels.swap(bgra);

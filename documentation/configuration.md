@@ -31,6 +31,6 @@ Veyron saves shortly after you change a setting or a toggle, when the menu close
 
 ## Header image
 
-Put a PNG at `plugins/Veyron/banner.png` to show a photo behind the Veyron wordmark. Veyron crops it to the header automatically, so a landscape image at least 960 pixels wide works best. Without the file, the header uses a plum gradient.
+Veyron has a harbor photo built in behind the wordmark. To use your own, put a PNG at `plugins/Veyron/banner.png`. Veyron crops it to the header automatically, so a landscape image at least 960 pixels wide works best. Delete the file to go back to the built-in photo.
 
 The image is read once when the game starts. Restart the game after replacing it.

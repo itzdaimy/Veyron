@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://fluxer.gg/JafHQNAH"><img src="https://img.shields.io/badge/Fluxer-join%20the%20community-ff76aa" alt="Join the Veyron community on Fluxer"></a>
   <a href="https://github.com/itzdaimy/Veyron/actions/workflows/ci.yml"><img src="https://github.com/itzdaimy/Veyron/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/itzdaimy/Veyron/releases/latest"><img src="https://img.shields.io/github/v/release/itzdaimy/Veyron?sort=semver&label=release" alt="Latest release"></a>
   <a href="https://github.com/itzdaimy/Veyron/releases"><img src="https://img.shields.io/github/downloads/itzdaimy/Veyron/total" alt="Downloads"></a>

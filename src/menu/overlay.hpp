@@ -2,6 +2,7 @@
 
 #include "menu.hpp"
 #include "render/banner.hpp"
+#include "render/text/typesetter.hpp"
 
 #include <vise.h>
 
@@ -19,6 +20,7 @@ public:
 
 private:
     ui::Banner banner;
+    ui::Typesetter type;
     Menu previous{};
     bool visible = false;
     std::uint64_t entered = 0;

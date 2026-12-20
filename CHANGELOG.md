@@ -2,7 +2,20 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.2] - 2026-12-20
+
+### Added
+
+- The harbor header photo is built into `Veyron.asi`, so the menu shows it without any extra files. A PNG at `plugins/Veyron/banner.png` still replaces it.
+
+### Changed
+
+- Menu text uses Oswald for titles and prompts and Outfit for rows, the same fonts as the VISE site, drawn by Veyron at the exact size for your resolution and scale.
+- Square corners on the selection bar, toggles, key caps and scroll bar, and the VISE site's pink.
+
+### Fixed
+
+- Menu text looked wobbly, mostly while the panel slid in or at resolutions above 1080p. Page titles were drawn from line segments and text landed between pixels. Text and panel edges now snap to whole pixels.
 
 ## [0.4.1] - 2026-12-20
 

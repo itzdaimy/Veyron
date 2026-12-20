@@ -11,8 +11,14 @@ void chevron(const Drawing& d, float x, float y, int side, Color color) noexcept
 void switch_mark(const Drawing& d, float x, float y, bool on, bool selected) noexcept
 {
     const auto base = selected ? ink : white;
-    d.rect(x - 17, y - 9.5f, 34, 19, on ? pink : base.alpha(0.26f), 9.5f);
-    d.circle(on ? x + 7.5f : x - 7.5f, y, 6.5f, on ? white : base);
+    if (on) {
+        d.rect(x - 17, y - 9, 34, 18, pink);
+        d.rect(x + 2, y - 6, 12, 12, white);
+        return;
+    }
+    d.rect(x - 17, y - 9, 34, 18, base.alpha(0.15f));
+    d.frame(x - 17, y - 9, 34, 18, base.alpha(0.38f));
+    d.rect(x - 14, y - 6, 12, 12, base.alpha(0.8f));
 }
 
 static constexpr float weight = 1.9f;
@@ -187,14 +193,14 @@ void face_button(const Drawing& d, Prompts device, bool select, float x, float y
         }
     } else {
         const bool a = (device == Prompts::xbox) == select;
-        d.text(a ? "A" : "B", x, y - 0.5f, 17, ink, VISE_TEXT_ALIGN_CENTER, VISE_TEXT_WEIGHT_BOLD);
+        d.text(a ? "A" : "B", x, y, 15, ink, VISE_TEXT_ALIGN_CENTER, Face::strong);
     }
 }
 
 void keycap(const Drawing& d, std::string_view key, float x, float y, float w) noexcept
 {
-    d.rect(x - w / 2, y - 11, w, 22, white, 3);
-    d.text(key, x, y - 0.75f, 14, ink, VISE_TEXT_ALIGN_CENTER, VISE_TEXT_WEIGHT_BOLD);
+    d.rect(x - w / 2, y - 11, w, 22, white);
+    d.text(key, x, y, 13, ink, VISE_TEXT_ALIGN_CENTER, Face::strong);
 }
 
 }

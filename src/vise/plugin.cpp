@@ -241,13 +241,15 @@ vise_status_t start(vise::Host host)
         return result;
     if (!session.offline) {
         session.buttons = veyron::menu_buttons();
+        std::filesystem::path banner;
         try {
             const auto directory = veyron::settings_path().parent_path();
             if (!directory.empty())
-                overlay = veyron::Overlay(directory / L"Veyron" / L"banner.png");
+                banner = directory / L"Veyron" / L"banner.png";
         } catch (...) {
             host.log(VISE_LOG_WARN, "Veyron: could not locate banner.png");
         }
+        overlay = veyron::Overlay(banner);
         if (auto result = host.register_hud(on_hud, nullptr, &session.hud); result != VISE_OK)
             return result;
         if (auto result = host.register_key(on_key, nullptr, &session.key); result != VISE_OK)

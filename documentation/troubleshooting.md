@@ -12,7 +12,7 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 | `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature Veyron needs. | Enable the VISE overlay and use a full VISE 0.9.1 install. |
 | `startup failed (…)` | Veyron could not register with VISE. | Check the Veyron message just before it. If there is none, report it. |
 | `could not save Veyron.ini, keeping changes for this session` | The settings file could not be written. | Make sure the `plugins` folder is writable and `Veyron.ini` is not read-only. |
-| `could not locate banner.png` | The plugin folder could not be resolved for the header image. | The gradient header is used instead. |
+| `could not locate banner.png` | The plugin folder could not be resolved for a custom header image. | The built-in header is used instead. |
 | `some menu inputs may also trigger game actions` | Veyron could not reserve every menu button. | Report it with your input device. |
 | `DualSense HID input active` | A DualSense is being read directly. | Nothing. |
 | `SDL or XInput controller active` | Another controller is in use. | Nothing. |

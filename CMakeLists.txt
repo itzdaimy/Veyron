@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.4.1 LANGUAGES CXX)
+project(Veyron VERSION 0.4.2 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -33,16 +33,28 @@ add_library(veyron_input STATIC
 )
 target_link_libraries(veyron_input PUBLIC veyron_common)
 
+include(cmake/embed.cmake)
+veyron_embed("${CMAKE_CURRENT_BINARY_DIR}/generated/fonts.cpp" "menu/render/text/fonts.hpp" "veyron::ui::fonts"
+    "oswald=${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/oswald/oswald-latin-wght-normal.woff2"
+    "outfit=${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/outfit/outfit-latin-wght-normal.woff2"
+)
+veyron_embed("${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp" "menu/render/images.hpp" "veyron::ui::images"
+    "banner=${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/banner-header.jpg"
+)
+
 add_library(veyron_menu STATIC
     src/menu/menu.cpp
     src/menu/overlay.cpp
     src/menu/render/banner.cpp
     src/menu/render/banner_image.cpp
-    src/menu/render/heading.cpp
     src/menu/render/symbols.cpp
+    src/menu/render/text/rasterizer.cpp
+    src/menu/render/text/typesetter.cpp
     src/menu/render/tools.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/fonts.cpp"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp"
 )
-target_link_libraries(veyron_menu PUBLIC veyron_input vise::sdk_cpp PRIVATE gdiplus)
+target_link_libraries(veyron_menu PUBLIC veyron_input vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
 
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp

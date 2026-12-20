@@ -5,6 +5,7 @@ namespace veyron::ui {
 
 void wordmark(Drawing d) noexcept
 {
+    d.snap = false;
     d.x += 21 * d.scale;
     d.y += 25 * d.scale;
     constexpr Color blush{1.f, 0.59f, 0.72f};
