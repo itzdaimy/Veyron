@@ -1,0 +1,119 @@
+# Changelog
+
+All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.4.1] - 2026-12-20
+
+### Added
+
+- Toggles are saved to `Veyron.ini` and turn back on when the game starts.
+- Settings → Remember toggles switches saving toggles off. Restore defaults leaves your toggles alone.
+
+### Changed
+
+- Auto flip now triggers when the car is tilted past about 60° and nearly stopped, including on its side. Slow helicopters and idle boats are left alone.
+- Redrew the row icons as one consistent outline set.
+
+### Fixed
+
+- Vehicle god mode let cars take damage. It now blocks dents, smoke, flat tires and explosions, and repairs anything that gets through.
+
+## [0.4.0] - 2026-12-20
+
+### Added
+
+- Player toggles: God mode, Never wanted and Infinite stamina.
+- Vehicle toggles: Vehicle god mode and Auto flip.
+- Toggles stay active while the menu is closed, follow you when you switch characters and are undone when turned off.
+- Teleport page with To waypoint, 18 landmark locations and Undo teleport. Veyron loads the destination and finds the ground or water surface before placing you, and moves your vehicle with you. Back or F3 cancels a teleport in progress.
+
+### Changed
+
+- Home now lists Player, Vehicle, Teleport and World, followed by Settings, Controls and Close menu.
+
+## [0.3.3] - 2026-12-20
+
+### Fixed
+
+- Menu buttons no longer trigger game actions such as the phone, jump, crouch or radio while you navigate. Only the buttons and keys the menu uses are reserved, so movement and driving still work.
+
+## [0.3.2] - 2026-12-20
+
+### Changed
+
+- Movement, camera and driving stay active while the menu is open.
+- Controller navigation uses the D-pad only. The sticks no longer move the selection.
+
+### Fixed
+
+- The heat check could get stuck. It is now faster, can be cancelled, gives up after four seconds and logs its result.
+
+## [0.3.1] - 2026-12-20
+
+### Added
+
+- Clear wanted & heat also clears the red heat that lingers after a chase on GTA VI 1.0.2.1.
+
+### Changed
+
+- Gameplay options are grouped into Player, Vehicle and World, each with its own icon.
+- About 30% fewer draw calls on Home by caching the header artwork and controller lookup.
+
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- Repair vehicle, Clear wanted level and Time of day with a 24-hour picker.
+- Actions run in free roam only and show their result in the menu.
+
+## [0.2.2] - 2026-12-20
+
+### Added
+
+- Optional photo header loaded from `plugins/Veyron/banner.png` and cropped to fit. Without it the header uses a plum gradient.
+
+## [0.2.1] - 2026-12-20
+
+### Changed
+
+- Refined the heading lettering and moved the Save failed indicator.
+
+## [0.2.0] - 2026-12-20
+
+### Added
+
+- Settings are saved to `Veyron.ini`: UI scale (80–125%), panel opacity (60–100%) and Restore defaults.
+- Controls page listing every binding.
+- Scrolling lists with a scrollbar and position counter.
+- Veyron wordmark and header artwork.
+- Button prompts that follow the device you last used, with PlayStation, Xbox and Nintendo labels.
+- A Save failed notice when `Veyron.ini` cannot be written. Your changes still apply for the session.
+
+## [0.1.2] - 2026-12-20
+
+### Added
+
+- Native DualSense and DualSense Edge support over USB and Bluetooth, shared with the game and read only.
+
+### Fixed
+
+- DualSense controllers did not respond when the runner did not expose them through SDL.
+
+## [0.1.1] - 2026-12-20
+
+### Added
+
+- Home and Settings pages, kept for the current session.
+- Controller support through SDL3 gamepads with an XInput fallback.
+
+## [0.1.0] - 2026-12-20
+
+### Added
+
+- First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
+- F3 opens and closes a test overlay in the top left. Veyron starts closed.
+
+[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/itzdaimy/Veyron/releases/tag/v0.4.1

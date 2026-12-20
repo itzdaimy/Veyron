@@ -1,8 +1,8 @@
 # Third-party notices
 
-## VISE Menu landmark coordinates
+## VISE
 
-The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in [VISE](https://github.com/letilav0/VISE).
+Veyron is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `Veyron.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE.
 
 ```text
 MIT License
