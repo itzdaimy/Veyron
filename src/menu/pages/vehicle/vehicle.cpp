@@ -11,7 +11,7 @@ static constexpr Row vehicle_rows[] = {
     {.label = "Wash vehicle", .icon = Icon::drop, .tool = Tool::wash,
      .note = "Clean the dirt off your current vehicle."},
     {.label = "Vehicle god mode", .icon = Icon::shield, .kind = RowKind::toggle, .toggle = Toggle::vehicle_god_mode,
-     .note = "Your current vehicle takes no damage."},
+     .note = "Repairs and protects your current vehicle."},
     {.label = "Auto flip", .icon = Icon::flip, .kind = RowKind::toggle, .toggle = Toggle::auto_flip,
      .note = "Rights your vehicle after a rollover."}
 };

@@ -45,7 +45,7 @@ Gameplay options only work in free roam. During a mission they show “Free roam
 | Spawn vehicle | Opens the spawner, described below. |
 | Repair vehicle | Fixes the body, engine and tires of the vehicle you are in. On foot it says “Enter a vehicle first”. |
 | Wash vehicle | Removes all dirt from the vehicle you are in. |
-| Vehicle god mode | Toggle. The vehicle you are in takes no dents, smoke, flat tires or explosions. A vehicle you leave goes back to normal. |
+| Vehicle god mode | Repairs your current vehicle when enabled or when you get in, applies damage protection, and repairs cosmetic and mechanical damage that gets through. Protection ends when you exit or turn it off. |
 | Auto flip | Toggle. When your car is tilted past about 60° and has nearly stopped for a second, Veyron sets it back on its wheels. Cars that are still rolling are left alone. |
 
 #### Spawn vehicle

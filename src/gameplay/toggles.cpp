@@ -1,5 +1,6 @@
 #include "toggles.hpp"
 #include "natives.hpp"
+#include "vehicle/repair.hpp"
 
 namespace veyron {
 
@@ -13,13 +14,16 @@ static constexpr std::int32_t default_max_wanted = 5;
 
 void Toggles::update(vise::Host host, std::uint8_t wanted, std::uint64_t now) noexcept
 {
-    if (!wanted && !active) {
+    if (!wanted && !active && !protected_vehicle.valid()) {
         requested = 0;
         rolling = false;
         return;
     }
-    if (wanted == requested && now < next)
+    if (wanted == requested && now < next) {
+        if (protected_vehicle.valid())
+            watch_vehicle_collision(host);
         return;
+    }
     requested = wanted;
     next = now + 250;
 
@@ -92,21 +96,27 @@ static bool shield(NativeInvoker game, NativeHandle car, bool on) noexcept
     return invincible && strong && visible && rigid && proofs && tyres;
 }
 
-static void repair_damage(NativeInvoker game, NativeHandle car) noexcept
+static bool vehicle_damaged(NativeInvoker game, NativeHandle car) noexcept
 {
     const auto worn = [&](std::uint64_t hash) {
         const auto health = read_float(game, hash, car);
         return health && *health < 0.995f;
     };
-    if (!worn(VEHICLE::GET_VEHICLE_ENGINE_HEALTH) && !worn(VEHICLE::GET_VEHICLE_BODY_HEALTH) &&
-        !worn(VEHICLE::GET_VEHICLE_PETROL_TANK_HEALTH))
+    return worn(VEHICLE::GET_VEHICLE_ENGINE_HEALTH) || worn(VEHICLE::GET_VEHICLE_BODY_HEALTH) ||
+           worn(VEHICLE::GET_VEHICLE_PETROL_TANK_HEALTH) ||
+           read_float(game, VEHICLE::_GET_VEHICLE_PERMANENT_DEFORMATION, car).value_or(0.f) > 0.f ||
+           read_int(game, VEHICLE::GET_VEHICLE_NUM_OF_BROKEN_OFF_PARTS, car).value_or(0) > 0;
+}
+
+void Toggles::watch_vehicle_collision(vise::Host host) noexcept
+{
+    const NativeInvoker game(host);
+    const auto contact = read_int(game, ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING, protected_vehicle);
+    if (!contact)
         return;
-    const vise::game::Vehicle ride(game, car);
-    if (ride.repair()) {
-        ride.set_engine_health(1.f);
-        ride.set_body_health(1.f);
-        ride.set_petrol_tank_health(1.f);
-    }
+    const bool touching = *contact != 0;
+    repair_pending = repair_pending || (touching && !colliding);
+    colliding = touching;
 }
 
 static bool rolled_over(NativeInvoker game, NativeHandle car) noexcept
@@ -129,22 +139,32 @@ void Toggles::update_vehicle(vise::Host host, NativeHandle current, std::uint8_t
         if (using_now && available(game, *using_now))
             car = *using_now;
     }
-    if ((active & god) && (vehicle != car || !(wanted & god))) {
-        if (vehicle.valid() && game.call<bool>(ENTITY::DOES_ENTITY_EXIST, vehicle))
-            shield(game, vehicle, false);
+    const auto target = (wanted & god) ? car : NativeHandle{};
+    if (protected_vehicle != target) {
+        if (protected_vehicle.valid() && game.call<bool>(ENTITY::DOES_ENTITY_EXIST, protected_vehicle))
+            shield(game, protected_vehicle, false);
+        protected_vehicle = target;
         active &= ~god;
+        repair_pending = target.valid();
+        colliding = false;
     }
-    vehicle = car;
     if (!car.valid()) {
         rolling = false;
         return;
     }
 
-    if (wanted & god) {
-        const bool exposed = !(active & god) || read_int(game, ENTITY::GET_ENTITY_CAN_BE_DAMAGED, car) != 0;
-        if (exposed && shield(game, car, true))
-            active |= god;
-        repair_damage(game, car);
+    if (target.valid()) {
+        watch_vehicle_collision(host);
+        const bool needs_repair = repair_pending || vehicle_damaged(game, target);
+        if (needs_repair) {
+            const auto result = repair_vehicle(vise::game::Vehicle(game, target));
+            repair_pending = result == ToolResult::unavailable || result == ToolResult::incomplete;
+        }
+        if (needs_repair || !(active & god) || read_int(game, ENTITY::GET_ENTITY_CAN_BE_DAMAGED, target) != 0) {
+            active &= ~god;
+            if (shield(game, target, true))
+                active |= god;
+        }
     }
     if (!(wanted & bit(Toggle::auto_flip)) || !rolled_over(game, car)) {
         rolling = false;

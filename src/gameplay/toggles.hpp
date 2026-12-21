@@ -21,14 +21,17 @@ public:
 private:
     void update_ped(vise::Host host, vise::NativeHandle current, std::uint8_t wanted) noexcept;
     void update_vehicle(vise::Host host, vise::NativeHandle current, std::uint8_t wanted, std::uint64_t now) noexcept;
+    void watch_vehicle_collision(vise::Host host) noexcept;
     std::uint8_t active = 0;
     std::uint8_t requested = 0;
     vise::NativeHandle ped{};
-    vise::NativeHandle vehicle{};
+    vise::NativeHandle protected_vehicle{};
     std::int32_t max_wanted = 0;
     std::uint64_t next = 0;
     std::uint64_t rolled_since = 0;
     bool rolling = false;
+    bool repair_pending = false;
+    bool colliding = false;
 };
 
 }

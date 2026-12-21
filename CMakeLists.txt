@@ -107,6 +107,7 @@ add_library(veyron_gameplay STATIC
     src/gameplay/toggles.cpp
     src/gameplay/tools.cpp
     src/gameplay/travel/teleport.cpp
+    src/gameplay/vehicle/repair.cpp
     src/gameplay/vehicle/spawn/spawner.cpp
 )
 target_link_libraries(veyron_gameplay PUBLIC veyron_catalog vise::sdk_cpp)

@@ -95,8 +95,9 @@ int main()
     world = {};
     toggles = {};
     toggles.update(host, car_god, 0);
-    CHECK(world.invincible.empty() && !toggles.applied());
+    CHECK(world.invincible.empty() && !toggles.applied() && !world.repairs);
     world.in_vehicle = true;
+    world.vehicle_health = 1.f;
     const auto protected_car = [&] {
         const auto car = world.vehicle.lo;
         return world.invincible.contains(car) && world.burst_proof.contains(car) && world.strong.contains(car) &&
@@ -108,22 +109,54 @@ int main()
     };
     toggles.update(host, car_god, 250);
     CHECK(protected_car() && world.repairs == 1 && world.health == 3 && toggles.applied() == car_god);
+    CHECK(world.tyres == 255);
     world.strong.clear();
     toggles.update(host, car_god, 500);
     CHECK(world.strong.empty() && world.repairs == 1);
     world.invincible.clear();
     toggles.update(host, car_god, 750);
     CHECK(protected_car() && world.repairs == 1);
-    world.in_vehicle = false;
+    world.vehicle_deformation = 0.15f;
     toggles.update(host, car_god, 1000);
-    CHECK(bare_car() && !toggles.applied());
-    world.in_vehicle = true;
+    CHECK(protected_car() && !world.vehicle_deformation && world.repairs == 2);
+    world.broken_vehicle_parts = 1;
     toggles.update(host, car_god, 1250);
-    CHECK(protected_car());
-    toggles.update(host, 0, 1500);
-    CHECK(bare_car());
-    world.exists = false;
+    CHECK(!world.broken_vehicle_parts && world.repairs == 3);
+
+    world.vehicle_collided = true;
+    toggles.update(host, car_god, 1300);
+    world.vehicle_collided = false;
+    toggles.update(host, car_god, 1400);
+    CHECK(world.repairs == 3);
+    toggles.update(host, car_god, 1500);
+    CHECK(protected_car() && world.repairs == 4);
     toggles.update(host, car_god, 1750);
+    CHECK(world.repairs == 4);
+
+    world.vehicle_health = 0.8f;
+    toggles.update(host, car_god, 2000);
+    CHECK(protected_car() && world.vehicle_health == 1.f && world.repairs == 5);
+    world.in_vehicle = false;
+    toggles.update(host, car_god, 2250);
+    CHECK(bare_car() && !toggles.applied() && world.repairs == 5);
+    world.in_vehicle = true;
+    world.failure = VEHICLE::SET_VEHICLE_FIXED;
+    toggles.update(host, car_god, 2500);
+    CHECK(protected_car() && world.repairs == 5);
+    world.failure = 0;
+    toggles.update(host, car_god, 2750);
+    CHECK(protected_car() && world.repairs == 6);
+    toggles.update(host, 0, 2800);
+    CHECK(bare_car());
+
+    world.failure = VEHICLE::SET_VEHICLE_STRONG;
+    toggles.update(host, car_god, 2850);
+    CHECK(world.invincible.contains(world.vehicle.lo) && !toggles.applied());
+    world.failure = 0;
+    toggles.update(host, 0, 2900);
+    CHECK(bare_car() && !toggles.applied());
+    world.exists = false;
+    toggles.update(host, car_god, 2950);
     CHECK(world.invincible.empty() && !toggles.applied());
 
     world = {};

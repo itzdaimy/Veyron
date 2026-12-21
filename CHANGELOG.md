@@ -2,6 +2,12 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Vehicle god mode now runs the same repair as the Repair vehicle button on entry and repairs cosmetic crash damage even when the vehicle still reports full health.
+
 ## [0.4.4] - 2026-12-21
 
 ### Added
@@ -156,5 +162,5 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 - First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
 - F3 opens and closes a test overlay in the top left. Veyron starts closed.
 
-[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.4.4...HEAD
 [0.4.1]: https://github.com/itzdaimy/Veyron/releases/tag/v0.4.1

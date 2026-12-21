@@ -27,6 +27,10 @@ struct World {
     int max_wanted = 5;
     bool upside_down = false;
     float speed = 0;
+    float vehicle_health = 0.4f;
+    float vehicle_deformation = 0;
+    int broken_vehicle_parts = 0;
+    bool vehicle_collided = false;
     int flips = 0;
     bool switching = false;
     bool waypoint = false;
@@ -151,6 +155,11 @@ struct World {
         case VEHICLE::SET_VEHICLE_FIXED:
             require(count == 2 && entity == vehicle && in_vehicle && exists, hash);
             ++repairs;
+            if (apply) {
+                vehicle_deformation = 0;
+                broken_vehicle_parts = 0;
+                strong.erase(entity.lo);
+            }
             return VISE_OK;
         case VEHICLE::SET_VEHICLE_TYRE_FIXED:
             require(count == 3 && entity == vehicle && args[2] < 8, hash);
@@ -161,12 +170,23 @@ struct World {
         case VEHICLE::SET_VEHICLE_PETROL_TANK_HEALTH:
             require(count == 3 && entity == vehicle && args[2] == std::bit_cast<unsigned>(1.f), hash);
             ++health;
+            if (apply)
+                vehicle_health = 1.f;
             return VISE_OK;
         case VEHICLE::GET_VEHICLE_ENGINE_HEALTH:
         case VEHICLE::GET_VEHICLE_BODY_HEALTH:
         case VEHICLE::GET_VEHICLE_PETROL_TANK_HEALTH:
             require(count == 2 && entity == vehicle, hash);
-            return number(std::bit_cast<unsigned>(apply && repairs ? 1.f : 0.4f));
+            return number(real(apply ? vehicle_health : 0.4f));
+        case VEHICLE::_GET_VEHICLE_PERMANENT_DEFORMATION:
+            require(count == 2 && entity == vehicle, hash);
+            return number(real(vehicle_deformation));
+        case VEHICLE::GET_VEHICLE_NUM_OF_BROKEN_OFF_PARTS:
+            require(count == 2 && entity == vehicle, hash);
+            return number(broken_vehicle_parts);
+        case ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING:
+            require(count == 2 && entity == vehicle, hash);
+            return number(vehicle_collided);
         case PLAYER::GET_PLAYER_WANTED_LEVEL:
             require(count == 2 && entity == player, hash);
             return number(wanted);

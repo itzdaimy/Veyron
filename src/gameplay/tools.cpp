@@ -1,5 +1,6 @@
 #include "tools.hpp"
 #include "natives.hpp"
+#include "vehicle/repair.hpp"
 
 #include <vise_game.hpp>
 #include <vise_story.hpp>
@@ -40,17 +41,7 @@ static ToolResult repair(NativeInvoker game, NativeHandle ped) noexcept
     if (const auto result = current_vehicle(game, ped, handle); result != ToolResult::none)
         return result;
 
-    const Vehicle vehicle(game, handle);
-    if (!vehicle.repair())
-        return ToolResult::unavailable;
-    if (!vehicle.set_engine_health(1.f) || !vehicle.set_body_health(1.f) || !vehicle.set_petrol_tank_health(1.f))
-        return ToolResult::incomplete;
-    for (int wheel = 0; wheel < Vehicle::kScriptTyreCount; ++wheel) {
-        if (!vehicle.set_tyre_fixed(wheel))
-            return ToolResult::incomplete;
-    }
-    return vehicle.engine_health() >= 0.99f && vehicle.body_health() >= 0.99f
-        ? ToolResult::repaired : ToolResult::unconfirmed;
+    return repair_vehicle(Vehicle(game, handle));
 }
 
 ToolResult Gameplay::clear_wanted(vise::Host host, NativeHandle ped, std::uint64_t now) noexcept
