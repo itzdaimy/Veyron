@@ -22,6 +22,7 @@ static bool success(ToolResult result) noexcept
     case ToolResult::spawned:
     case ToolResult::pinned:
     case ToolResult::unpinned:
+    case ToolResult::update_installed:
         return true;
     default:
         return false;
@@ -67,6 +68,12 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::pinned: return "Pinned to favorites";
     case ToolResult::unpinned: return "Removed from favorites";
     case ToolResult::favorites_full: return "Favorites are full";
+    case ToolResult::downloading: return "Downloading";
+    case ToolResult::update_installed: return "Installed. Restart the game to use it.";
+    case ToolResult::update_cancelled: return "Download cancelled";
+    case ToolResult::update_failed: return "Download failed, try again";
+    case ToolResult::update_damaged: return "Download was damaged, try again";
+    case ToolResult::update_blocked: return "Couldn't replace Veyron.asi";
     case ToolResult::none: return row.note;
     }
     return {};
@@ -76,7 +83,8 @@ void tool_note(const Drawing& d, const Menu& menu, const Row& row, float y) noex
 {
     char buffer[64];
     const auto text = message(menu, row, buffer, sizeof(buffer));
-    const bool waiting = menu.result == ToolResult::checking || menu.result == ToolResult::spawning;
+    const bool waiting = menu.result == ToolResult::checking || menu.result == ToolResult::spawning ||
+                         menu.result == ToolResult::downloading;
     if (menu.result == ToolResult::none || waiting) {
         d.text(text, 22, y, 16, muted, VISE_TEXT_ALIGN_LEFT, Face::body);
         if (waiting) {

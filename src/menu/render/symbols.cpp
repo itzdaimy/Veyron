@@ -198,6 +198,23 @@ void row_icon(const Drawing& draw, Icon icon, float x, float y, Color c) noexcep
         d.line(6.5f, 0, 6.5f, 4.2f, c, weight);
         d.line(9.5f, 0, 9.5f, 3.4f, c, weight);
         break;
+    case Icon::download:
+        d.line(0, -9.5f, 0, 4, c, weight);
+        d.path({{-5, -1}, {0, 4}, {5, -1}}, c, weight);
+        d.path({{-9, 3}, {-9, 9}, {9, 9}, {9, 3}}, c, weight);
+        break;
+    case Icon::skip:
+        d.line(-9, 0, 6, 0, c, weight);
+        d.path({{1, -5}, {6, 0}, {1, 5}}, c, weight);
+        d.line(9.5f, -7, 9.5f, 7, c, weight);
+        break;
+    case Icon::blank:
+        break;
+    case Icon::photo:
+        box(d, -10, -8, 20, 16, 2.5f, c);
+        d.path({{-6.5f, 5}, {-1.5f, -0.5f}, {2, 2.8f}, {4, 1}, {7, 5}}, c, weight);
+        d.circle(4.2f, -3.6f, 1.7f, c);
+        break;
     }
 }
 

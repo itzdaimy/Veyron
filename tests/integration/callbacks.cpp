@@ -558,11 +558,22 @@ int main()
     step(true);
     key(nullptr, VK_DOWN, 1, 0);
     step(true);
+    CHECK(screen.find("Vehicle photos") != std::string::npos && screen.find("TURN OFF") != std::string::npos);
+    key(nullptr, VK_DOWN, 1, 0);
+    step(true);
+    CHECK(screen.find("Check for updates") != std::string::npos && screen.find("TURN OFF") != std::string::npos);
+    key(nullptr, VK_DOWN, 1, 0);
+    step(true);
     CHECK(screen.find("Enter") != std::string::npos && screen.find("RESTORE") != std::string::npos);
     pad.select = true;
     step(true);
-    CHECK(screen.find("100%") != std::string::npos && screen.find("95%") != std::string::npos);
     pad.select = false;
+    step(true);
+    for (int i = 0; i < 5; ++i) {
+        key(nullptr, VK_UP, 1, 0);
+        step(true);
+    }
+    CHECK(screen.find("100%") != std::string::npos && screen.find("95%") != std::string::npos);
     pad.back = true;
     step(true);
     step(true);
@@ -651,6 +662,7 @@ int main()
     CHECK(screen.find("105%") != std::string::npos && screen.find("90%") != std::string::npos);
     press(VK_UP);
     press(VK_RETURN);
+    press(VK_DOWN);
     CHECK(screen.find("100%") != std::string::npos && screen.find("95%") != std::string::npos);
     vise_plugin_shutdown(&host);
     std::ifstream saved(preferences);

@@ -2,6 +2,19 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Car lists show the game's own photo of the selected car in a card next to the menu, with its name and class. Photos are read from your game's `ttdb_ui.ttpf` while you browse, so no images ship with Veyron. 279 of the 329 cars have one.
+- Settings → Vehicle photos turns the photo card off. It is saved as `photos` in `Veyron.ini`, and Restore defaults turns it back on.
+- Updater. Once per session Veyron checks GitHub for a newer release. The next time you open the menu it asks whether to update: Update now, Later or Skip this version. Update now downloads the new `Veyron.asi`, checks its SHA-256 and swaps it in for the next game start, keeping the old one in `plugins/Veyron/backup`. Only releases built for your VISE ABI and game build are offered.
+- Settings → Check for updates turns the check off. While an update is waiting, Settings also shows Update Veyron.
+
+### Fixed
+
+- Menu text no longer switches to the default font after you browse a few pages. Veyron now draws all of its text from two shared textures instead of one per label, staying well inside the overlay's limit of 16 images shared by all plugins.
+
 ## [0.4.3] - 2026-12-21
 
 ### Added

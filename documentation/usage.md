@@ -60,6 +60,8 @@ Gameplay options only work in free roam. During a mission they show “Free roam
 
 Select a car to spawn it in front of you, a little further ahead when you are driving. A bar shows while the model loads. Press Pin on any car to add it to Favorites or remove it, and a star marks pinned cars.
 
+When a car is selected, a card next to the menu shows the game's photo of it with its name and class. The photo appears a moment after you stop on a car, so scrolling stays smooth. Cars without a photo in the game files show no card. Settings → Vehicle photos turns the card off.
+
 | Spawn option | What it does |
 | --- | --- |
 | Warp in | Puts you in the driver's seat. |
@@ -92,7 +94,23 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | UI scale | 80% to 125% in steps of 5. Left and Right stop at the limits. Select steps up and wraps around. |
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
 | Remember toggles | When on, your toggles are saved and turn back on the next time the game starts. |
-| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles on and all spawn options on. Your toggles, favorites and recent cars stay as they are. |
+| Vehicle photos | Shows the game's photo of the selected car next to the menu. |
+| Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, favorites and recent cars stay as they are. |
+
+While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
+
+### Updates
+
+With Check for updates on, Veyron asks GitHub for its latest release a few seconds after the game starts. If there is a newer version made for your VISE and game build, the next time you press F3 the Update available page opens on top of Home.
+
+| Option | What it does |
+| --- | --- |
+| Update now | Downloads the new `Veyron.asi`, checks it against the release's SHA-256 and puts it in place. The new version runs from your next game start. Back cancels the download. |
+| Later | Closes the page. Veyron asks again the next time you play. |
+| Skip this version | Veyron stays quiet until an even newer version is out. You can still update from Settings. |
+
+Your current `Veyron.asi` is kept in `plugins/Veyron/backup`. The check sends one request to GitHub per session, plus the download if you choose Update now. Nothing else leaves your PC.
 
 Changes save automatically. See [configuration](configuration.md) for the file format.
 

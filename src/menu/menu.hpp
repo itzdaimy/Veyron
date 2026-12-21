@@ -6,6 +6,7 @@
 #include "gameplay/vehicle/catalog/search.hpp"
 #include "input/navigation.hpp"
 #include "settings/preferences.hpp"
+#include "update/status.hpp"
 
 #include <array>
 #include <string_view>
@@ -34,6 +35,8 @@ struct Menu {
     std::uint8_t progress = 0;
     std::uint16_t spawned = catalog::no_vehicle;
     Search search;
+    update::Status update;
+    bool update_offered = false;
 
     PageId page() const noexcept { return navigator.page(); }
     int row() const noexcept { return navigator.row(); }
@@ -44,8 +47,14 @@ struct Menu {
     bool typing() const noexcept { return page().kind == PageKind::search; }
     bool car_list() const noexcept;
     bool enabled(Toggle toggle) const noexcept { return (preferences.toggles & bit(toggle)) != 0; }
+    bool downloading() const noexcept
+    {
+        return page().kind == PageKind::update && update.stage == update::Stage::downloading;
+    }
 
     void home() noexcept;
+    void opened() noexcept;
+    void set_update(const update::Status& status) noexcept;
     Command handle(Action action) noexcept;
     void type(char letter) noexcept;
 
@@ -53,6 +62,8 @@ private:
     Command choose(const Row& row) noexcept;
     void adjust(const Row& row, int step, bool cycle) noexcept;
     void pin(const Row& entry) noexcept;
+    Command choose_update(const Row& row) noexcept;
+    void open_update() noexcept;
     void refresh_search() noexcept;
 };
 

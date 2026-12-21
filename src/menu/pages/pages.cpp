@@ -20,6 +20,7 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::world: return world_view(menu);
     case PageKind::settings: return settings_view(menu);
     case PageKind::controls: return controls_view(menu);
+    case PageKind::update: return update_view(menu);
     }
     return {};
 }
@@ -43,6 +44,7 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::world: return world_row(menu, index);
     case PageKind::settings: return settings_row(menu, index);
     case PageKind::controls: return controls_row(menu, index);
+    case PageKind::update: return update_row(menu, index);
     }
     return {};
 }

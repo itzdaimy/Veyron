@@ -156,7 +156,14 @@ void test_options_and_settings()
     menu.preferences.scale = 120;
     menu.home();
     go(menu, 4);
+    CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
     go(menu, 3);
+    CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
+    go(menu, 4);
+    CHECK(!menu.preferences.updates && menu.selected().setting == Setting::updates);
+    menu.preferences.skip_update = {0, 5, 0};
+    go(menu, 5);
+    CHECK(menu.preferences.photos && menu.preferences.updates && menu.preferences.skip_update.empty());
     CHECK(menu.preferences.spawn_options == default_spawn_options && menu.preferences.scale == 100);
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
@@ -169,6 +176,92 @@ void test_options_and_settings()
     CHECK(menu.preferences.scale == 125);
     menu.handle(Action::select);
     CHECK(menu.preferences.scale == 80);
+}
+
+update::Status sample_update(update::Stage stage)
+{
+    update::Status status;
+    status.stage = stage;
+    status.latest = {0, 5, 0};
+    std::snprintf(status.title.data(), status.title.size(), "Veyron 0.5.0");
+    std::snprintf(status.version.data(), status.version.size(), "0.5.0");
+    std::snprintf(status.current.data(), status.current.size(), "you have 0.4.3");
+    std::snprintf(status.notes.data(), status.notes.size(), "Vehicle photos next to car lists");
+    return status;
+}
+
+void test_update()
+{
+    Menu menu;
+    menu.opened();
+    CHECK(menu.page().kind == PageKind::home);
+    go(menu, 4);
+    CHECK(menu.rows() == 6);
+
+    auto status = sample_update(update::Stage::available);
+    status.serial = 1;
+    menu.set_update(status);
+    CHECK(menu.rows() == 7 && menu.page().kind == PageKind::settings);
+    menu.opened();
+    CHECK(menu.page().kind == PageKind::update && menu.row() == 1 && menu.rows() == 4);
+    CHECK(menu.selected().update == UpdateChoice::install && menu.selected().note == "Vehicle photos next to car lists");
+    CHECK(pages::row(menu, menu.page(), 0).kind == RowKind::info);
+    CHECK(menu.handle(Action::back).kind == Command::Kind::none && menu.page().kind == PageKind::home);
+    menu.opened();
+    CHECK(menu.page().kind == PageKind::home);
+
+    go(menu, 4);
+    const auto link = menu.selected();
+    CHECK(link.kind == RowKind::link && link.target.kind == PageKind::update && link.shown_value() == "0.5.0");
+    go(menu, 0);
+    CHECK(menu.page().kind == PageKind::update && menu.row() == 1 && menu.navigator.levels_open() == 3);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::update && menu.result == ToolResult::downloading);
+
+    status.stage = update::Stage::downloading;
+    status.progress = 40;
+    status.serial = 2;
+    menu.set_update(status);
+    CHECK(menu.downloading() && menu.result == ToolResult::downloading && menu.progress == 40);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none);
+    CHECK(menu.handle(Action::back).kind == Command::Kind::cancel_update && menu.page().kind == PageKind::update);
+
+    status.stage = update::Stage::available;
+    status.problem = update::Problem::cancelled;
+    status.progress = 0;
+    status.serial = 3;
+    menu.set_update(status);
+    CHECK(!menu.downloading() && menu.result == ToolResult::update_cancelled);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    CHECK(menu.selected().update == UpdateChoice::skip);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none);
+    CHECK(menu.page().kind == PageKind::settings && menu.preferences.skip_update == (update::Version{0, 5, 0}));
+
+    Menu skipped;
+    skipped.preferences.skip_update = {0, 5, 0};
+    skipped.set_update(status);
+    skipped.opened();
+    CHECK(skipped.page().kind == PageKind::home);
+    Menu off;
+    off.preferences.updates = false;
+    off.set_update(status);
+    off.opened();
+    CHECK(off.page().kind == PageKind::home);
+
+    Menu installing;
+    installing.set_update(sample_update(update::Stage::available));
+    installing.opened();
+    installing.handle(Action::select);
+    auto done = sample_update(update::Stage::downloading);
+    installing.set_update(done);
+    done.stage = update::Stage::installed;
+    done.progress = 100;
+    installing.set_update(done);
+    CHECK(installing.rows() == 1 && installing.row() == 0 && installing.result == ToolResult::update_installed);
+    CHECK(installing.selected().update == UpdateChoice::later);
+    CHECK(installing.handle(Action::select).kind == Command::Kind::none && installing.page().kind == PageKind::home);
+    go(installing, 4);
+    CHECK(installing.selected().shown_value() == "Restart");
 }
 
 void test_tools()
@@ -206,5 +299,6 @@ int main()
     test_search();
     test_options_and_settings();
     test_tools();
+    test_update();
     std::puts("navigation tests passed");
 }

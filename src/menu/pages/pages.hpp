@@ -47,6 +47,8 @@ PageView settings_view(const Menu& menu) noexcept;
 Row settings_row(const Menu& menu, int index) noexcept;
 PageView controls_view(const Menu& menu) noexcept;
 Row controls_row(const Menu& menu, int index) noexcept;
+PageView update_view(const Menu& menu) noexcept;
+Row update_row(const Menu& menu, int index) noexcept;
 
 Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept;
 

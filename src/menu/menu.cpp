@@ -39,6 +39,52 @@ void Menu::home() noexcept
     result = ToolResult::none;
 }
 
+void Menu::opened() noexcept
+{
+    home();
+    if (update_offered || !preferences.updates || update.stage != update::Stage::available ||
+        update.latest == preferences.skip_update)
+        return;
+    update_offered = true;
+    open_update();
+}
+
+void Menu::open_update() noexcept
+{
+    if (navigator.open({PageKind::update}))
+        navigator.select(1, rows());
+}
+
+static ToolResult update_result(update::Problem problem) noexcept
+{
+    switch (problem) {
+    case update::Problem::cancelled: return ToolResult::update_cancelled;
+    case update::Problem::damaged: return ToolResult::update_damaged;
+    case update::Problem::blocked: return ToolResult::update_blocked;
+    case update::Problem::network: return ToolResult::update_failed;
+    default: return ToolResult::none;
+    }
+}
+
+void Menu::set_update(const update::Status& status) noexcept
+{
+    const auto before = update;
+    update = status;
+    if (page().kind != PageKind::update)
+        return;
+    if (status.stage == update::Stage::downloading) {
+        result = ToolResult::downloading;
+        progress = status.progress;
+    } else if (status.stage == update::Stage::installed && before.stage != update::Stage::installed) {
+        result = ToolResult::update_installed;
+    } else if (status.problem != update::Problem::none && status.problem != before.problem) {
+        result = update_result(status.problem);
+    } else if (result == ToolResult::downloading) {
+        result = ToolResult::none;
+    }
+    navigator.select(row(), rows());
+}
+
 Command Menu::handle(Action action) noexcept
 {
     const auto current = selected();
@@ -46,6 +92,8 @@ Command Menu::handle(Action action) noexcept
     case Action::none:
         return {};
     case Action::back:
+        if (downloading())
+            return {Command::Kind::cancel_update};
         result = ToolResult::none;
         if (!navigator.back())
             return {Command::Kind::close};
@@ -81,6 +129,10 @@ Command Menu::choose(const Row& row) noexcept
             return {};
         }
         result = ToolResult::none;
+        if (row.target.kind == PageKind::update) {
+            open_update();
+            return {};
+        }
         if (navigator.open(row.target) && row.target.kind == PageKind::search)
             refresh_search();
         return {};
@@ -93,10 +145,16 @@ Command Menu::choose(const Row& row) noexcept
             preferences.spawn_options ^= bit(row.option);
         else if (row.setting == Setting::remember)
             preferences.remember_toggles = !preferences.remember_toggles;
+        else if (row.setting == Setting::photos)
+            preferences.photos = !preferences.photos;
+        else if (row.setting == Setting::updates)
+            preferences.updates = !preferences.updates;
         return {};
     default:
         break;
     }
+    if (row.update != UpdateChoice::none)
+        return choose_update(row);
     if (row.setting == Setting::reset) {
         auto kept = Preferences{};
         kept.toggles = preferences.toggles;
@@ -133,6 +191,27 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
     } else if (car_list() || (typing() && row.kind == RowKind::car)) {
         result = ToolResult::none;
         navigator.move(step * Navigator::window, rows(), false);
+    }
+}
+
+Command Menu::choose_update(const Row& row) noexcept
+{
+    switch (row.update) {
+    case UpdateChoice::install:
+        if (update.stage != update::Stage::available)
+            return {};
+        result = ToolResult::downloading;
+        progress = 0;
+        return {Command::Kind::update};
+    case UpdateChoice::skip:
+        preferences.skip_update = update.latest;
+        [[fallthrough]];
+    case UpdateChoice::later:
+        result = ToolResult::none;
+        navigator.back();
+        return {};
+    default:
+        return {};
     }
 }
 

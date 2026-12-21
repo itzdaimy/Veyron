@@ -103,6 +103,17 @@ struct Drawing {
         }
     }
 
+    float measure(std::string_view label, float size, Face face = Face::label) const noexcept
+    {
+        const float pixels = std::max(1.f, std::round(size * scale));
+        if (type) {
+            const float advance = type->advance(api, label, face, static_cast<int>(pixels));
+            if (advance >= 0)
+                return advance / scale;
+        }
+        return size * 0.56f * static_cast<float>(label.size());
+    }
+
     void text(std::string_view label, float left, float middle, float size, Color c,
               int align = VISE_TEXT_ALIGN_LEFT, Face face = Face::label) const noexcept
     {

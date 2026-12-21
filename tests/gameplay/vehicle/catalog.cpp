@@ -104,30 +104,41 @@ void test_preferences()
     std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=\n";
     auto loaded = load_preferences();
     CHECK(loaded.spawn_options == default_spawn_options && !loaded.favorites.count && !loaded.recent.count);
+    CHECK(loaded.photos);
 
     std::ofstream(settings) << "[Veyron]\nscale=110\nopacity=80\nremember_toggles=1\ntoggles=\n"
                                "spawn_options=warp_in,bogus,ready\nfavorites=banshee,nope,akane,banshee\n"
-                               "recent=italirsx,,emerus\n";
+                               "recent=italirsx,,emerus\nphotos=0\n";
     loaded = load_preferences();
     CHECK(loaded.scale == 110 && loaded.opacity == 80);
     CHECK(loaded.spawn_options == (bit(SpawnOption::warp_in) | bit(SpawnOption::ready)));
     CHECK(loaded.favorites.count == 2 && loaded.favorites[0] == catalog::find_model("banshee") &&
           loaded.favorites[1] == catalog::find_model("akane"));
     CHECK(loaded.recent.count == 2 && loaded.recent[0] == catalog::find_model("italirsx"));
+    CHECK(!loaded.photos);
 
     loaded.spawn_options = 0;
     CHECK(save_preferences(loaded));
-    CHECK(read_settings().find("spawn_options=\nfavorites=banshee,akane\nrecent=italirsx,emerus\n") !=
+    CHECK(read_settings().find("spawn_options=\nfavorites=banshee,akane\nrecent=italirsx,emerus\nphotos=0\n") !=
           std::string::npos);
     CHECK(load_preferences() == loaded);
+    CHECK(loaded.updates && loaded.skip_update.empty());
+    loaded.updates = false;
+    loaded.skip_update = {0, 5, 0};
+    CHECK(save_preferences(loaded));
+    CHECK(read_settings().find("updates=0\nskip_update=0.5.0\n") != std::string::npos);
+    CHECK(load_preferences() == loaded);
+    std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nupdates=maybe\nskip_update=soon\n";
+    loaded = load_preferences();
+    CHECK(loaded.scale == 100 && loaded.updates && loaded.skip_update.empty());
 
     std::string long_line = "[Veyron]\nscale=100\nopacity=95\nfavorites=";
     for (const auto& vehicle : catalog::vehicles())
         long_line += std::string(vehicle.model) + ",";
-    long_line += "\n";
+    long_line += "\nphotos=yes\n";
     std::ofstream(settings) << long_line;
     loaded = load_preferences();
-    CHECK(loaded.favorites.count == Favorites::capacity);
+    CHECK(loaded.favorites.count == Favorites::capacity && loaded.photos);
     CHECK(save_preferences(loaded) && load_preferences() == loaded);
 }
 

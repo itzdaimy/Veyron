@@ -14,11 +14,12 @@ namespace veyron {
 
 enum class Icon : std::uint8_t {
     person, car, globe, sliders, pad, exit, star, clock, scale, opacity, reset, shield, bolt, pin, flip, save,
-    search, drop, trash, key
+    search, drop, trash, key, photo, download, skip, blank
 };
 
 enum class RowKind : std::uint8_t { link, action, toggle, choice, car, field, binding, info, close };
-enum class Setting : std::uint8_t { none, scale, opacity, remember, reset };
+enum class Setting : std::uint8_t { none, scale, opacity, remember, photos, updates, reset };
+enum class UpdateChoice : std::uint8_t { none, install, later, skip };
 
 struct Row {
     std::string_view label;
@@ -36,6 +37,7 @@ struct Row {
     bool on = false;
     bool pinned = false;
     std::uint8_t binding = 0;
+    UpdateChoice update = UpdateChoice::none;
 
     std::string_view shown_value() const noexcept { return value.data(); }
 };

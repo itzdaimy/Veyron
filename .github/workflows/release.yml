@@ -63,6 +63,7 @@ jobs:
             "dist/Veyron-$env:VERSION-windows-x64.zip" `
             dist/Veyron.asi `
             dist/SHA256SUMS.txt `
+            dist/update.json `
             --title "Veyron $env:VERSION" `
             --notes-file dist/release-notes.md `
             --verify-tag

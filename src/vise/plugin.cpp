@@ -6,15 +6,21 @@
 #include "input/gamepad.hpp"
 #include "menu/overlay.hpp"
 #include "platform/platform.hpp"
+#include "preview/store/store.hpp"
+#include "update/install.hpp"
+#include "update/updater.hpp"
 
 #include <windows.h>
 
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <memory>
 #include <mutex>
+#include <string_view>
 
-static_assert(VISE_ABI_MAJOR == 1 && VISE_ABI_MINOR == 10);
+static_assert(VISE_ABI_MAJOR == VEYRON_VISE_ABI_MAJOR && VISE_ABI_MINOR == VEYRON_VISE_ABI_MINOR);
+static_assert(std::string_view(VEYRON_GAME_BUILD) == std::string_view(vise::natives::kBuild));
 
 namespace {
 
@@ -40,6 +46,7 @@ struct Session {
     std::uint64_t pad_id = 0;
     bool polling = false;
     std::uint64_t save_at = 0;
+    std::unique_ptr<veyron::update::Updater> updater;
 };
 
 class TypedLetters {
@@ -176,7 +183,7 @@ bool navigate(bool opening)
     auto& menu = session.menu;
     if (opening) {
         session.navigation = {};
-        menu.home();
+        menu.opened();
         keyboard = Action::none;
         typed.clear();
     }
@@ -223,9 +230,21 @@ bool navigate(bool opening)
         menu.spawned = command.vehicle;
         menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
         break;
+    case Command::Kind::update:
+        if (session.updater)
+            session.updater->install();
+        break;
+    case Command::Kind::cancel_update:
+        if (session.updater)
+            session.updater->cancel();
+        break;
     }
-    menu.progress = static_cast<std::uint8_t>(menu.result == ToolResult::spawning ? session.spawner.progress()
-                                                                                  : session.gameplay.progress());
+    if (menu.result == ToolResult::spawning)
+        menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
+    else if (menu.result == ToolResult::downloading)
+        menu.progress = menu.update.progress;
+    else
+        menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
     typing = menu.typing();
     if (menu.preferences != previous)
         session.save_at = now + 350;
@@ -306,6 +325,19 @@ void VISE_CALL on_tick(void*, double)
         display = session.menu;
     }
     session.toggles.update(session.host, session.menu.preferences.toggles, veyron::now_ms());
+    if (auto* updater = session.updater.get()) {
+        if (session.menu.preferences.updates)
+            updater->start();
+        if (const auto status = updater->status(); status.serial != session.menu.update.serial) {
+            session.menu.set_update(status);
+            display = session.menu;
+        }
+        veyron::update::Log entry;
+        while (updater->take_log(entry))
+            session.host.log(entry.warning ? VISE_LOG_WARN : VISE_LOG_INFO, entry.text);
+    }
+    if (veyron::preview::Report report; overlay.photo_report(report))
+        session.host.log(report.problem ? VISE_LOG_WARN : VISE_LOG_INFO, report.text);
     if (session.save_at && (panel == Panel::closed || veyron::now_ms() >= session.save_at))
         save_changes();
 }
@@ -328,6 +360,26 @@ void stop()
     session = {};
 }
 
+void start_updater(const vise::Host& host, const std::filesystem::path& folder)
+{
+    const auto running = veyron::update::parse_version(VEYRON_VERSION);
+    const auto plugin = veyron::update::running_plugin();
+    if (!running || plugin.empty() || folder.empty()) {
+        host.log(VISE_LOG_WARN, "Veyron: update checks are off, the plugin file could not be found");
+        return;
+    }
+    try {
+        veyron::update::Environment environment;
+        environment.host = {*running, host.get()->abi_major, host.get()->abi_minor, VEYRON_GAME_BUILD};
+        environment.plugin = plugin;
+        environment.folder = folder / L"Veyron";
+        session.updater = std::make_unique<veyron::update::Updater>(
+            std::move(environment), veyron::update::web_network("Veyron/" VEYRON_VERSION));
+    } catch (...) {
+        host.log(VISE_LOG_WARN, "Veyron: update checks are off for this session");
+    }
+}
+
 vise_status_t start(vise::Host host)
 {
     const auto* api = host.get();
@@ -343,8 +395,8 @@ vise_status_t start(vise::Host host)
         }
 
         vise_target_image_info_v1 target{};
-        if (host.target_image(&target) != VISE_OK || vise::view(target.build) != vise::natives::kBuild) {
-            host.log(VISE_LOG_ERROR, "Veyron: expected GTA VI build 1.0.2.1");
+        if (host.target_image(&target) != VISE_OK || vise::view(target.build) != VEYRON_GAME_BUILD) {
+            host.log(VISE_LOG_ERROR, "Veyron: expected GTA VI build " VEYRON_GAME_BUILD);
             return VISE_ERR_NOT_SUPPORTED;
         }
     }
@@ -354,19 +406,26 @@ vise_status_t start(vise::Host host)
     if (!session.offline) {
         session.buttons = veyron::menu_buttons();
         std::filesystem::path banner;
+        std::filesystem::path folder;
         try {
-            const auto directory = veyron::settings_path().parent_path();
-            if (!directory.empty())
-                banner = directory / L"Veyron" / L"banner.png";
+            folder = veyron::settings_path().parent_path();
+            if (!folder.empty())
+                banner = folder / L"Veyron" / L"banner.png";
         } catch (...) {
             host.log(VISE_LOG_WARN, "Veyron: could not locate banner.png");
         }
-        overlay = veyron::Overlay(banner);
+        try {
+            overlay = veyron::Overlay(banner, veyron::preview::game_store(folder));
+        } catch (...) {
+            overlay = veyron::Overlay(banner);
+            host.log(VISE_LOG_WARN, "Veyron: vehicle photos are off for this session");
+        }
         if (auto result = host.register_hud(on_hud, nullptr, &session.hud); result != VISE_OK)
             return result;
         if (auto result = host.register_key(on_key, nullptr, &session.key); result != VISE_OK)
             return result;
         session.menu.preferences = veyron::load_preferences();
+        start_updater(host, folder);
     }
     return VISE_OK;
 }
@@ -378,7 +437,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     const vise::Host host(api);
     if (const auto status = host.check(); status != VISE_OK) {
         if (api && api->size >= sizeof(*api) && api->abi_major == VISE_ABI_MAJOR)
-            host.log(VISE_LOG_ERROR, "Veyron: incompatible host, requires VISE ABI 1.10");
+            host.log(VISE_LOG_ERROR, "Veyron: incompatible host, requires VISE ABI " VEYRON_VISE_ABI);
         return status;
     }
     if (session.host)
@@ -395,8 +454,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
         return status;
     }
     host.log(VISE_LOG_INFO, session.offline
-        ? "Veyron: offline host, ABI 1.10, tick only"
-        : "Veyron: ready, v" VEYRON_VERSION ", ABI 1.10, GTA VI 1.0.2.1, closed (F3)");
+        ? "Veyron: offline host, ABI " VEYRON_VISE_ABI ", tick only"
+        : "Veyron: ready, v" VEYRON_VERSION ", ABI " VEYRON_VISE_ABI ", GTA VI " VEYRON_GAME_BUILD ", closed (F3)");
     return VISE_OK;
 }
 

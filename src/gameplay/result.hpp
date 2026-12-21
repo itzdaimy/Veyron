@@ -11,7 +11,8 @@ enum class ToolResult : std::uint8_t {
     no_player, unavailable, incomplete, unconfirmed, checking, heat_unavailable, stars_only, timed_out,
     teleported, no_waypoint, no_ground, no_undo, washed,
     spawning, spawned, model_timeout, spawn_failed, lost_track, spawn_unavailable,
-    needs_keyboard, pinned, unpinned, favorites_full
+    needs_keyboard, pinned, unpinned, favorites_full,
+    downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked
 };
 
 }

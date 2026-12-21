@@ -51,7 +51,9 @@ Veyron follows [Semantic Versioning](https://semver.org). While the version is b
 2. Builds the Release configuration and runs every test.
 3. Packages `Veyron-<version>-windows-x64.zip` with `Veyron.asi`, `INSTALL.md`, `CHANGELOG.md`, `LICENSE.txt` and `THIRD_PARTY_NOTICES.md`.
 4. Writes release notes from the version's changelog section, install steps and SHA-256 hashes.
-5. Publishes the GitHub release with the zip, a loose `Veyron.asi` for quick updates and `SHA256SUMS.txt`.
+5. Publishes the GitHub release with the zip, a loose `Veyron.asi` for quick updates, `SHA256SUMS.txt` and `update.json`.
+
+`update.json` is what the in-game updater reads. It holds the version, the SHA-256 of the loose `Veyron.asi`, and the VISE ABI and game build from `VEYRON_VISE_ABI_MAJOR`, `VEYRON_VISE_ABI_MINOR` and `VEYRON_GAME_BUILD` in `CMakeLists.txt`. Players are only offered a release whose ABI and game build match their setup, so change those values in `CMakeLists.txt` when Veyron moves to a new VISE ABI or game build. A release without `update.json` is never offered.
 
 ## Fixing a failed release
 

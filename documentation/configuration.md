@@ -15,6 +15,9 @@ toggles=god_mode,auto_flip
 spawn_options=warp_in,delete_previous,ready,remove_tracker
 favorites=banshee,akane
 recent=banshee
+photos=1
+updates=1
+skip_update=
 ```
 
 | Key | Values | Default |
@@ -26,6 +29,9 @@ recent=banshee
 | `spawn_options` | Comma-separated spawn option names, or empty | all four |
 | `favorites` | Comma-separated model names, up to 50 | empty |
 | `recent` | Comma-separated model names, newest first, up to 10 | empty |
+| `photos` | `1` or `0`. Any other value keeps photos on. | `1` |
+| `updates` | `1` or `0`. `0` turns the update check off. Any other value keeps it on. | `1` |
+| `skip_update` | The version you chose to skip, such as `0.5.0`, or empty. | empty |
 
 Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode` and `auto_flip`. With `remember_toggles=0`, Veyron ignores `toggles` and saves it empty.
 

@@ -1,6 +1,8 @@
 #include "overlay.hpp"
 #include "pages/pages.hpp"
+#include "render/card.hpp"
 #include "render/symbols.hpp"
+#include "preview/store/pictures.hpp"
 
 #include <algorithm>
 #include <array>
@@ -117,6 +119,11 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
             chevron(d, 349, y, 1, color);
         }
         return;
+    case RowKind::info:
+        if (!row.shown_value().empty())
+            d.text(row.shown_value(), 351, y, 15, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT,
+                   Face::body);
+        return;
     case RowKind::car:
         if (row.pinned)
             pin_mark(d, 344, y);
@@ -138,6 +145,12 @@ std::string_view select_label(const Row& row) noexcept
     case RowKind::field:
     case RowKind::info:
     case RowKind::binding: return {};
+    default: break;
+    }
+    switch (row.update) {
+    case UpdateChoice::install: return "UPDATE";
+    case UpdateChoice::later:
+    case UpdateChoice::skip: return "SELECT";
     default: break;
     }
     switch (row.setting) {
@@ -173,7 +186,7 @@ void footer(const Drawing& d, const Menu& menu, const Row& row, float y) noexcep
     const auto device = menu.prompts;
     const bool keys = device == Prompts::keyboard;
     const bool home = menu.page().kind == PageKind::home;
-    const bool checking = menu.result == ToolResult::checking;
+    const bool checking = menu.result == ToolResult::checking || menu.downloading();
     const bool pinning = row.kind == RowKind::car && !menu.typing();
     const bool erasing = menu.typing() && keys && !menu.search.query().empty();
     const auto back = home ? "CLOSE" : checking ? "CANCEL" : erasing ? "ERASE" : "BACK";
@@ -198,13 +211,46 @@ float ease_out(std::uint64_t elapsed, float duration) noexcept
 
 }
 
+Overlay::Overlay(const std::filesystem::path& path, preview::Source source)
+    : banner(path), photos(std::make_unique<preview::Cache>(std::move(source)))
+{
+}
+
 void Overlay::hide(const vise_draw_api_v1& api) noexcept
 {
     if (!visible)
         return;
     banner.release(api);
     type.release(api);
+    photo.release(api);
     visible = false;
+}
+
+bool Overlay::photo_report(preview::Report& report) noexcept
+{
+    return photos && photos->take_report(report);
+}
+
+void Overlay::draw_card(const vise_draw_api_v1& api, const Menu& menu, const Drawing& panel,
+                        std::uint64_t now) noexcept
+{
+    if (!photos)
+        return;
+    const auto selected = menu.selected();
+    const auto* car = selected.kind == RowKind::car ? catalog::vehicle(selected.vehicle) : nullptr;
+    const std::uint64_t key = car && menu.preferences.photos ? preview::car_picture(car->hash) : 0;
+    photo.update(api, *photos, key, now);
+    if (!key || !photo.ready())
+        return;
+
+    const float span = (width + card_gap) * panel.scale;
+    float left = panel.x + span;
+    if (left + width * panel.scale > api.viewport_width)
+        left = panel.x - span;
+    if (left < 0)
+        return;
+    const Drawing d{api, std::round(left), panel.y, panel.scale, &type, true};
+    car_card(d, *car, photo, menu.preferences.opacity / 100.f);
 }
 
 void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) noexcept
@@ -271,6 +317,8 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
     if (menu.has_note())
         tool_note(d, menu, selected, bottom + tool_note_height / 2 + 3);
     footer(d, menu, selected, footer_top + 30);
+    draw_card(api, menu, d, now);
+    type.flush(api);
 }
 
 }

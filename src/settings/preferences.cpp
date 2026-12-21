@@ -133,6 +133,15 @@ static std::string vehicle_list(const List& list)
     return text;
 }
 
+static std::string skipped_version(update::Version version)
+{
+    if (version.empty())
+        return {};
+    char buffer[24];
+    const int length = update::format_version(version, buffer, sizeof(buffer));
+    return length > 0 ? std::string(buffer, static_cast<std::size_t>(length)) : std::string{};
+}
+
 static bool parse_switch(std::string_view text, bool& value)
 {
     if (text != "0" && text != "1")
@@ -154,6 +163,9 @@ Preferences load_preferences() noexcept
         bool options = false;
         bool favorites = false;
         bool recent = false;
+        bool photos = false;
+        bool updates = false;
+        bool skipped = false;
         if (!std::getline(file, line) || line != "[Veyron]")
             return {};
         while (std::getline(file, line)) {
@@ -177,6 +189,16 @@ Preferences load_preferences() noexcept
             } else if (entry.starts_with("recent=") && !recent) {
                 result.recent = parse_vehicles<Recent>(entry.substr(7));
                 recent = true;
+            } else if (entry.starts_with("photos=") && !photos) {
+                parse_switch(entry.substr(7), result.photos);
+                photos = true;
+            } else if (entry.starts_with("updates=") && !updates) {
+                parse_switch(entry.substr(8), result.updates);
+                updates = true;
+            } else if (entry.starts_with("skip_update=") && !skipped) {
+                if (const auto version = update::parse_version(entry.substr(12)))
+                    result.skip_update = *version;
+                skipped = true;
             } else if (!entry.empty()) {
                 return {};
             }
@@ -207,7 +229,10 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\ntoggles=" + saved +
                                  "\r\nspawn_options=" + option_list(preferences.spawn_options) +
                                  "\r\nfavorites=" + vehicle_list(preferences.favorites) +
-                                 "\r\nrecent=" + vehicle_list(preferences.recent) + "\r\n";
+                                 "\r\nrecent=" + vehicle_list(preferences.recent) +
+                                 "\r\nphotos=" + (preferences.photos ? "1" : "0") +
+                                 "\r\nupdates=" + (preferences.updates ? "1" : "0") +
+                                 "\r\nskip_update=" + skipped_version(preferences.skip_update) + "\r\n";
         const auto length = static_cast<DWORD>(text.size());
         HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE)

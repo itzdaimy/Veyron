@@ -5,6 +5,10 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHIT
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
 endif()
 
+set(VEYRON_VISE_ABI_MAJOR 1)
+set(VEYRON_VISE_ABI_MINOR 10)
+set(VEYRON_GAME_BUILD "1.0.2.1")
+
 include(FetchContent)
 set(VISE_SDK_ARCHIVE
     "https://github.com/letilav0/VISE/releases/download/v0.9.5/VISE-Developer-SDK-0.9.5-windows-x64.zip"
@@ -48,6 +52,26 @@ add_library(veyron_catalog STATIC
 )
 target_link_libraries(veyron_catalog PUBLIC veyron_common)
 
+add_library(veyron_update STATIC
+    src/update/http.cpp
+    src/update/install.cpp
+    src/update/json.cpp
+    src/update/release.cpp
+    src/update/updater.cpp
+)
+target_link_libraries(veyron_update PUBLIC veyron_common PRIVATE winhttp bcrypt)
+
+add_library(veyron_ttpf STATIC src/third_party/ttpf/ttpf.cpp)
+target_link_libraries(veyron_ttpf PUBLIC veyron_common)
+
+add_library(veyron_preview STATIC
+    src/preview/cache.cpp
+    src/preview/canvas.cpp
+    src/preview/store/locate.cpp
+    src/preview/store/store.cpp
+)
+target_link_libraries(veyron_preview PUBLIC veyron_common vise::sdk_cpp PRIVATE veyron_ttpf)
+
 add_library(veyron_menu STATIC
     src/menu/menu.cpp
     src/menu/model/navigator.cpp
@@ -58,6 +82,7 @@ add_library(veyron_menu STATIC
     src/menu/pages/player.cpp
     src/menu/pages/settings.cpp
     src/menu/pages/teleport.cpp
+    src/menu/pages/update.cpp
     src/menu/pages/vehicle/browse.cpp
     src/menu/pages/vehicle/garage.cpp
     src/menu/pages/vehicle/options.cpp
@@ -67,6 +92,7 @@ add_library(veyron_menu STATIC
     src/menu/pages/world.cpp
     src/menu/render/banner.cpp
     src/menu/render/banner_image.cpp
+    src/menu/render/card.cpp
     src/menu/render/symbols.cpp
     src/menu/render/text/rasterizer.cpp
     src/menu/render/text/typesetter.cpp
@@ -74,7 +100,7 @@ add_library(veyron_menu STATIC
     "${CMAKE_CURRENT_BINARY_DIR}/generated/fonts.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp"
 )
-target_link_libraries(veyron_menu PUBLIC veyron_input veyron_catalog vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
+target_link_libraries(veyron_menu PUBLIC veyron_input veyron_catalog veyron_preview vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
 
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
@@ -89,8 +115,10 @@ add_library(veyron_settings STATIC src/settings/preferences.cpp)
 target_link_libraries(veyron_settings PUBLIC veyron_catalog vise::sdk_cpp)
 
 add_library(veyron_core OBJECT src/vise/plugin.cpp)
-target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay veyron_settings)
-target_compile_definitions(veyron_core PRIVATE VEYRON_VERSION="${PROJECT_VERSION}")
+target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay veyron_settings veyron_update)
+target_compile_definitions(veyron_core PRIVATE VEYRON_VERSION="${PROJECT_VERSION}"
+    VEYRON_VISE_ABI_MAJOR=${VEYRON_VISE_ABI_MAJOR} VEYRON_VISE_ABI_MINOR=${VEYRON_VISE_ABI_MINOR}
+    VEYRON_VISE_ABI="${VEYRON_VISE_ABI_MAJOR}.${VEYRON_VISE_ABI_MINOR}" VEYRON_GAME_BUILD="${VEYRON_GAME_BUILD}")
 
 add_library(veyron_windows STATIC
     src/input/windows/dualsense_reader.cpp
@@ -144,6 +172,17 @@ if(BUILD_TESTING)
     add_executable(navigation_tests tests/menu/navigation.cpp)
     target_link_libraries(navigation_tests PRIVATE veyron_menu)
     add_test(NAME navigation COMMAND navigation_tests)
+
+    add_executable(preview_tests tests/preview/cache.cpp)
+    target_link_libraries(preview_tests PRIVATE veyron_preview veyron_catalog)
+    add_test(NAME preview COMMAND preview_tests)
+
+    add_executable(update_tests tests/update/update.cpp)
+    target_link_libraries(update_tests PRIVATE veyron_update)
+    add_test(NAME update COMMAND update_tests)
+
+    add_executable(update_live EXCLUDE_FROM_ALL tests/update/live.cpp)
+    target_link_libraries(update_live PRIVATE veyron_update)
 
     add_executable(layout_tests tests/menu/layout.cpp)
     target_link_libraries(layout_tests PRIVATE veyron_menu gdiplus)
