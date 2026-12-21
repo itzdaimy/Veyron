@@ -120,8 +120,7 @@ void test_cache()
         CHECK(!cache.take_report(report));
 
         CHECK(!cache.get(2));
-        CHECK(fake.wait_loaded(2));
-        const auto second = cache.get(2);
+        const auto second = settle(cache, 2);
         CHECK(second && second->key == 2);
         CHECK(cache.get(1) == first);
 
