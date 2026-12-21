@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.4.2 LANGUAGES CXX)
+project(Veyron VERSION 0.4.3 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -7,14 +7,14 @@ endif()
 
 include(FetchContent)
 set(VISE_SDK_ARCHIVE
-    "https://github.com/letilav0/VISE/releases/download/v0.9.1/VISE-Developer-SDK-0.9.1-windows-x64.zip"
-    CACHE STRING "Release URL or absolute path to the VISE v0.9.1 SDK zip")
+    "https://github.com/letilav0/VISE/releases/download/v0.9.5/VISE-Developer-SDK-0.9.5-windows-x64.zip"
+    CACHE STRING "Release URL or absolute path to the VISE v0.9.5 SDK zip")
 if(IS_ABSOLUTE "${VISE_SDK_ARCHIVE}")
     file(TO_CMAKE_PATH "${VISE_SDK_ARCHIVE}" VISE_SDK_ARCHIVE)
 endif()
 FetchContent_Declare(vise_sdk
     URL "${VISE_SDK_ARCHIVE}"
-    URL_HASH SHA256=5412384cb9d5873837d8aa7b6e533c3eb73e2d8c6ee9ea43adc5b8ba2566965a
+    URL_HASH SHA256=0674fa531d03b715aa6a40cbfb113e13b130512e11880f3351b76a97e9bae6f8
 )
 FetchContent_MakeAvailable(vise_sdk)
 find_package(VISE 0.1.0 EXACT CONFIG REQUIRED PATHS "${vise_sdk_SOURCE_DIR}" NO_DEFAULT_PATH)
@@ -42,9 +42,29 @@ veyron_embed("${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp" "menu/render/ima
     "banner=${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/banner-header.jpg"
 )
 
+add_library(veyron_catalog STATIC
+    src/gameplay/vehicle/catalog/search.cpp
+    src/gameplay/vehicle/catalog/vehicles.cpp
+)
+target_link_libraries(veyron_catalog PUBLIC veyron_common)
+
 add_library(veyron_menu STATIC
     src/menu/menu.cpp
+    src/menu/model/navigator.cpp
     src/menu/overlay.cpp
+    src/menu/pages/controls.cpp
+    src/menu/pages/home.cpp
+    src/menu/pages/pages.cpp
+    src/menu/pages/player.cpp
+    src/menu/pages/settings.cpp
+    src/menu/pages/teleport.cpp
+    src/menu/pages/vehicle/browse.cpp
+    src/menu/pages/vehicle/garage.cpp
+    src/menu/pages/vehicle/options.cpp
+    src/menu/pages/vehicle/search.cpp
+    src/menu/pages/vehicle/spawn.cpp
+    src/menu/pages/vehicle/vehicle.cpp
+    src/menu/pages/world.cpp
     src/menu/render/banner.cpp
     src/menu/render/banner_image.cpp
     src/menu/render/symbols.cpp
@@ -54,21 +74,22 @@ add_library(veyron_menu STATIC
     "${CMAKE_CURRENT_BINARY_DIR}/generated/fonts.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp"
 )
-target_link_libraries(veyron_menu PUBLIC veyron_input vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
+target_link_libraries(veyron_menu PUBLIC veyron_input veyron_catalog vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
 
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
     src/gameplay/toggles.cpp
     src/gameplay/tools.cpp
     src/gameplay/travel/teleport.cpp
+    src/gameplay/vehicle/spawn/spawner.cpp
 )
-target_link_libraries(veyron_gameplay PUBLIC veyron_common vise::sdk_cpp)
+target_link_libraries(veyron_gameplay PUBLIC veyron_catalog vise::sdk_cpp)
 
-add_library(veyron_core OBJECT
-    src/settings/preferences.cpp
-    src/vise/plugin.cpp
-)
-target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay)
+add_library(veyron_settings STATIC src/settings/preferences.cpp)
+target_link_libraries(veyron_settings PUBLIC veyron_catalog vise::sdk_cpp)
+
+add_library(veyron_core OBJECT src/vise/plugin.cpp)
+target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay veyron_settings)
 target_compile_definitions(veyron_core PRIVATE VEYRON_VERSION="${PROJECT_VERSION}")
 
 add_library(veyron_windows STATIC
@@ -111,6 +132,18 @@ if(BUILD_TESTING)
     add_executable(dualsense_tests tests/input/dualsense.cpp)
     target_link_libraries(dualsense_tests PRIVATE veyron_input)
     add_test(NAME dualsense COMMAND dualsense_tests)
+
+    add_executable(catalog_tests tests/gameplay/vehicle/catalog.cpp)
+    target_link_libraries(catalog_tests PRIVATE veyron_settings)
+    add_test(NAME catalog COMMAND catalog_tests)
+
+    add_executable(spawn_tests tests/gameplay/vehicle/spawn.cpp)
+    target_link_libraries(spawn_tests PRIVATE veyron_gameplay)
+    add_test(NAME spawn COMMAND spawn_tests)
+
+    add_executable(navigation_tests tests/menu/navigation.cpp)
+    target_link_libraries(navigation_tests PRIVATE veyron_menu)
+    add_test(NAME navigation COMMAND navigation_tests)
 
     add_executable(layout_tests tests/menu/layout.cpp)
     target_link_libraries(layout_tests PRIVATE veyron_menu gdiplus)

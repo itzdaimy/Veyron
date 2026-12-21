@@ -1,3 +1,4 @@
+#include "gameplay/vehicle/catalog/vehicles.hpp"
 #include "input/gamepad.hpp"
 #include "platform/platform.hpp"
 #include "vise/controls.hpp"
@@ -47,6 +48,8 @@ bool fail_controls = false;
 bool bridge_available = true;
 bool pad_blocked = false;
 std::set<int> blocked_keys;
+std::set<int> extra_keys;
+std::uint32_t expected_flags = VH_BLOCK_PAD_NAV;
 
 vise_host_api_v1 make_host()
 {
@@ -60,6 +63,12 @@ vise_host_api_v1 make_host()
     };
     host.target_image = [](void*, vise_target_image_info_v1* target) {
         target->build = vise::view(build);
+        return VISE_OK;
+    };
+    host.resolve_native_name = [](void*, vise_str_view_t name, uint64_t* out) {
+        if (vise::view(name) != "VISE::_CREATE_VEHICLE")
+            return VISE_ERR_NOT_FOUND;
+        *out = world.create_native;
         return VISE_OK;
     };
     host.is_menu_open = [](void*, int32_t* open) {
@@ -153,7 +162,8 @@ void step(bool visible)
     const bool captured = bridge_available && polls != previous_polls;
     CHECK(pad_blocked == captured);
     if (captured) {
-        const std::set<int> menu_keys{VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+        std::set<int> menu_keys{VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+        menu_keys.insert(extra_keys.begin(), extra_keys.end());
         CHECK(blocked_keys == menu_keys);
     } else {
         CHECK(blocked_keys.empty());
@@ -198,6 +208,7 @@ void test_tools()
     press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("Repair vehicle") != std::string::npos && world.calls == 0);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("Enter a vehicle") != std::string::npos && !world.repairs);
     world.in_vehicle = true;
@@ -294,6 +305,73 @@ void test_tools()
     CHECK(read_settings().find("toggles=\n") != std::string::npos);
 }
 
+void wait_for(std::string_view text)
+{
+    for (int i = 0; i < 40 && screen.find(text) == std::string::npos; ++i) {
+        clock_ms += 16;
+        step(true);
+    }
+    CHECK(screen.find(text) != std::string::npos);
+}
+
+void test_spawning()
+{
+    world = {};
+    toggle();
+    step(true);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(screen.find("Browse by class") != std::string::npos && screen.find("Spawn options") == std::string::npos);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Super") != std::string::npos && screen.find("BROWSE BY CLASS") != std::string::npos);
+    press(VK_RETURN);
+    CHECK(screen.find("Progen Emerus") != std::string::npos);
+    CHECK(screen.find("VEHICLE") != std::string::npos && screen.find("PIN") != std::string::npos);
+    extra_keys = {'F'};
+    press('F');
+    CHECK(screen.find("Pinned to favorites") != std::string::npos);
+    press(VK_RETURN);
+    CHECK(world.requested == veyron::catalog::vehicle(0)->hash);
+    wait_for("Spawned Progen Emerus");
+    CHECK(world.seat == world.spawned && world.tracker == 0 && world.engines.contains(91));
+    press(VK_BACK);
+    extra_keys.clear();
+    press(VK_BACK);
+    press(VK_UP);
+    press(VK_UP);
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("Type a car name") != std::string::npos);
+    expected_flags = VH_BLOCK_PAD_NAV | VH_BLOCK_KEYBOARD;
+    for (int vk = '0'; vk <= 'Z'; ++vk) {
+        if (vk <= '9' || vk >= 'A')
+            extra_keys.insert(vk);
+    }
+    extra_keys.insert({VK_SPACE, VK_OEM_7, VK_OEM_MINUS});
+    for (const char letter : std::string_view("BANSHEE"))
+        key(nullptr, letter, 1, 0);
+    step(true);
+    CHECK(screen.find("banshee") != std::string::npos && screen.find("Bravado Banshee") != std::string::npos);
+    CHECK(screen.find("ERASE") != std::string::npos);
+    world.spawned = {92, 0x9200};
+    world.created = false;
+    world.tracker = 0x2147F71C;
+    press(VK_RETURN);
+    wait_for("Spawned Bravado Banshee");
+    CHECK(world.seat.lo == 92 && world.deleted.contains(91));
+    toggle();
+    step(false);
+    expected_flags = VH_BLOCK_PAD_NAV;
+    extra_keys.clear();
+    const auto saved = read_settings();
+    CHECK(saved.find("spawn_options=warp_in,delete_previous,ready,remove_tracker\n") != std::string::npos);
+    CHECK(saved.find("favorites=emerus\nrecent=banshee,emerus\n") != std::string::npos);
+}
+
 }
 
 namespace veyron {
@@ -303,7 +381,7 @@ MenuButtons menu_buttons() noexcept
         return {};
     return {
         [](std::uint32_t flags) {
-            CHECK(in_tick && flags == VH_BLOCK_PAD_NAV && !pad_blocked);
+            CHECK(in_tick && flags == expected_flags && !pad_blocked);
             pad_blocked = true;
         },
         [](int vk) { CHECK(in_tick && blocked_keys.insert(vk).second); }
@@ -534,6 +612,7 @@ int main()
 
     pad = {};
     test_tools();
+    test_spawning();
     toggle();
     step(true);
     press(VK_UP);

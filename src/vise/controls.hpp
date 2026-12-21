@@ -5,27 +5,60 @@
 #include <compat/vicehook/main.h>
 
 #include <array>
+#include <cstdint>
+#include <span>
 
 namespace veyron {
+
+enum class Capture : std::uint8_t { menu, car_list, typing };
+
+inline constexpr std::array<int, 7> menu_keys = {VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+inline constexpr int pin_key = 'F';
 
 struct MenuButtons {
     decltype(&blockGameInput) block_input = nullptr;
     decltype(&blockGameKey) block_key = nullptr;
 
-    void capture() const noexcept
+    void capture(Capture mode = Capture::menu) const noexcept
     {
         if (block_input)
-            block_input(VH_BLOCK_PAD_NAV);
-        if (block_key) {
-            for (const int key : {VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK})
-                block_key(key);
-        }
+            block_input(mode == Capture::typing ? VH_BLOCK_PAD_NAV | VH_BLOCK_KEYBOARD : VH_BLOCK_PAD_NAV);
+        if (!block_key)
+            return;
+        for (const int key : menu_keys)
+            block_key(key);
+        if (mode == Capture::car_list)
+            block_key(pin_key);
+        if (mode != Capture::typing)
+            return;
+        for (int key = '0'; key <= '9'; ++key)
+            block_key(key);
+        for (int key = 'A'; key <= 'Z'; ++key)
+            block_key(key);
+        for (const int key : {VK_SPACE, VK_OEM_7, VK_OEM_MINUS})
+            block_key(key);
     }
 };
 
 MenuButtons menu_buttons() noexcept;
 
-inline vise_status_t suppress_menu_actions(vise::Host host) noexcept
+inline vise_status_t disable_actions(vise::Host host, std::span<const std::uint32_t> actions) noexcept
+{
+    for (const int group : {0, 2}) {
+        for (const auto action : actions) {
+            vise::NativeCall call;
+            call.push_i32(group);
+            call.push_u32(action);
+            call.push_bool(true);
+            const auto result = host.invoke_native(vise::natives::PAD::DISABLE_CONTROL_ACTION, &call.ctx);
+            if (result != VISE_OK)
+                return result;
+        }
+    }
+    return VISE_OK;
+}
+
+inline vise_status_t suppress_menu_actions(vise::Host host, bool car_list = false) noexcept
 {
     static constexpr auto actions = [] {
         constexpr std::string_view names[] = {
@@ -43,19 +76,14 @@ inline vise_status_t suppress_menu_actions(vise::Host host) noexcept
             hashes[i] = vise::game::joaat32(names[i]);
         return hashes;
     }();
+    static constexpr std::array<std::uint32_t, 3> melee = {
+        vise::game::joaat32("INPUT_MELEE_ATTACK_LIGHT"), vise::game::joaat32("INPUT_MELEE_ATTACK_HEAVY"),
+        vise::game::joaat32("INPUT_MELEE_ATTACK_ALTERNATE")
+    };
 
-    for (const int group : {0, 2}) {
-        for (const auto action : actions) {
-            vise::NativeCall call;
-            call.push_i32(group);
-            call.push_u32(action);
-            call.push_bool(true);
-            const auto result = host.invoke_native(vise::natives::PAD::DISABLE_CONTROL_ACTION, &call.ctx);
-            if (result != VISE_OK)
-                return result;
-        }
-    }
-    return VISE_OK;
+    if (const auto result = disable_actions(host, actions); result != VISE_OK || !car_list)
+        return result;
+    return disable_actions(host, melee);
 }
 
 }

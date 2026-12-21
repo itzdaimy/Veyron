@@ -2,6 +2,21 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-21
+
+### Added
+
+- Vehicle → Spawn vehicle spawns any of 329 cars in front of you. Browse 25 classes, search by name, pin favorites, or respawn one of your last 10 cars from Recent.
+- Spawn options: Warp in, Delete previous, Unlocked & ready and Remove tracker. All four are on by default and saved in `Veyron.ini` with your favorites and recent cars.
+- Vehicle → Wash vehicle.
+- Pin a car with F or the left face button (Square, X).
+
+### Changed
+
+- The menu is now a nested page tree. Back returns to the page you came from, and deeper pages show their path above the title.
+- Restore defaults also turns all spawn options back on. Favorites and recent cars stay.
+- Built against the VISE 0.9.5 SDK. ABI 1.10 is unchanged.
+
 ## [0.4.2] - 2026-12-20
 
 ### Added

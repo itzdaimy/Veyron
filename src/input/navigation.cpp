@@ -20,6 +20,7 @@ Action Navigation::poll(Gamepad pad, std::uint64_t now) noexcept
     const bool changed = previous.id != pad.id;
     const bool back = pad.back && !previous.back;
     const bool select = pad.select && !previous.select;
+    const bool pin = pad.pin && !previous.pin;
     previous = pad;
 
     if (changed) {
@@ -35,10 +36,10 @@ Action Navigation::poll(Gamepad pad, std::uint64_t now) noexcept
         wait_for_center = move != Action::none;
         move = Action::none;
     }
-    if (back || select) {
+    if (back || select || pin) {
         held = move;
         repeat_at = now + 350;
-        return back ? Action::back : Action::select;
+        return back ? Action::back : select ? Action::select : Action::pin;
     }
     if (move != held) {
         held = move;

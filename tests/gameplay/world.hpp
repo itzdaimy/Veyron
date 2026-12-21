@@ -21,7 +21,7 @@ struct World {
     int wanted = 3;
     int hour = 7;
     int minute = 15;
-    int repairs = 0, tyres = 0, health = 0, clears = 0, changes = 0, calls = 0;
+    int repairs = 0, tyres = 0, health = 0, clears = 0, changes = 0, calls = 0, washes = 0;
     std::set<std::uint64_t> invincible, stamina, frozen, burst_proof, strong, dent_proof, rigid, shielded;
     bool player_god = false;
     int max_wanted = 5;
@@ -42,6 +42,23 @@ struct World {
     int moves = 0;
     std::uint64_t failure = 0;
     std::uint64_t empty = 0;
+    std::uint64_t create_native = 0x5EED5EED5EED5EEDULL;
+    int load_polls = 0;
+    int busy_polls = 0;
+    std::int32_t create_result = 1;
+    int find_polls = 0;
+    bool created = false;
+    bool warp_takes = true;
+    int creates = 0;
+    vise::NativeHandle spawned{91, 0x9100};
+    vise::NativeHandle parked{};
+    vise::NativeHandle seat{};
+    std::uint32_t tracker = 0x3A402C7E;
+    std::uint64_t requested = 0;
+    std::uint64_t released = 0;
+    vise::Vec3 created_at{};
+    float created_heading = 0;
+    std::set<std::uint64_t> cars, missions, deleted, unlocked, keyless, engines;
 
     static void require(bool valid, std::uint64_t hash)
     {
@@ -93,7 +110,23 @@ struct World {
             else
                 flags.erase(entity.lo);
         };
-        const bool known = entity == player || entity == vehicle || (former.valid() && entity == former);
+        const bool known = entity == player || entity == vehicle || (former.valid() && entity == former) ||
+                           cars.contains(entity.lo) || (parked.valid() && entity == parked);
+        if (hash == create_native) {
+            require(count == 4 && args[0] == requested, hash);
+            ++creates;
+            if (busy_polls > 0) {
+                --busy_polls;
+                return number(0);
+            }
+            created_at = decode(1);
+            created_heading = std::bit_cast<float>(static_cast<unsigned>(args[3]));
+            if (create_result == 1) {
+                created = true;
+                cars.insert(spawned.lo);
+            }
+            return number(static_cast<std::uint32_t>(create_result));
+        }
         switch (hash) {
         case vise::story::mission_active_hash:
             require(!count, hash);
@@ -106,13 +139,15 @@ struct World {
             return handle(player);
         case ENTITY::DOES_ENTITY_EXIST:
             require(count == 2 && entity.valid() && known, hash);
+            if (cars.contains(entity.lo))
+                return number(!deleted.contains(entity.lo));
             return number(entity == player || entity == former || exists);
         case ENTITY::IS_ENTITY_DEAD:
             require(count == 2 && (entity == player || entity == vehicle), hash);
             return number(!alive);
         case PED::GET_VEHICLE_PED_IS_USING:
             require(count == 3 && entity == player && args[2] == 0, hash);
-            return handle(in_vehicle ? vehicle : vise::NativeHandle{});
+            return handle(seat.valid() ? seat : in_vehicle ? vehicle : vise::NativeHandle{});
         case VEHICLE::SET_VEHICLE_FIXED:
             require(count == 2 && entity == vehicle && in_vehicle && exists, hash);
             ++repairs;
@@ -268,6 +303,65 @@ struct World {
         case ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY:
             require(count == 2 && known, hash);
             return number(collision);
+        case STREAMING::REQUEST_MODEL:
+            require(count == 1 && args[0], hash);
+            requested = args[0];
+            return VISE_OK;
+        case STREAMING::HAS_MODEL_LOADED:
+            require(count == 1 && args[0] == requested, hash);
+            if (load_polls > 0) {
+                --load_polls;
+                return number(0);
+            }
+            return number(1);
+        case STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED:
+            require(count == 1 && args[0], hash);
+            released = args[0];
+            return VISE_OK;
+        case VEHICLE::GET_CLOSEST_VEHICLE:
+            require(count == 5 && args[3] == requested && args[4] == 71 &&
+                    std::bit_cast<float>(static_cast<unsigned>(args[2])) > 0, hash);
+            if (created && find_polls-- <= 0)
+                return handle(spawned);
+            return handle(parked);
+        case ENTITY::SET_ENTITY_AS_MISSION_ENTITY:
+            require(count == 4 && known && args[2] && args[3], hash);
+            missions.insert(entity.lo);
+            return VISE_OK;
+        case VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE:
+            require(count == 3 && cars.contains(entity.lo) && args[2] == 0x8C570222, hash);
+            return number(tracker);
+        case VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE:
+            require(count == 3 && cars.contains(entity.lo) && args[2] == tracker && tracker, hash);
+            tracker = 0;
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_DOORS_LOCKED:
+            require(count == 3 && cars.contains(entity.lo) && args[2] == 1, hash);
+            unlocked.insert(entity.lo);
+            return VISE_OK;
+        case VEHICLE::_SET_VEHICLE_NEEDS_KEYS:
+        case VEHICLE::_SET_VEHICLE_NEVER_UNLOCKS:
+            require(count == 3 && cars.contains(entity.lo) && !args[2], hash);
+            keyless.insert(entity.lo);
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_ENGINE_ON:
+            require(count == 5 && cars.contains(entity.lo) && args[2], hash);
+            engines.insert(entity.lo);
+            return VISE_OK;
+        case TASK::TASK_WARP_PED_INTO_VEHICLE:
+            require(count == 5 && entity == player && cars.contains(args[2]) && static_cast<std::int32_t>(args[4]) == -1,
+                    hash);
+            if (warp_takes)
+                seat = {args[2], args[3]};
+            return VISE_OK;
+        case ENTITY::_DELETE_ENTITY_DEFERRED:
+            require(count == 2 && cars.contains(entity.lo), hash);
+            deleted.insert(entity.lo);
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_DIRT_LEVEL:
+            require(count == 3 && entity == vehicle && args[2] == 0, hash);
+            ++washes;
+            return VISE_OK;
         default:
             require(false, hash);
             return VISE_ERR_UNAVAILABLE;

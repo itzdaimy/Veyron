@@ -22,7 +22,7 @@ void apply_dpad(Gamepad& pad, bool up, bool down, bool left, bool right) noexcep
 }
 
 struct SDL_Gamepad;
-enum Button { south = 0, east = 1, dpad_up = 11, dpad_down, dpad_left, dpad_right };
+enum Button { south = 0, east = 1, west = 2, dpad_up = 11, dpad_down, dpad_left, dpad_right };
 enum Label { label_b = 2, label_cross = 5 };
 
 struct SdlApi {
@@ -74,6 +74,7 @@ struct SdlApi {
             pad.id = active;
             pad.select = button(device, south);
             pad.back = button(device, east);
+            pad.pin = button(device, west);
             apply_dpad(pad, button(device, dpad_up), button(device, dpad_down),
                        button(device, dpad_left), button(device, dpad_right));
             if (label) {
@@ -107,6 +108,7 @@ Gamepad read_xinput() noexcept
         pad.id = (1ULL << 32) + i;
         pad.select = (input.wButtons & XINPUT_GAMEPAD_A) != 0;
         pad.back = (input.wButtons & XINPUT_GAMEPAD_B) != 0;
+        pad.pin = (input.wButtons & XINPUT_GAMEPAD_X) != 0;
         apply_dpad(pad, input.wButtons & XINPUT_GAMEPAD_DPAD_UP, input.wButtons & XINPUT_GAMEPAD_DPAD_DOWN,
                    input.wButtons & XINPUT_GAMEPAD_DPAD_LEFT, input.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT);
         return pad;

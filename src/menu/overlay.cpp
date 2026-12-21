@@ -1,8 +1,9 @@
 #include "overlay.hpp"
+#include "pages/pages.hpp"
 #include "render/symbols.hpp"
-#include "gameplay/travel/landmarks.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -17,71 +18,135 @@ bool drawable(const vise_draw_api_v1* draw) noexcept
            std::isfinite(draw->viewport_height) && draw->viewport_height > 0;
 }
 
-static void binding(const Drawing& d, int row, Prompts device, float y, Color color) noexcept
+namespace {
+
+struct Caption {
+    std::array<char, 96> text{};
+    std::size_t length = 0;
+
+    void add(std::string_view part) noexcept
+    {
+        for (const char c : part) {
+            if (length + 1 >= text.size())
+                return;
+            text[length++] = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+        }
+    }
+
+    std::string_view view() const noexcept { return {text.data(), length}; }
+};
+
+Caption breadcrumb(const Menu& menu) noexcept
 {
-    constexpr std::string_view keyboard[] = {"F3", "Up / Down", "Left / Right", "Enter", "Backspace", "F3 / Backspace"};
+    Caption trail;
+    const int depth = menu.navigator.levels_open();
+    int first = 1;
+    const auto length_from = [&](int from) {
+        std::size_t total = 0;
+        for (int i = from; i < depth - 1; ++i)
+            total += pages::view(menu, menu.navigator.level(i).page).title.size() + 3;
+        return total;
+    };
+    while (first < depth - 1 && length_from(first) > 46)
+        ++first;
+    if (first > 1)
+        trail.add("\xE2\x80\xA6 \xE2\x80\xBA ");
+    for (int i = first; i < depth - 1; ++i) {
+        if (i > first)
+            trail.add(" \xE2\x80\xBA ");
+        trail.add(pages::view(menu, menu.navigator.level(i).page).title);
+    }
+    return trail;
+}
+
+void binding(const Drawing& d, int row, Prompts device, float y, Color color) noexcept
+{
+    constexpr std::string_view keyboard[] = {"F3", "Up / Down", "Left / Right", "Enter", "Backspace",
+                                             "F3 / Backspace", "F"};
     constexpr std::string_view gamepad[] = {"F3", "D-pad", "D-pad Left / Right"};
     if (device != Prompts::keyboard && row >= 3)
-        face_button(d, device, row == 3, 340, y);
+        face_button(d, device, row == 3 ? Button::select : row == 6 ? Button::pin : Button::back, 340, y);
     else
         d.text(device == Prompts::keyboard ? keyboard[row] : gamepad[row], 351, y, 17, color, VISE_TEXT_ALIGN_RIGHT);
 }
 
-static void row_content(const Drawing& d, const Menu& menu, int row, float y, float pulse) noexcept
+void row_content(const Drawing& d, const Menu& menu, const Row& row, bool selected, float y, float pulse) noexcept
 {
-    constexpr std::string_view controls[] = {"Open menu", "Navigate", "Adjust value", "Select", "Go back", "Close menu"};
-    const bool selected = row == menu.row;
     const auto color = selected ? ink : white;
     const auto face = selected ? Face::strong : Face::label;
     const float inset = selected ? 5.f * (1 - pulse) : 0;
     if (selected)
         d.gradient(14, y - 23, 356, 46, {0.988f, 0.984f, 1.f}, {0.85f, 0.79f, 0.9f, 0.92f});
 
-    if (menu.page == Page::controls) {
-        d.text(controls[row], 28 + inset, y, 20, color, VISE_TEXT_ALIGN_LEFT, face);
-        binding(d, row, menu.prompts, y, color);
+    if (row.kind == RowKind::binding) {
+        d.text(row.label, 28 + inset, y, 20, color, VISE_TEXT_ALIGN_LEFT, face);
+        binding(d, row.binding, menu.prompts, y, color);
         return;
     }
-    const auto& item = menu.entries()[row];
-    const bool location = item.tool == Tool::location;
-    row_icon(d, item.icon, 37 + inset, y, color);
-    d.text(location ? landmarks[menu.location].name : item.label, 61 + inset, y, 20, color, VISE_TEXT_ALIGN_LEFT, face);
-    if (item.destination != Page::home)
+    if (row.kind == RowKind::field) {
+        if (!selected)
+            d.frame(16, y - 21, 352, 42, pink.alpha(0.75f));
+        const bool empty = menu.search.query().empty();
+        row_icon(d, row.icon, 37 + inset, y, selected ? ink : pink);
+        d.text(row.label, 61 + inset, y, 19, empty ? (selected ? ink.alpha(0.55f) : muted) : color,
+               VISE_TEXT_ALIGN_LEFT, empty ? Face::body : face);
+        d.text(row.shown_value(), 351, y, 14, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT, Face::body);
+        return;
+    }
+
+    const auto label_color = row.kind == RowKind::info ? (selected ? ink.alpha(0.6f) : muted) : color;
+    const bool long_label = row.label.size() > 22;
+    const bool show_detail = !row.detail.empty() && row.label.size() + row.detail.size() <= 30;
+    row_icon(d, row.icon, 37 + inset, y, label_color);
+    d.text(row.label, 61 + inset, y, long_label ? 17.f : 20.f, label_color, VISE_TEXT_ALIGN_LEFT, face);
+
+    switch (row.kind) {
+    case RowKind::link:
         chevron(d, 344, y, 1, color);
-    if (item.toggle != Toggle::none || item.setting == Setting::remember) {
-        const bool on = item.toggle != Toggle::none ? menu.enabled(item.toggle) : menu.preferences.remember_toggles;
-        switch_mark(d, 334, y, on, selected);
+        if (!row.shown_value().empty())
+            d.text(row.shown_value(), 326, y, 16, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT,
+                   Face::body);
         return;
-    }
-    const bool percentage = item.setting == Setting::scale || item.setting == Setting::opacity;
-    if (item.tool != Tool::set_time && !location && !percentage)
+    case RowKind::toggle:
+        switch_mark(d, 334, y, row.on, selected);
         return;
-    char label[12];
-    if (item.tool == Tool::set_time)
-        std::snprintf(label, sizeof(label), "%02d:00", menu.hour);
-    else if (location)
-        std::snprintf(label, sizeof(label), "%d / %d", menu.location + 1, static_cast<int>(landmarks.size()));
-    else
-        std::snprintf(label, sizeof(label), "%d%%",
-                      item.setting == Setting::scale ? menu.preferences.scale : menu.preferences.opacity);
-    d.text(label, 305, y, 19, color, VISE_TEXT_ALIGN_CENTER, face);
-    if (selected) {
-        chevron(d, 261, y, -1, color);
-        chevron(d, 349, y, 1, color);
+    case RowKind::choice:
+        d.text(row.shown_value(), 305, y, 19, color, VISE_TEXT_ALIGN_CENTER, face);
+        if (selected) {
+            chevron(d, 261, y, -1, color);
+            chevron(d, 349, y, 1, color);
+        }
+        return;
+    case RowKind::car:
+        if (row.pinned)
+            pin_mark(d, 344, y);
+        if (show_detail)
+            d.text(row.detail, row.pinned ? 326.f : 351.f, y, 14, selected ? ink.alpha(0.7f) : muted,
+                   VISE_TEXT_ALIGN_RIGHT, Face::body);
+        return;
+    default:
+        return;
     }
 }
 
-static std::string_view select_label(const Menu& menu) noexcept
+std::string_view select_label(const Row& row) noexcept
 {
-    switch (menu.selected_setting()) {
-    case Setting::none: break;
-    case Setting::reset: return "RESTORE";
-    case Setting::remember: return menu.preferences.remember_toggles ? "TURN OFF" : "TURN ON";
-    default: return "ADJUST";
+    switch (row.kind) {
+    case RowKind::link: return "OPEN";
+    case RowKind::car: return "SPAWN";
+    case RowKind::toggle: return row.on ? "TURN OFF" : "TURN ON";
+    case RowKind::field:
+    case RowKind::info:
+    case RowKind::binding: return {};
+    default: break;
     }
-    if (const auto toggle = menu.selected_toggle(); toggle != Toggle::none)
-        return menu.enabled(toggle) ? "TURN OFF" : "TURN ON";
-    switch (menu.selected_tool()) {
+    switch (row.setting) {
+    case Setting::reset: return "RESTORE";
+    case Setting::scale:
+    case Setting::opacity: return "ADJUST";
+    default: break;
+    }
+    switch (row.tool) {
     case Tool::none: return "SELECT";
     case Tool::set_time: return "SET TIME";
     case Tool::waypoint:
@@ -91,32 +156,46 @@ static std::string_view select_label(const Menu& menu) noexcept
     }
 }
 
-static void footer(const Drawing& d, const Menu& menu, float y) noexcept
+void prompt(const Drawing& d, std::string_view label, Prompts device, Button button, std::string_view key,
+            float key_width, float x, float y) noexcept
 {
-    d.gradient(15, y - 24, 354, 1, pink.alpha(0.82f), pink.alpha(0.1f));
-    const bool keys = menu.prompts == Prompts::keyboard;
-    const bool home = menu.page == Page::home;
-    const bool checking = menu.result == ToolResult::checking;
-    if (menu.page != Page::controls && !checking) {
-        const float button = keys ? 187.f : 252.f;
-        d.text(select_label(menu), button - (keys ? 35 : 19), y, 16, white, VISE_TEXT_ALIGN_RIGHT, Face::display);
-        if (keys)
-            keycap(d, "Enter", button, y, 50);
-        else
-            face_button(d, menu.prompts, true, button, y);
-    }
-    d.text(home ? "CLOSE" : checking ? "CANCEL" : "BACK", keys ? 266.f : 335.f, y, 16, white,
-           VISE_TEXT_ALIGN_RIGHT, Face::display);
+    const bool keys = device == Prompts::keyboard;
+    d.text(label, x - (keys ? key_width / 2 + 10 : 19), y, 16, white, VISE_TEXT_ALIGN_RIGHT, Face::display);
     if (keys)
-        keycap(d, "Backspace", 320, y, 90);
+        keycap(d, key, x, y, key_width);
     else
-        face_button(d, menu.prompts, false, 354, y);
+        face_button(d, device, button, x, y);
 }
 
-static float ease_out(std::uint64_t elapsed, float duration) noexcept
+void footer(const Drawing& d, const Menu& menu, const Row& row, float y) noexcept
+{
+    d.gradient(15, y - 24, 354, 1, pink.alpha(0.82f), pink.alpha(0.1f));
+    const auto device = menu.prompts;
+    const bool keys = device == Prompts::keyboard;
+    const bool home = menu.page().kind == PageKind::home;
+    const bool checking = menu.result == ToolResult::checking;
+    const bool pinning = row.kind == RowKind::car && !menu.typing();
+    const bool erasing = menu.typing() && keys && !menu.search.query().empty();
+    const auto back = home ? "CLOSE" : checking ? "CANCEL" : erasing ? "ERASE" : "BACK";
+    prompt(d, back, device, Button::back, "Backspace", 90, keys ? 320.f : 354.f, y);
+
+    const auto action = checking ? std::string_view{} : select_label(row);
+    if (action.empty())
+        return;
+    if (pinning) {
+        prompt(d, "PIN", device, Button::pin, "F", 26, keys ? 205.f : 266.f, y);
+        prompt(d, action, device, Button::select, "Enter", 50, keys ? 125.f : 194.f, y);
+    } else {
+        prompt(d, action, device, Button::select, "Enter", 50, keys ? 187.f : 252.f, y);
+    }
+}
+
+float ease_out(std::uint64_t elapsed, float duration) noexcept
 {
     const float remaining = std::max(0.f, 1.f - static_cast<float>(elapsed) / duration);
     return remaining * remaining * remaining;
+}
+
 }
 
 void Overlay::hide(const vise_draw_api_v1& api) noexcept
@@ -130,12 +209,14 @@ void Overlay::hide(const vise_draw_api_v1& api) noexcept
 
 void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) noexcept
 {
-    const bool changed = !visible || previous.page != menu.page;
+    const bool changed = !visible || previous.page() != menu.page() ||
+                         previous.navigator.levels_open() != menu.navigator.levels_open();
     if (changed)
         entered = now;
-    if (changed || previous.row != menu.row) {
+    if (changed || previous.row() != menu.row()) {
         moved = now;
-        scroll_offset = changed ? 0.f : std::clamp((menu.first_row - previous.first_row) * 7.f, -7.f, 7.f);
+        scroll_offset = changed ? 0.f
+                                : std::clamp((menu.navigator.first() - previous.navigator.first()) * 7.f, -7.f, 7.f);
     }
     previous = menu;
     visible = true;
@@ -146,7 +227,8 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
                         * menu.preferences.scale / 100.f;
     Drawing d{api, std::round(api.viewport_width * 0.025f - 9 * slide * scale),
               std::round(api.viewport_height * 0.13f), scale, &type, true};
-    const float bottom = list_top + row_height * menu.visible_rows();
+    const int visible_rows = menu.visible_rows();
+    const float bottom = list_top + row_height * visible_rows;
     const float footer_top = bottom + (menu.has_note() ? tool_note_height : 0);
     const float height = footer_top + 56;
     const float alpha = menu.preferences.opacity / 100.f;
@@ -154,32 +236,41 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
     d.gradient(0, header_height, width, height - header_height,
                {0.10f, 0.10f, 0.155f, alpha}, {0.22f, 0.14f, 0.25f, alpha});
     banner.draw(d);
-    constexpr std::string_view headings[] = {"HOME", "PLAYER", "VEHICLE", "TELEPORT", "WORLD", "SETTINGS", "CONTROLS"};
-    d.text(headings[static_cast<unsigned>(menu.page)], 18, 111, 24, pink, VISE_TEXT_ALIGN_LEFT, Face::display);
+
+    const auto trail = breadcrumb(menu);
+    const float title_y = trail.length ? 120.f : 111.f;
+    if (trail.length)
+        d.text(trail.view(), 18, 99, 12, muted.alpha(0.85f), VISE_TEXT_ALIGN_LEFT, Face::body);
+    Caption title;
+    title.add(pages::view(menu, menu.page()).title);
+    d.text(title.view(), 18, title_y, 24, pink, VISE_TEXT_ALIGN_LEFT, Face::display);
     char position[16];
-    std::snprintf(position, sizeof(position), "%d  /  %d", menu.row + 1, menu.rows());
-    d.text(menu.save_failed ? "Save failed" : position, 364, 111, 16, menu.save_failed ? pink : muted,
+    std::snprintf(position, sizeof(position), "%d  /  %d", menu.row() + 1, menu.rows());
+    d.text(menu.save_failed ? "Save failed" : position, 364, title_y, 16, menu.save_failed ? pink : muted,
            VISE_TEXT_ALIGN_RIGHT, Face::display);
 
     const bool clip = api.push_clip_rect && api.pop_clip_rect;
     if (clip)
         api.push_clip_rect(api.ctx, d.x, d.y + list_top * scale, width * scale, (bottom - list_top) * scale);
-    for (int i = 0; i < menu.visible_rows(); ++i) {
+    const int first = menu.navigator.first();
+    for (int i = 0; i < visible_rows; ++i) {
         const float y = list_top + row_height * i + (clip ? pulse * scroll_offset : 0);
         if (i)
             d.gradient(16, y, 350, 1, white.alpha(0.22f), white.alpha(0.03f));
-        row_content(d, menu, menu.first_row + i, y + row_height / 2, pulse);
+        const int index = first + i;
+        row_content(d, menu, pages::row(menu, menu.page(), index), index == menu.row(), y + row_height / 2, pulse);
     }
     if (clip)
         api.pop_clip_rect(api.ctx);
-    if (menu.visible_rows() < menu.rows()) {
+    if (visible_rows < menu.rows()) {
         const float unit = (bottom - list_top) / menu.rows();
         d.rect(375, list_top, 3, bottom - list_top, white.alpha(0.17f));
-        d.rect(375, list_top + menu.first_row * unit, 3, unit * menu.visible_rows(), pink);
+        d.rect(375, list_top + first * unit, 3, unit * visible_rows, pink);
     }
+    const auto selected = menu.selected();
     if (menu.has_note())
-        tool_note(d, menu, bottom + tool_note_height / 2 + 3);
-    footer(d, menu, footer_top + 30);
+        tool_note(d, menu, selected, bottom + tool_note_height / 2 + 3);
+    footer(d, menu, selected, footer_top + 30);
 }
 
 }

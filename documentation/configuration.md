@@ -12,6 +12,9 @@ scale=100
 opacity=95
 remember_toggles=1
 toggles=god_mode,auto_flip
+spawn_options=warp_in,delete_previous,ready,remove_tracker
+favorites=banshee,akane
+recent=banshee
 ```
 
 | Key | Values | Default |
@@ -20,10 +23,15 @@ toggles=god_mode,auto_flip
 | `opacity` | 60 to 100, a multiple of 5 | 95 |
 | `remember_toggles` | `1` or `0` | `1` |
 | `toggles` | Comma-separated toggle names, or empty | empty |
+| `spawn_options` | Comma-separated spawn option names, or empty | all four |
+| `favorites` | Comma-separated model names, up to 50 | empty |
+| `recent` | Comma-separated model names, newest first, up to 10 | empty |
 
 Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode` and `auto_flip`. With `remember_toggles=0`, Veyron ignores `toggles` and saves it empty.
 
-The first line must be `[Veyron]`, and `scale` and `opacity` are required. `remember_toggles` and `toggles` are optional, so files from 0.2.x and later load as they are. If any line is invalid or unknown, Veyron ignores the whole file and starts with the defaults. It does not overwrite the file until you change a setting.
+Spawn option names are `warp_in`, `delete_previous`, `ready` and `remove_tracker`. Favorites and recent use the game's model names, such as `banshee`. Unknown option or model names are skipped, so a list survives a car being renamed or removed.
+
+The first line must be `[Veyron]`, and `scale` and `opacity` are required. The other keys are optional, so files from 0.2.x and later load as they are. If any line is invalid or unknown, Veyron ignores the whole file and starts with the defaults. It does not overwrite the file until you change a setting.
 
 ### When it saves
 

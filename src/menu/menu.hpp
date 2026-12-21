@@ -1,34 +1,30 @@
 #pragma once
 
-#include "gameplay/result.hpp"
-#include "gameplay/toggles.hpp"
+#include "model/command.hpp"
+#include "model/navigator.hpp"
+#include "model/row.hpp"
+#include "gameplay/vehicle/catalog/search.hpp"
 #include "input/navigation.hpp"
 #include "settings/preferences.hpp"
 
-#include <span>
+#include <array>
 #include <string_view>
 
 namespace veyron {
 
-enum class Page : std::uint8_t { home, player, vehicle, teleport, world, settings, controls };
-enum class Icon : std::uint8_t {
-    person, car, globe, sliders, pad, exit, star, clock, scale, opacity, reset, shield, bolt, pin, flip, save
-};
-enum class Setting : std::uint8_t { none, scale, opacity, remember, reset };
+inline constexpr char erase_only = '\x7f';
 
-struct Entry {
-    std::string_view label;
-    Icon icon;
-    Page destination = Page::home;
-    Tool tool = Tool::none;
-    Toggle toggle = Toggle::none;
-    Setting setting = Setting::none;
+struct Search {
+    std::array<char, catalog::max_query + 1> text{};
+    std::uint8_t length = 0;
+    std::array<std::uint16_t, catalog::max_results> results{};
+    std::uint8_t count = 0;
+
+    std::string_view query() const noexcept { return {text.data(), length}; }
 };
 
 struct Menu {
-    Page page = Page::home;
-    std::uint8_t row = 0;
-    std::uint8_t first_row = 0;
+    Navigator navigator;
     Preferences preferences;
     Prompts prompts = Prompts::keyboard;
     bool save_failed = false;
@@ -36,17 +32,28 @@ struct Menu {
     std::uint8_t location = 0;
     ToolResult result = ToolResult::none;
     std::uint8_t progress = 0;
+    std::uint16_t spawned = catalog::no_vehicle;
+    Search search;
 
-    std::span<const Entry> entries() const noexcept;
+    PageId page() const noexcept { return navigator.page(); }
+    int row() const noexcept { return navigator.row(); }
     int rows() const noexcept;
-    int visible_rows() const noexcept { return rows() > 4 ? 4 : rows(); }
-    Tool selected_tool() const noexcept;
-    Toggle selected_toggle() const noexcept;
-    Setting selected_setting() const noexcept;
-    bool has_note() const noexcept { return selected_tool() != Tool::none || selected_toggle() != Toggle::none; }
+    int visible_rows() const noexcept { return rows() > Navigator::window ? Navigator::window : rows(); }
+    Row selected() const noexcept;
+    bool has_note() const noexcept;
+    bool typing() const noexcept { return page().kind == PageKind::search; }
+    bool car_list() const noexcept;
     bool enabled(Toggle toggle) const noexcept { return (preferences.toggles & bit(toggle)) != 0; }
+
     void home() noexcept;
-    bool handle(Action action) noexcept;
+    Command handle(Action action) noexcept;
+    void type(char letter) noexcept;
+
+private:
+    Command choose(const Row& row) noexcept;
+    void adjust(const Row& row, int step, bool cycle) noexcept;
+    void pin(const Row& entry) noexcept;
+    void refresh_search() noexcept;
 };
 
 }

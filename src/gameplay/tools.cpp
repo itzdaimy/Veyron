@@ -13,7 +13,7 @@ using vise::game::Vehicle;
 using vise::NativeHandle;
 using namespace vise::natives;
 
-static ToolResult repair(NativeInvoker game, NativeHandle ped) noexcept
+static ToolResult current_vehicle(NativeInvoker game, NativeHandle ped, NativeHandle& vehicle) noexcept
 {
     const auto handle = game.try_call<NativeHandle>(PED::GET_VEHICLE_PED_IS_USING, ped, false);
     if (!handle)
@@ -22,8 +22,25 @@ static ToolResult repair(NativeInvoker game, NativeHandle ped) noexcept
         return ToolResult::no_vehicle;
     if (!available(game, *handle))
         return ToolResult::unavailable;
+    vehicle = *handle;
+    return ToolResult::none;
+}
 
-    const Vehicle vehicle(game, *handle);
+static ToolResult wash(NativeInvoker game, NativeHandle ped) noexcept
+{
+    NativeHandle handle;
+    if (const auto result = current_vehicle(game, ped, handle); result != ToolResult::none)
+        return result;
+    return Vehicle(game, handle).wash() ? ToolResult::washed : ToolResult::unavailable;
+}
+
+static ToolResult repair(NativeInvoker game, NativeHandle ped) noexcept
+{
+    NativeHandle handle;
+    if (const auto result = current_vehicle(game, ped, handle); result != ToolResult::none)
+        return result;
+
+    const Vehicle vehicle(game, handle);
     if (!vehicle.repair())
         return ToolResult::unavailable;
     if (!vehicle.set_engine_health(1.f) || !vehicle.set_body_health(1.f) || !vehicle.set_petrol_tank_health(1.f))
@@ -85,6 +102,7 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     switch (tool) {
     case Tool::none: return ToolResult::none;
     case Tool::repair: return repair(game, ped);
+    case Tool::wash: return wash(game, ped);
     case Tool::clear_wanted: return clear_wanted(host, ped, now);
     case Tool::set_time: return set_time(game, choice);
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);

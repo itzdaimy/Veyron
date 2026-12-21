@@ -177,24 +177,61 @@ void row_icon(const Drawing& draw, Icon icon, float x, float y, Color c) noexcep
         d.path({{-5, -9}, {-5, -4}, {4, -4}, {4, -9}}, c, weight);
         d.path({{-5.5f, 9}, {-5.5f, 3}, {5.5f, 3}, {5.5f, 9}}, c, weight);
         break;
+    case Icon::search:
+        ring(d, -2, -2, 6.5f, c);
+        d.line(2.8f, 2.8f, 9, 9, c, weight + 0.4f);
+        break;
+    case Icon::drop:
+        d.arc(0, 3.5f, 6.5f, -0.2f, pi + 0.2f, c, weight);
+        d.path({{-6.4f, 2.2f}, {0, -10}, {6.4f, 2.2f}}, c, weight);
+        break;
+    case Icon::trash:
+        d.line(-9, -6.5f, 9, -6.5f, c, weight);
+        d.path({{-3.5f, -6.5f}, {-3.5f, -9.5f}, {3.5f, -9.5f}, {3.5f, -6.5f}}, c, weight);
+        d.path({{-6.5f, -6.5f}, {-5.5f, 9.5f}, {5.5f, 9.5f}, {6.5f, -6.5f}}, c, weight);
+        d.line(-2, -2.5f, -2, 5.5f, c, weight);
+        d.line(2, -2.5f, 2, 5.5f, c, weight);
+        break;
+    case Icon::key:
+        ring(d, -5, 0, 4.6f, c);
+        d.line(-0.4f, 0, 10, 0, c, weight);
+        d.line(6.5f, 0, 6.5f, 4.2f, c, weight);
+        d.line(9.5f, 0, 9.5f, 3.4f, c, weight);
+        break;
     }
 }
 
-void face_button(const Drawing& d, Prompts device, bool select, float x, float y) noexcept
+void face_button(const Drawing& d, Prompts device, Button button, float x, float y) noexcept
 {
     d.circle(x, y, 12, {0.06f, 0.05f, 0.1f});
     d.circle(x, y, 10.5f, white);
     if (device == Prompts::playstation) {
-        if (select) {
+        if (button == Button::select) {
             d.line(x - 5, y - 5, x + 5, y + 5, ink, 2.8f);
             d.line(x - 5, y + 5, x + 5, y - 5, ink, 2.8f);
-        } else {
+        } else if (button == Button::back) {
             d.arc(x, y, 6, 0, 6.29f, ink, 2.5f);
+        } else {
+            d.frame(x - 5.5f, y - 5.5f, 11, 11, ink);
+            d.frame(x - 4.5f, y - 4.5f, 9, 9, ink);
         }
-    } else {
-        const bool a = (device == Prompts::xbox) == select;
-        d.text(a ? "A" : "B", x, y, 15, ink, VISE_TEXT_ALIGN_CENTER, Face::strong);
+        return;
     }
+    std::string_view letter;
+    if (button == Button::pin)
+        letter = device == Prompts::xbox ? "X" : "Y";
+    else
+        letter = (device == Prompts::xbox) == (button == Button::select) ? "A" : "B";
+    d.text(letter, x, y, 15, ink, VISE_TEXT_ALIGN_CENTER, Face::strong);
+}
+
+void pin_mark(const Drawing& draw, float x, float y) noexcept
+{
+    auto d = draw;
+    d.x += x * d.scale;
+    d.y += y * d.scale;
+    d.scale *= 0.72f;
+    star(d, pink);
 }
 
 void keycap(const Drawing& d, std::string_view key, float x, float y, float w) noexcept

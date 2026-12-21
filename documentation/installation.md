@@ -8,7 +8,7 @@ Veyron is a single plugin file, `Veyron.asi`, loaded by VISE. It only works in o
 | --- | --- |
 | System | Windows 10 or 11, x64 |
 | Game | GTA VI 1.0.2.1 |
-| Plugin host | VISE 0.9.1 (ABI 1.10) with the overlay enabled |
+| Plugin host | VISE 0.9.5 (ABI 1.10) with the overlay enabled |
 | Tested runner | Vodka |
 | Input | Keyboard, DualSense, DualSense Edge, SDL3 and XInput controllers |
 

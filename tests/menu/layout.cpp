@@ -325,6 +325,7 @@ int wmain(int argc, wchar_t** argv)
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
+    menu.handle(Action::down);
     menu.result = ToolResult::no_vehicle;
     preview(1280, 720, menu, L"on-foot.png", true);
     menu.prompts = Prompts::playstation;
@@ -362,5 +363,59 @@ int wmain(int argc, wchar_t** argv)
     menu.prompts = Prompts::nintendo;
     menu.preferences = {80, 100};
     preview(3440, 1440, menu, L"ultrawide.png", true);
+
+    Menu garage;
+    garage.preferences.favorites.add(catalog::find_model("banshee"));
+    garage.preferences.recent.push_front(catalog::find_model("akane"));
+    garage.handle(Action::down);
+    garage.handle(Action::select);
+    garage.handle(Action::select);
+    preview(1920, 1080, garage, L"spawn.png", false);
+    for (int i = 0; i < 3; ++i)
+        garage.handle(Action::down);
+    garage.handle(Action::select);
+    garage.handle(Action::down);
+    preview(1920, 1080, garage, L"classes.png", true);
+    garage.handle(Action::select);
+    garage.handle(Action::down);
+    garage.handle(Action::down);
+    garage.handle(Action::down);
+    garage.handle(Action::pin);
+    garage.prompts = Prompts::playstation;
+    preview(1920, 1080, garage, L"cars.png", false);
+    garage.result = ToolResult::spawning;
+    garage.progress = 55;
+    preview(1920, 1080, garage, L"spawning.png", true);
+    garage.result = ToolResult::spawned;
+    garage.spawned = garage.selected().vehicle;
+    garage.prompts = Prompts::keyboard;
+    preview(1920, 1080, garage, L"spawned.png", false);
+    garage.result = ToolResult::none;
+    garage.handle(Action::back);
+    garage.handle(Action::back);
+    garage.handle(Action::up);
+    garage.handle(Action::up);
+    garage.handle(Action::up);
+    garage.handle(Action::select);
+    preview(1920, 1080, garage, L"search-empty.png", false);
+    for (const char letter : std::string_view("gro"))
+        garage.type(letter);
+    preview(1920, 1080, garage, L"search.png", true);
+    garage.type('\b');
+    garage.type('\b');
+    garage.type('\b');
+    garage.type('\b');
+    garage.handle(Action::down);
+    garage.handle(Action::down);
+    garage.handle(Action::select);
+    preview(1920, 1080, garage, L"recent.png", false);
+    garage.handle(Action::back);
+    garage.handle(Action::down);
+    garage.handle(Action::down);
+    garage.handle(Action::select);
+    garage.handle(Action::down);
+    garage.handle(Action::select);
+    garage.prompts = Prompts::xbox;
+    preview(1280, 720, garage, L"options.png", true);
     GdiplusShutdown(token);
 }

@@ -21,10 +21,10 @@ The plugin is written to `build/Release/Veyron.asi`. Veyron only builds for Wind
 
 ### VISE SDK
 
-CMake downloads the [VISE 0.9.1 Developer SDK](https://github.com/letilav0/VISE/releases/tag/v0.9.1) and checks it against a pinned SHA-256. To configure without internet access, download the archive once and point CMake at it:
+CMake downloads the [VISE 0.9.5 Developer SDK](https://github.com/letilav0/VISE/releases/tag/v0.9.5) and checks it against a pinned SHA-256. To configure without internet access, download the archive once and point CMake at it:
 
 ```powershell
-cmake -S . -B build -A x64 "-DVISE_SDK_ARCHIVE=C:/path/to/VISE-Developer-SDK-0.9.1-windows-x64.zip"
+cmake -S . -B build -A x64 "-DVISE_SDK_ARCHIVE=C:/path/to/VISE-Developer-SDK-0.9.5-windows-x64.zip"
 ```
 
 The archive must match the pinned hash.

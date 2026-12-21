@@ -4,7 +4,7 @@
 
 namespace veyron {
 
-enum class Action { none, up, down, left, right, select, back };
+enum class Action { none, up, down, left, right, select, back, pin };
 enum class Prompts : std::uint8_t { keyboard, xbox, playstation, nintendo };
 
 struct Gamepad {
@@ -14,6 +14,7 @@ struct Gamepad {
     int y = 0;
     bool select = false;
     bool back = false;
+    bool pin = false;
 };
 
 class Navigation {

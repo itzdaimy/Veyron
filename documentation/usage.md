@@ -11,10 +11,11 @@ Veyron starts closed. Press **F3** in story mode to open it in the top-left corn
 | Change a value | Left, Right | D-pad left, right |
 | Select | Enter | Bottom face button (Cross, A) |
 | Back, or close on Home | Backspace | Right face button (Circle, B) |
+| Pin a car to Favorites | F | Left face button (Square, X) |
 
-On Nintendo-style controllers Select is B and Back is A, matching the button positions. Holding a direction repeats it. Select and Back act once per press.
+On Nintendo-style controllers Select is B, Back is A and Pin is Y, matching the button positions. Holding a direction repeats it. Select and Back act once per press.
 
-While the menu is open, Veyron reserves the keys and buttons above so they do not also open the phone, jump, crouch or change the radio. Movement, camera, steering, throttle and brakes keep working.
+While the menu is open, Veyron reserves the keys and buttons above so they do not also open the phone, jump, crouch or change the radio. F and the left face button are only reserved on car lists, so on other pages F still gets you into a car. Movement, camera, steering, throttle and brakes keep working.
 
 The menu closes when you press F3, press Back on Home, pick Close menu, switch away from the game window or open VISE Menu.
 
@@ -24,7 +25,7 @@ Veyron reads DualSense and DualSense Edge controllers directly over USB or Bluet
 
 ## Pages
 
-Home lists Player, Vehicle, Teleport and World. Scroll down for Settings, Controls and Close menu. Back on any page returns to Home with that page selected.
+Home lists Player, Vehicle, Teleport and World. Scroll down for Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
 
 Gameplay options only work in free roam. During a mission they show “Free roam only”.
 
@@ -41,9 +42,30 @@ Gameplay options only work in free roam. During a mission they show “Free roam
 
 | Option | What it does |
 | --- | --- |
+| Spawn vehicle | Opens the spawner, described below. |
 | Repair vehicle | Fixes the body, engine and tires of the vehicle you are in. On foot it says “Enter a vehicle first”. |
+| Wash vehicle | Removes all dirt from the vehicle you are in. |
 | Vehicle god mode | Toggle. The vehicle you are in takes no dents, smoke, flat tires or explosions. A vehicle you leave goes back to normal. |
 | Auto flip | Toggle. When your car is tilted past about 60° and has nearly stopped for a second, Veyron sets it back on its wheels. Cars that are still rolling are left alone. |
+
+#### Spawn vehicle
+
+| Option | What it does |
+| --- | --- |
+| Search | Type part of a name to find a car. Matches at the start of a name come first. Backspace erases a letter, and on an empty search it goes back. Search needs a keyboard. |
+| Favorites | Cars you pinned, up to 50. |
+| Recent | The last 10 cars you spawned, newest first. |
+| Browse by class | 329 cars in 25 classes, such as Super, Sports and Off-road. Left and Right jump four cars at a time. |
+| Spawn options | Four toggles that apply to every spawn, all on by default. |
+
+Select a car to spawn it in front of you, a little further ahead when you are driving. A bar shows while the model loads. Press Pin on any car to add it to Favorites or remove it, and a star marks pinned cars.
+
+| Spawn option | What it does |
+| --- | --- |
+| Warp in | Puts you in the driver's seat. |
+| Delete previous | Removes the last car Veyron spawned, unless you are sitting in it. |
+| Unlocked & ready | Unlocks the doors, removes the need for keys and starts the engine. |
+| Remove tracker | Takes the tracker off the car. |
 
 ### Teleport
 
@@ -70,7 +92,7 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | UI scale | 80% to 125% in steps of 5. Left and Right stop at the limits. Select steps up and wraps around. |
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
 | Remember toggles | When on, your toggles are saved and turn back on the next time the game starts. |
-| Restore defaults | Sets 100% scale, 95% opacity and Remember toggles on. Your toggles stay as they are. |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles on and all spawn options on. Your toggles, favorites and recent cars stay as they are. |
 
 Changes save automatically. See [configuration](configuration.md) for the file format.
 

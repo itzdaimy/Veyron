@@ -29,10 +29,10 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 ## Features
 
 - **Player**: clear wanted level and lingering heat, God mode, Never wanted, Infinite stamina
-- **Vehicle**: repair, Vehicle god mode, Auto flip
+- **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
 - **Teleport**: to your waypoint, to 18 landmarks, and undo
 - **World**: set the time of day
-- **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini`
+- **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using
 - Optional photo header from your own screenshot
@@ -42,7 +42,7 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 | | Supported |
 | --- | --- |
 | Game | GTA VI 1.0.2.1, offline story mode |
-| Plugin host | VISE 0.9.1 (ABI 1.10) |
+| Plugin host | VISE 0.9.5 (ABI 1.10) |
 | System | Windows 10 or 11, x64 |
 
 Veyron checks the game build at startup and stays inactive on anything else.

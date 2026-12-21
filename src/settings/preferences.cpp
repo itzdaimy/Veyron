@@ -1,12 +1,12 @@
 #include "preferences.hpp"
 #include "platform/platform.hpp"
 #include "gameplay/toggles.hpp"
+#include "gameplay/vehicle/catalog/vehicles.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
 #include <charconv>
-#include <cstdio>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -67,6 +67,72 @@ static std::string toggle_list(std::uint8_t toggles)
     return list;
 }
 
+template <typename Visit>
+static void each_name(std::string_view text, Visit&& visit)
+{
+    while (!text.empty()) {
+        const auto comma = text.find(',');
+        visit(text.substr(0, comma));
+        if (comma == std::string_view::npos)
+            break;
+        text.remove_prefix(comma + 1);
+    }
+}
+
+static constexpr std::pair<std::string_view, SpawnOption> option_names[] = {
+    {"warp_in", SpawnOption::warp_in},
+    {"delete_previous", SpawnOption::delete_previous},
+    {"ready", SpawnOption::ready},
+    {"remove_tracker", SpawnOption::remove_tracker}
+};
+
+static std::uint8_t parse_options(std::string_view text)
+{
+    std::uint8_t options = 0;
+    each_name(text, [&](std::string_view name) {
+        for (const auto& [known, option] : option_names) {
+            if (known == name)
+                options |= bit(option);
+        }
+    });
+    return options;
+}
+
+static std::string option_list(std::uint8_t options)
+{
+    std::string list;
+    for (const auto& [name, option] : option_names) {
+        if (!(options & bit(option)))
+            continue;
+        if (!list.empty())
+            list += ',';
+        list += name;
+    }
+    return list;
+}
+
+template <typename List>
+static List parse_vehicles(std::string_view text)
+{
+    List list;
+    each_name(text, [&](std::string_view model) { list.add(catalog::find_model(model)); });
+    return list;
+}
+
+template <typename List>
+static std::string vehicle_list(const List& list)
+{
+    std::string text;
+    for (std::size_t i = 0; i < list.count; ++i) {
+        if (const auto* vehicle = catalog::vehicle(list[i])) {
+            if (!text.empty())
+                text += ',';
+            text += vehicle->model;
+        }
+    }
+    return text;
+}
+
 static bool parse_switch(std::string_view text, bool& value)
 {
     if (text != "0" && text != "1")
@@ -79,15 +145,20 @@ Preferences load_preferences() noexcept
 {
     try {
         std::ifstream file(settings_path());
-        char line[128];
+        std::string line;
         Preferences result;
         bool scale = false;
         bool opacity = false;
         bool remember = false;
         bool toggles = false;
-        if (!file.getline(line, sizeof(line)) || std::string_view(line) != "[Veyron]")
+        bool options = false;
+        bool favorites = false;
+        bool recent = false;
+        if (!std::getline(file, line) || line != "[Veyron]")
             return {};
-        while (file.getline(line, sizeof(line))) {
+        while (std::getline(file, line)) {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
             const std::string_view entry(line);
             if (entry.starts_with("scale=") && !scale)
                 scale = parse_value(entry.substr(6), 80, 125, result.scale);
@@ -97,8 +168,18 @@ Preferences load_preferences() noexcept
                 remember = true;
             else if (entry.starts_with("toggles=") && !toggles && parse_toggles(entry.substr(8), result.toggles))
                 toggles = true;
-            else if (!entry.empty())
+            else if (entry.starts_with("spawn_options=") && !options) {
+                result.spawn_options = parse_options(entry.substr(14));
+                options = true;
+            } else if (entry.starts_with("favorites=") && !favorites) {
+                result.favorites = parse_vehicles<Favorites>(entry.substr(10));
+                favorites = true;
+            } else if (entry.starts_with("recent=") && !recent) {
+                result.recent = parse_vehicles<Recent>(entry.substr(7));
+                recent = true;
+            } else if (!entry.empty()) {
                 return {};
+            }
         }
         if (file.eof() && !file.bad() && scale && opacity) {
             if (!result.remember_toggles)
@@ -111,7 +192,7 @@ Preferences load_preferences() noexcept
     return {};
 }
 
-bool save_preferences(Preferences preferences) noexcept
+bool save_preferences(const Preferences& preferences) noexcept
 {
     try {
         const auto path = settings_path();
@@ -120,18 +201,19 @@ bool save_preferences(Preferences preferences) noexcept
         auto temp = path;
         temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         const auto saved = toggle_list(preferences.remember_toggles ? preferences.toggles : 0);
-        char text[256];
-        const int length = std::snprintf(text, sizeof(text),
-                                         "[Veyron]\r\nscale=%d\r\nopacity=%d\r\nremember_toggles=%d\r\ntoggles=%s\r\n",
-                                         preferences.scale, preferences.opacity,
-                                         preferences.remember_toggles ? 1 : 0, saved.c_str());
-        if (length <= 0 || length >= static_cast<int>(sizeof(text)))
-            return false;
+        const std::string text = "[Veyron]\r\nscale=" + std::to_string(preferences.scale) +
+                                 "\r\nopacity=" + std::to_string(preferences.opacity) +
+                                 "\r\nremember_toggles=" + (preferences.remember_toggles ? "1" : "0") +
+                                 "\r\ntoggles=" + saved +
+                                 "\r\nspawn_options=" + option_list(preferences.spawn_options) +
+                                 "\r\nfavorites=" + vehicle_list(preferences.favorites) +
+                                 "\r\nrecent=" + vehicle_list(preferences.recent) + "\r\n";
+        const auto length = static_cast<DWORD>(text.size());
         HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE)
             return false;
         DWORD written = 0;
-        const bool complete = WriteFile(file, text, length, &written, nullptr) && written == static_cast<DWORD>(length);
+        const bool complete = WriteFile(file, text.data(), length, &written, nullptr) && written == length;
         const bool closed = CloseHandle(file) != 0;
         if (complete && closed && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
             return true;

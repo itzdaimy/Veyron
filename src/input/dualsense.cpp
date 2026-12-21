@@ -22,6 +22,7 @@ Gamepad decode_dualsense(std::span<const std::uint8_t> report) noexcept
     Gamepad pad{dualsense_id, Prompts::playstation};
     pad.select = (face & 0x20) != 0;
     pad.back = (face & 0x40) != 0;
+    pad.pin = (face & 0x10) != 0;
     const int hat = face & 0x0F;
     if (hat < 8) {
         constexpr int horizontal[] = {0, 1, 1, 1, 0, -1, -1, -1};
