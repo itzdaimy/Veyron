@@ -22,6 +22,8 @@
   <img src="assets/screenshots/teleport.png" alt="Teleport page" width="270">
 </p>
 
+This project is in early development and contributions are highly appericiated
+
 Veyron opens a small panel in the top-left corner while the world keeps running. You can still walk, look around and drive with it open, and it works the same on keyboard and controller.
 
 ## Features
