@@ -82,7 +82,7 @@ void SuperJump::fly(NativeInvoker game, NativeHandle ped, Vec3 at, Vec3 velocity
         blocked = wanted > 0.02f && moved < wanted / 3 ? blocked + 1 : 0;
         moving = blocked < 6;
     }
-    const auto limit = [](float force) { return std::clamp(force, -strongest, strongest); };
+    const auto limit = [=](float force) { return std::clamp(force, -strongest, strongest); };
     const auto steer = [&](float missing, float rate, float& total) {
         total = limit(total + missing * seconds);
         return limit(response * missing + rate * total);
