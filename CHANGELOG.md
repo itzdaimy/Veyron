@@ -2,6 +2,24 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Weapons page with Infinite ammo, No reload, Refill ammo, Damage from 1x to 100x and Special ammo, which makes your bullets explosive or sets things on fire. It also works during missions.
+- World → Weather with 12 types, and Freeze weather to keep the current one.
+- World → Freeze time, Wind, Slow motion down to 10%, and Traffic and People from none to 3x. These and Freeze weather pause during missions and come back afterwards.
+- Damage, Special ammo, Wind, Traffic and People are saved in `Veyron.ini` with your toggles. Freeze time, Freeze weather and Slow motion always start off.
+
+### Changed
+
+- Run speed and Super jump adjust to Slow motion.
+- All icons are redrawn in one style. Repair vehicle, Browse by class and Invisible have new ones that fit better.
+
+### Fixed
+
+- Icons, arrows and controller buttons no longer look bumpy. They were put together from short lines and are now drawn as smooth shapes, like the menu text.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

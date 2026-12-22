@@ -41,6 +41,7 @@ All tests run offline, without the game.
 | `callbacks` | Plugin callbacks against a simulated live host: registration, focus, stale frames, input reservation, settings files and reloads |
 | `gameplay` | Repair, wanted level and time of day against a simulated game |
 | `toggles` | Each toggle applying, re-applying and undoing itself |
+| `effects` | Weapon options, weather, world effects and their pause during missions |
 | `teleport` | Waypoint, landmark, undo and cancel flows, including ground and water probes |
 | `heat` | The heat record search with synthetic memory |
 | `dualsense` | DualSense USB and Bluetooth report parsing |

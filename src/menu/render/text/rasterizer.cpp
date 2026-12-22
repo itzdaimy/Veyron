@@ -1,5 +1,7 @@
 #include "rasterizer.hpp"
 #include "fonts.hpp"
+#include "menu/render/icons/path.hpp"
+#include "menu/render/icons/shapes.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -140,6 +142,9 @@ bool Rasterizer::prepare_target() noexcept
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.GetAddressOf())) ||
         FAILED(d2d->CreateDCRenderTarget(&properties, target.GetAddressOf())) ||
         FAILED(target->CreateSolidColorBrush(D2D1::ColorF(1.f, 1.f, 1.f), brush.GetAddressOf())) ||
+        FAILED(d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+                                                                  D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
+                                      nullptr, 0, round.GetAddressOf())) ||
         FAILED(base->CreateCustomRenderingParams(1.8f, 0.5f, 0.f, DWRITE_PIXEL_GEOMETRY_FLAT,
                                                  DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, params.GetAddressOf())))
         return false;
@@ -203,8 +208,78 @@ IDWriteTextFormat* Rasterizer::format(Face face, int size) noexcept
     return formats.back().format.Get();
 }
 
+bool Rasterizer::begin(std::uint32_t width, std::uint32_t height) noexcept
+{
+    const RECT area{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
+    if (!reserve(width, height) || FAILED(target->BindDC(dc, &area)))
+        return false;
+    target->BeginDraw();
+    target->Clear(D2D1::ColorF(0.f, 0.f, 0.f));
+    return true;
+}
+
+bool Rasterizer::finish(std::uint32_t width, std::uint32_t height, Glyphs& glyphs) noexcept
+{
+    if (FAILED(target->EndDraw()))
+        return false;
+    GdiFlush();
+
+    try {
+        glyphs.pixels.resize(static_cast<std::size_t>(width) * height * 4);
+    } catch (...) {
+        return false;
+    }
+    const auto* source = static_cast<const std::uint8_t*>(bits);
+    for (std::uint32_t y = 0; y < height; ++y) {
+        const auto* row = source + static_cast<std::size_t>(y) * capacity_width * 4;
+        auto* out = glyphs.pixels.data() + static_cast<std::size_t>(y) * width * 4;
+        for (std::uint32_t x = 0; x < width; ++x) {
+            out[x * 4] = out[x * 4 + 1] = out[x * 4 + 2] = 255;
+            out[x * 4 + 3] = row[x * 4 + 1];
+        }
+    }
+    glyphs.width = width;
+    glyphs.height = height;
+    return true;
+}
+
+Rasterizer::Com<ID2D1PathGeometry> Rasterizer::geometry(std::string_view path) noexcept
+{
+    Com<ID2D1PathGeometry> shape;
+    Com<ID2D1GeometrySink> sink;
+    if (FAILED(d2d->CreatePathGeometry(shape.GetAddressOf())) || FAILED(shape->Open(sink.GetAddressOf())))
+        return nullptr;
+    const bool traced = trace(path, *sink.Get());
+    return SUCCEEDED(sink->Close()) && traced ? shape : nullptr;
+}
+
+bool Rasterizer::render_icon(std::string_view shape, int size, Glyphs& glyphs) noexcept
+{
+    constexpr float stroke = 2;
+    const auto split = shape.find('|');
+    const auto outline = geometry(shape.substr(0, split));
+    const auto solid = geometry(split == std::string_view::npos ? std::string_view{} : shape.substr(split + 1));
+    const auto side = static_cast<std::uint32_t>(size);
+    if (!outline || !solid || !begin(side, side))
+        return false;
+    const float scale = size / shapes::grid;
+    target->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale));
+    target->DrawGeometry(outline.Get(), brush.Get(), stroke, round.Get());
+    target->FillGeometry(solid.Get(), brush.Get());
+    target->SetTransform(D2D1::Matrix3x2F::Identity());
+    if (!finish(side, side, glyphs))
+        return false;
+    glyphs.left = 0;
+    glyphs.middle = size / 2.f;
+    glyphs.advance = static_cast<float>(size);
+    return true;
+}
+
 bool Rasterizer::render(std::string_view text, Face face, int size, Glyphs& glyphs) noexcept
 {
+    if (face == Face::icon)
+        return render_icon(text, size, glyphs);
+
     wchar_t wide[256];
     const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide,
                                            static_cast<int>(std::size(wide)));
@@ -228,35 +303,11 @@ bool Rasterizer::render(std::string_view text, Face face, int size, Glyphs& glyp
     const auto pad = static_cast<std::uint32_t>(std::ceil(size * 0.25f));
     const auto width = static_cast<std::uint32_t>(std::ceil(metrics.widthIncludingTrailingWhitespace)) + 2 * pad;
     const auto height = static_cast<std::uint32_t>(std::ceil(metrics.height)) + 2;
-    if (width > 2048 || height > 512 || !reserve(width, height))
+    if (width > 2048 || height > 512 || !begin(width, height))
         return false;
-
-    const RECT area{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
-    if (FAILED(target->BindDC(dc, &area)))
-        return false;
-    target->BeginDraw();
-    target->Clear(D2D1::ColorF(0.f, 0.f, 0.f));
     target->DrawTextLayout(D2D1::Point2F(static_cast<float>(pad), 1.f), layout.Get(), brush.Get());
-    if (FAILED(target->EndDraw()))
+    if (!finish(width, height, glyphs))
         return false;
-    GdiFlush();
-
-    try {
-        glyphs.pixels.resize(static_cast<std::size_t>(width) * height * 4);
-    } catch (...) {
-        return false;
-    }
-    const auto* source = static_cast<const std::uint8_t*>(bits);
-    for (std::uint32_t y = 0; y < height; ++y) {
-        const auto* row = source + static_cast<std::size_t>(y) * capacity_width * 4;
-        auto* out = glyphs.pixels.data() + static_cast<std::size_t>(y) * width * 4;
-        for (std::uint32_t x = 0; x < width; ++x) {
-            out[x * 4] = out[x * 4 + 1] = out[x * 4 + 2] = 255;
-            out[x * 4 + 3] = row[x * 4 + 1];
-        }
-    }
-    glyphs.width = width;
-    glyphs.height = height;
     glyphs.left = static_cast<float>(pad);
     glyphs.middle = 1.f + line.baseline - cap_heights[slot(face)] * size / 2;
     glyphs.advance = metrics.width;

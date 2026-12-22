@@ -47,6 +47,8 @@ PageView class_cars_view(const Menu& menu, int type) noexcept;
 Row class_cars_row(const Menu& menu, int type, int index) noexcept;
 PageView spawn_options_view(const Menu& menu) noexcept;
 Row spawn_options_row(const Menu& menu, int index) noexcept;
+PageView weapons_view(const Menu& menu) noexcept;
+Row weapons_row(const Menu& menu, int index) noexcept;
 PageView teleport_view(const Menu& menu) noexcept;
 Row teleport_row(const Menu& menu, int index) noexcept;
 PageView world_view(const Menu& menu) noexcept;

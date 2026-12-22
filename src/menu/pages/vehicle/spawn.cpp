@@ -27,7 +27,7 @@ Row spawn_row(const Menu& menu, int index) noexcept
         return row;
     }
     case 3: {
-        Row row{.label = "Browse by class", .icon = Icon::car, .kind = RowKind::link, .target = {PageKind::classes},
+        Row row{.label = "Browse by class", .icon = Icon::tiles, .kind = RowKind::link, .target = {PageKind::classes},
                 .note = "Every car, grouped by class."};
         format(row, "%d", static_cast<int>(catalog::classes().size()));
         return row;

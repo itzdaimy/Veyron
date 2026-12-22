@@ -50,6 +50,16 @@ static bool ignored_by_everyone(NativeInvoker game, NativeHandle ped, bool on) n
     return game.invoke_void(PLAYER::SET_EVERYONE_IGNORE_PLAYER, ped, on);
 }
 
+static bool endless_ammo(NativeInvoker game, NativeHandle ped, bool on) noexcept
+{
+    return vise::game::Weapon(game).set_infinite_ammo_all(ped, on);
+}
+
+static bool full_clip(NativeInvoker game, NativeHandle ped, bool on) noexcept
+{
+    return vise::game::Weapon(game).set_infinite_ammo_clip(ped, on);
+}
+
 struct PedSwitch {
     Toggle toggle;
     bool (*set)(NativeInvoker game, NativeHandle ped, bool on) noexcept;
@@ -61,7 +71,9 @@ static constexpr PedSwitch switches[] = {
     {Toggle::invisible, hide},
     {Toggle::no_ragdoll, stay_upright},
     {Toggle::cops_ignore, ignored_by_cops},
-    {Toggle::everyone_ignore, ignored_by_everyone}
+    {Toggle::everyone_ignore, ignored_by_everyone},
+    {Toggle::infinite_ammo, endless_ammo},
+    {Toggle::no_reload, full_clip}
 };
 
 static void refill_focus(NativeInvoker game, NativeHandle ped) noexcept

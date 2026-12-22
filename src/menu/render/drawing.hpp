@@ -103,6 +103,13 @@ struct Drawing {
         }
     }
 
+    bool icon(std::string_view shape, float cx, float cy, float size, Color c) const noexcept
+    {
+        const int pixels = static_cast<int>(std::max(1.f, std::round(size * scale)));
+        return type && type->draw(api, shape, Face::icon, pixels, x + cx * scale, y + cy * scale,
+                                  VISE_TEXT_ALIGN_CENTER, c);
+    }
+
     float measure(std::string_view label, float size, Face face = Face::label) const noexcept
     {
         const float pixels = std::max(1.f, std::round(size * scale));

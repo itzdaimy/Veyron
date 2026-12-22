@@ -6,7 +6,7 @@ namespace veyron::pages {
 static constexpr Row vehicle_rows[] = {
     {.label = "Spawn vehicle", .icon = Icon::car, .kind = RowKind::link, .target = {PageKind::spawn},
      .note = "Browse, search and pin cars to spawn."},
-    {.label = "Repair vehicle", .icon = Icon::car, .tool = Tool::repair,
+    {.label = "Repair vehicle", .icon = Icon::wrench, .tool = Tool::repair,
      .note = "Fix your current vehicle and its tires."},
     {.label = "Wash vehicle", .icon = Icon::drop, .tool = Tool::wash,
      .note = "Clean the dirt off your current vehicle."},

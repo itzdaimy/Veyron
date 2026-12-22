@@ -4,6 +4,8 @@
 #include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/garage/garage.hpp"
 #include "gameplay/vehicle/spawn/options.hpp"
+#include "gameplay/weapons/options.hpp"
+#include "gameplay/world/options.hpp"
 #include "update/version.hpp"
 
 #include <cstdint>
@@ -19,6 +21,8 @@ struct Preferences {
     update::Version skip_update{};
     ToggleSet toggles = 0;
     std::uint16_t run_speed = run_speed::normal;
+    WeaponOptions weapons;
+    WorldOptions world;
     std::uint8_t spawn_options = default_spawn_options;
     Favorites favorites;
     Recent recent;

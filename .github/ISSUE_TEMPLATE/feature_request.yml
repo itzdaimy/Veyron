@@ -13,6 +13,7 @@ body:
       label: Area
       options:
         - Player
+        - Weapons
         - Vehicle
         - Teleport
         - World

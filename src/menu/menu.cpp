@@ -1,6 +1,7 @@
 #include "menu.hpp"
 #include "pages/pages.hpp"
 #include "gameplay/travel/landmarks.hpp"
+#include "gameplay/world/weather.hpp"
 
 #include <algorithm>
 
@@ -159,6 +160,8 @@ Command Menu::choose(const Row& row) noexcept
         auto kept = Preferences{};
         kept.toggles = preferences.toggles;
         kept.run_speed = preferences.run_speed;
+        kept.weapons = preferences.weapons;
+        kept.world = preferences.world;
         kept.favorites = preferences.favorites;
         kept.recent = preferences.recent;
         preferences = kept;
@@ -177,6 +180,9 @@ Command Menu::choose_tool(Tool tool) noexcept
     switch (tool) {
     case Tool::set_time:
         command.choice = hour;
+        break;
+    case Tool::set_weather:
+        command.choice = weather;
         break;
     case Tool::location:
         command.choice = location;
@@ -212,10 +218,20 @@ static int slide(int value, int step, int minimum, int maximum, bool cycle) noex
     return cycle && next > maximum ? minimum : std::clamp(next, minimum, maximum);
 }
 
+template <typename Value, std::size_t Size>
+static Value next_level(const std::array<Value, Size>& levels, Value current, int step, bool cycle) noexcept
+{
+    const auto at = std::find(levels.begin(), levels.end(), current) - levels.begin();
+    return levels[slide(static_cast<int>(at), step, 0, static_cast<int>(Size) - 1, cycle)];
+}
+
 void Menu::adjust(const Row& row, int step, bool cycle) noexcept
 {
     if (row.tool == Tool::set_time) {
         hour = static_cast<std::uint8_t>(turn(hour, step, 24));
+        result = ToolResult::none;
+    } else if (row.tool == Tool::set_weather) {
+        weather = static_cast<std::uint8_t>(turn(weather, step, weathers.size()));
         result = ToolResult::none;
     } else if (row.tool == Tool::location) {
         location = static_cast<std::uint8_t>(turn(location, step, landmarks.size()));
@@ -230,6 +246,18 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
     } else if (row.setting == Setting::run_speed) {
         preferences.run_speed = static_cast<std::uint16_t>(
             slide(preferences.run_speed, run_speed::step * step, run_speed::normal, run_speed::fastest, cycle));
+    } else if (row.setting == Setting::damage) {
+        preferences.weapons.damage = next_level(damage_levels, preferences.weapons.damage, step, cycle);
+    } else if (row.setting == Setting::special_ammo) {
+        preferences.weapons.ammo = next_level(special_ammos, preferences.weapons.ammo, step, cycle);
+    } else if (row.setting == Setting::wind) {
+        preferences.world.wind = next_level(wind_levels, preferences.world.wind, step, cycle);
+    } else if (row.setting == Setting::slow_motion) {
+        preferences.world.speed = next_level(speed_levels, preferences.world.speed, step, cycle);
+    } else if (row.setting == Setting::traffic) {
+        preferences.world.traffic = next_level(density_levels, preferences.world.traffic, step, cycle);
+    } else if (row.setting == Setting::people) {
+        preferences.world.people = next_level(density_levels, preferences.world.people, step, cycle);
     } else if (row.setting == Setting::account) {
         account = static_cast<money::Account>(turn(static_cast<int>(account), step, money::accounts.size()));
         balance = money::unknown;

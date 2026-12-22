@@ -20,6 +20,7 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::classes: return classes_view(menu);
     case PageKind::class_cars: return class_cars_view(menu, page.argument);
     case PageKind::spawn_options: return spawn_options_view(menu);
+    case PageKind::weapons: return weapons_view(menu);
     case PageKind::teleport: return teleport_view(menu);
     case PageKind::world: return world_view(menu);
     case PageKind::settings: return settings_view(menu);
@@ -48,6 +49,7 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::classes: return classes_row(menu, index);
     case PageKind::class_cars: return class_cars_row(menu, page.argument, index);
     case PageKind::spawn_options: return spawn_options_row(menu, index);
+    case PageKind::weapons: return weapons_row(menu, index);
     case PageKind::teleport: return teleport_row(menu, index);
     case PageKind::world: return world_row(menu, index);
     case PageKind::settings: return settings_row(menu, index);

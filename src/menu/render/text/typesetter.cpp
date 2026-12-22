@@ -11,7 +11,8 @@ namespace veyron::ui {
 
 namespace {
 
-constexpr std::size_t label_limit = 96;
+constexpr std::size_t label_limit = 128;
+constexpr std::size_t longest_text = 1023;
 constexpr int largest_size = 160;
 constexpr std::uint32_t page_size = 1024;
 constexpr std::size_t page_limit = 2;
@@ -63,7 +64,7 @@ bool Typesetter::draw(const vise_draw_api_v1& api, std::string_view text, Face f
 {
     if (text.empty())
         return true;
-    if (unavailable || rejected || size <= 0 || size > largest_size || text.size() > 255 || !has_canvases(api))
+    if (unavailable || rejected || size <= 0 || size > largest_size || text.size() > longest_text || !has_canvases(api))
         return false;
 
     Label* label = find(text, face, size);
@@ -93,7 +94,7 @@ float Typesetter::advance(const vise_draw_api_v1& api, std::string_view text, Fa
 {
     if (text.empty())
         return 0;
-    if (unavailable || size <= 0 || size > largest_size || text.size() > 255 || !has_canvases(api))
+    if (unavailable || size <= 0 || size > largest_size || text.size() > longest_text || !has_canvases(api))
         return -1;
     Label* label = find(text, face, size);
     if (!label)

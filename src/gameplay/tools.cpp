@@ -3,6 +3,7 @@
 #include "player/health.hpp"
 #include "player/player.hpp"
 #include "vehicle/repair.hpp"
+#include "weapons/weapons.hpp"
 
 #include <vise_game.hpp>
 
@@ -87,7 +88,8 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     if (pending())
         return ToolResult::checking;
     NativeHandle ped;
-    if (auto result = check_player(host, ped, tool == Tool::heal); result != ToolResult::none)
+    if (auto result = check_player(host, ped, tool == Tool::heal || tool == Tool::refill_ammo);
+        result != ToolResult::none)
         return result;
     const NativeInvoker game(host);
     switch (tool) {
@@ -101,6 +103,8 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::undo_teleport: return travel.undo(host, ped, now);
     case Tool::heal: return heal(game, ped);
     case Tool::set_wanted: return set_wanted(game, ped, choice);
+    case Tool::refill_ammo: return refill_ammo(game, ped);
+    case Tool::set_weather: return weather.begin(host, choice, now);
     default: break;
     }
     return ToolResult::unavailable;
@@ -110,6 +114,8 @@ ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
 {
     if (travel.pending())
         return travel.update(host, now);
+    if (weather.pending())
+        return weather.update(host, now);
     if (!player.valid())
         return ToolResult::none;
     if (now - started >= 6000) {

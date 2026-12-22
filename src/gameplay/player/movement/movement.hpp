@@ -11,7 +11,8 @@ namespace veyron {
 
 class Movement {
 public:
-    void update(vise::Host host, int speed_percent, ToggleSet toggles, std::uint64_t now) noexcept;
+    void update(vise::Host host, int speed_percent, ToggleSet toggles, std::uint64_t now,
+                float time_scale = 1) noexcept;
     ToggleSet safeguards() const noexcept
     {
         return jump.active() ? bit(Toggle::god_mode) | bit(Toggle::no_ragdoll) : 0;

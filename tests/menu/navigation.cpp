@@ -23,12 +23,12 @@ void go(Menu& menu, int row)
 void test_tree()
 {
     Menu menu;
-    CHECK(menu.page().kind == PageKind::home && menu.rows() == 7);
+    CHECK(menu.page().kind == PageKind::home && menu.rows() == 8);
     CHECK(menu.handle(Action::back).kind == Command::Kind::close);
     menu.handle(Action::up);
-    CHECK(menu.row() == 6 && menu.handle(Action::select).kind == Command::Kind::close);
+    CHECK(menu.row() == 7 && menu.handle(Action::select).kind == Command::Kind::close);
     menu.home();
-    go(menu, 1);
+    go(menu, 2);
     CHECK(menu.page().kind == PageKind::vehicle && menu.selected().label == "Spawn vehicle");
     go(menu, 0);
     CHECK(menu.page().kind == PageKind::spawn && menu.rows() == 5);
@@ -63,13 +63,13 @@ void test_tree()
     menu.handle(Action::back);
     CHECK(menu.page().kind == PageKind::vehicle && menu.row() == 0);
     menu.handle(Action::back);
-    CHECK(menu.page().kind == PageKind::home && menu.row() == 1);
+    CHECK(menu.page().kind == PageKind::home && menu.row() == 2);
 }
 
 void test_favorites()
 {
     Menu menu;
-    go(menu, 1);
+    go(menu, 2);
     go(menu, 0);
     go(menu, 3);
     go(menu, 0);
@@ -103,7 +103,7 @@ void test_favorites()
 void test_search()
 {
     Menu menu;
-    go(menu, 1);
+    go(menu, 2);
     go(menu, 0);
     menu.prompts = Prompts::playstation;
     go(menu, 0);
@@ -139,7 +139,7 @@ void test_search()
 void test_options_and_settings()
 {
     Menu menu;
-    go(menu, 1);
+    go(menu, 2);
     go(menu, 0);
     go(menu, 4);
     CHECK(menu.page().kind == PageKind::spawn_options && menu.rows() == 4);
@@ -155,7 +155,7 @@ void test_options_and_settings()
     menu.preferences.toggles = bit(Toggle::god_mode);
     menu.preferences.scale = 120;
     menu.home();
-    go(menu, 4);
+    go(menu, 5);
     CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
     go(menu, 3);
     CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
@@ -168,7 +168,7 @@ void test_options_and_settings()
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
     menu.home();
-    go(menu, 4);
+    go(menu, 5);
     menu.handle(Action::select);
     CHECK(menu.preferences.scale == 105);
     menu.preferences.scale = 125;
@@ -195,7 +195,7 @@ void test_update()
     Menu menu;
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
-    go(menu, 4);
+    go(menu, 5);
     CHECK(menu.rows() == 6);
 
     auto status = sample_update(update::Stage::available);
@@ -210,7 +210,7 @@ void test_update()
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
 
-    go(menu, 4);
+    go(menu, 5);
     const auto link = menu.selected();
     CHECK(link.kind == RowKind::link && link.target.kind == PageKind::update && link.shown_value() == "0.5.0");
     go(menu, 0);
@@ -260,14 +260,61 @@ void test_update()
     CHECK(installing.rows() == 1 && installing.row() == 0 && installing.result == ToolResult::update_installed);
     CHECK(installing.selected().update == UpdateChoice::later);
     CHECK(installing.handle(Action::select).kind == Command::Kind::none && installing.page().kind == PageKind::home);
-    go(installing, 4);
+    go(installing, 5);
     CHECK(installing.selected().shown_value() == "Restart");
+}
+
+void test_weapons_and_world()
+{
+    Menu menu;
+    go(menu, 1);
+    CHECK(menu.page().kind == PageKind::weapons && menu.rows() == 5);
+    go(menu, 1);
+    CHECK(menu.enabled(Toggle::no_reload) && menu.selected().on);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).tool == Tool::refill_ammo);
+    menu.handle(Action::down);
+    menu.handle(Action::left);
+    CHECK(menu.preferences.weapons.damage == 1);
+    menu.handle(Action::right);
+    menu.handle(Action::right);
+    CHECK(menu.preferences.weapons.damage == 5 && menu.selected().shown_value() == "5x");
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    CHECK(menu.selected().shown_value() == "Explosive");
+    menu.handle(Action::select);
+    menu.handle(Action::select);
+    CHECK(menu.preferences.weapons.ammo == SpecialAmmo::off);
+    menu.handle(Action::back);
+
+    go(menu, 4);
+    CHECK(menu.page().kind == PageKind::world && menu.rows() == 8);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    menu.handle(Action::left);
+    CHECK(menu.selected().shown_value() == "Snow");
+    const auto command = menu.handle(Action::select);
+    CHECK(command.tool == Tool::set_weather && command.choice == 11);
+    for (int i = 0; i < 3; ++i)
+        menu.handle(Action::down);
+    CHECK(menu.selected().shown_value() == "Off");
+    menu.handle(Action::right);
+    CHECK(menu.selected().shown_value() == "75%" && menu.preferences.world.speed == 75);
+    menu.handle(Action::down);
+    CHECK(menu.selected().shown_value() == "Normal");
+    menu.handle(Action::left);
+    menu.handle(Action::left);
+    CHECK(menu.selected().shown_value() == "0.25x" && menu.preferences.world.traffic == 25);
+    menu.home();
+    go(menu, 5);
+    go(menu, 5);
+    CHECK(menu.preferences.weapons.damage == 5 && menu.preferences.world.traffic == 25);
 }
 
 void test_tools()
 {
     Menu menu;
-    go(menu, 1);
+    go(menu, 2);
     menu.handle(Action::down);
     auto command = menu.handle(Action::select);
     CHECK(command.kind == Command::Kind::tool && command.tool == Tool::repair);
@@ -275,18 +322,18 @@ void test_tools()
     command = menu.handle(Action::select);
     CHECK(command.kind == Command::Kind::tool && command.tool == Tool::wash);
     menu.handle(Action::back);
-    go(menu, 3);
+    go(menu, 4);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::set_time && command.choice == 11);
     menu.handle(Action::back);
-    go(menu, 2);
+    go(menu, 3);
     menu.handle(Action::down);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::location && command.choice == 17);
     menu.home();
-    go(menu, 5);
+    go(menu, 6);
     CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
 }
 
@@ -298,6 +345,7 @@ int main()
     test_favorites();
     test_search();
     test_options_and_settings();
+    test_weapons_and_world();
     test_tools();
     test_update();
     std::puts("navigation tests passed");

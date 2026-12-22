@@ -25,9 +25,10 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 ## Features
 
 - **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, cops and everyone ignore you, money
+- **Weapons**: infinite ammo, no reload, refill ammo, damage up to 100x, explosive or fire ammo
 - **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
 - **Teleport**: to your waypoint, to 18 landmarks, and undo
-- **World**: set the time of day
+- **World**: time of day, weather, freeze time and weather, wind, slow motion, traffic and people from empty to 3x
 - **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using

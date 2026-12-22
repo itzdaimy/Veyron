@@ -15,12 +15,15 @@ namespace veyron {
 enum class Icon : std::uint8_t {
     person, car, globe, sliders, pad, exit, star, clock, scale, opacity, reset, shield, bolt, pin, flip, save,
     search, drop, trash, key, photo, download, skip,
-    heart, hidden, speed, jump, focus, siren, cash, plus, minus, blank
+    heart, hidden, speed, jump, focus, siren, cash, plus, minus,
+    gun, bullet, flame, cloud, snowflake, pause, wind,
+    wrench, hourglass, tiles, blank
 };
 
 enum class RowKind : std::uint8_t { link, action, toggle, choice, car, field, binding, info, close };
 enum class Setting : std::uint8_t {
-    none, scale, opacity, remember, photos, updates, reset, run_speed, account, amount
+    none, scale, opacity, remember, photos, updates, reset, run_speed, account, amount,
+    damage, special_ammo, wind, slow_motion, traffic, people
 };
 enum class UpdateChoice : std::uint8_t { none, install, later, skip };
 

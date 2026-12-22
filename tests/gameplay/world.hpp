@@ -7,6 +7,7 @@
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <optional>
 #include <set>
 
@@ -39,6 +40,17 @@ struct World {
     std::uint64_t add_cash = 0xCA5400000001ULL, bank_credit = 0xCA5400000002ULL, bank_debit = 0xCA5400000003ULL;
     std::int64_t wallet = 250, bank = 5'000, stash = 0;
     bool bank_busy = false;
+    std::set<std::uint64_t> endless, full_clips;
+    std::map<std::uint64_t, float> damage;
+    int damage_types = 0;
+    bool explosive_ammo = false, fire_ammo = false, refillable = true;
+    bool clock_paused = false, weather_frozen = false;
+    std::uint32_t weather = 0;
+    int fades = 0;
+    float wind = -1, game_speed = 1;
+    float traffic = 1, road_traffic = 1, traffic_cap = 1;
+    float people = 1, standing_people = 1, walking_people = 1;
+    int densities = 0;
     bool upside_down = false;
     float speed = 0;
     float vehicle_health = 0.4f;
@@ -543,6 +555,85 @@ struct World {
             require(count == 3 && entity == vehicle && args[2] == 0, hash);
             ++washes;
             return VISE_OK;
+        case WEAPON::_SET_PED_INFINITE_AMMO_ALL:
+            require(count == 3 && known, hash);
+            mark(endless, args[2] != 0);
+            return VISE_OK;
+        case WEAPON::_SET_PED_INFINITE_AMMO_CLIP:
+            require(count == 3 && known, hash);
+            mark(full_clips, args[2] != 0);
+            return VISE_OK;
+        case WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON:
+            require(count == 2 && entity == player, hash);
+            return number(refillable);
+        case PED::_SET_DAMAGE_MODIFIER_FOR_DAMAGE_TYPE:
+            require(count == 4 && known && args[2] < 19, hash);
+            damage[entity.lo] = std::bit_cast<float>(static_cast<unsigned>(args[3]));
+            damage_types = std::max(damage_types, static_cast<int>(args[2]) + 1);
+            return VISE_OK;
+        case PLAYER::_SET_EXPLOSIVE_AMMO_CHEAT:
+            require(count == 2 && !args[0], hash);
+            explosive_ammo = args[1] != 0;
+            return VISE_OK;
+        case PLAYER::_SET_FORCE_PLAYER_CHEAT_FLAG:
+            require(count == 2 && !args[0], hash);
+            fire_ammo = args[1] != 0;
+            return VISE_OK;
+        case CLOCK::PAUSE_CLOCK:
+            require(count == 1, hash);
+            clock_paused = args[0] != 0;
+            return VISE_OK;
+        case MISC::_SET_WEATHER_TYPE_FROZEN:
+            require(count == 1, hash);
+            weather_frozen = args[0] != 0;
+            return VISE_OK;
+        case MISC::_GET_WEATHER_TYPE_FROZEN:
+            require(!count, hash);
+            return number(weather_frozen);
+        case MISC::SET_WEATHER_TYPE:
+            require(count == 7 && args[0] && !args[1] && !args[2] && args[3] && !weather_frozen, hash);
+            ++fades;
+            if (apply)
+                weather = static_cast<std::uint32_t>(args[0]);
+            return VISE_OK;
+        case MISC::SET_CURR_WEATHER_STATE:
+            require(count == 4 && args[0] == args[1] && !args[2] && args[3], hash);
+            if (apply)
+                weather = static_cast<std::uint32_t>(args[0]);
+            return VISE_OK;
+        case MISC::GET_CURR_WEATHER_STATE:
+            require(count == 3 && args[0] && args[1] && args[2], hash);
+            *reinterpret_cast<std::uint32_t*>(args[1]) = weather;
+            return VISE_OK;
+        case MISC::SET_WIND_SPEED:
+            require(count == 1, hash);
+            wind = std::bit_cast<float>(static_cast<unsigned>(args[0]));
+            return VISE_OK;
+        case MISC::SET_TIME_SCALE:
+            require(count == 1, hash);
+            game_speed = std::bit_cast<float>(static_cast<unsigned>(args[0]));
+            return VISE_OK;
+        case MISC::_GET_SCRIPT_TIME_SCALE:
+            require(!count, hash);
+            return number(real(game_speed));
+        case VEHICLE::_SET_VEHICLE_DENSITY_MULTIPLIER_CAP:
+            require(count == 1, hash);
+            traffic_cap = std::bit_cast<float>(static_cast<unsigned>(args[0]));
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME:
+        case VEHICLE::_SET_VEHICLE_DENSITY_MULTIPLIER_ON_ROADS_THIS_FRAME:
+        case PED::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME:
+        case PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME:
+        case PED::_SET_WANDERING_PED_DENSITY_MULTIPLIER_THIS_FRAME: {
+            require(count == 1, hash);
+            auto& density = hash == VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME ? traffic
+                : hash == VEHICLE::_SET_VEHICLE_DENSITY_MULTIPLIER_ON_ROADS_THIS_FRAME ? road_traffic
+                : hash == PED::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME ? people
+                : hash == PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME ? standing_people : walking_people;
+            density = std::bit_cast<float>(static_cast<unsigned>(args[0]));
+            ++densities;
+            return VISE_OK;
+        }
         default:
             require(false, hash);
             return VISE_ERR_UNAVAILABLE;

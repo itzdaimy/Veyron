@@ -6,6 +6,7 @@
 #include "law/heat.hpp"
 #include "result.hpp"
 #include "travel/teleport.hpp"
+#include "world/weather.hpp"
 
 namespace veyron {
 
@@ -13,12 +14,13 @@ class Gameplay {
 public:
     ToolResult run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
-    bool pending() const noexcept { return player.valid() || travel.pending(); }
+    bool pending() const noexcept { return player.valid() || travel.pending() || weather.pending(); }
     unsigned progress() const noexcept { return travel.pending() ? travel.progress() : heat.progress(); }
     void cancel(vise::Host host) noexcept
     {
         stop_heat_check();
         travel.cancel(host);
+        weather.cancel();
     }
 
 private:
@@ -32,6 +34,7 @@ private:
     vise::NativeHandle player{};
     HeatSearch heat;
     Teleport travel;
+    WeatherChange weather;
     std::uint64_t started = 0;
     std::uint64_t check_at = 0;
     bool had_stars = false;

@@ -25,7 +25,7 @@ Veyron reads DualSense and DualSense Edge controllers directly over USB or Bluet
 
 ## Pages
 
-Home lists Player, Vehicle, Teleport and World. Scroll down for Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
+Home lists Player, Weapons, Vehicle and Teleport. Scroll down for World, Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
 
 Most gameplay actions only work in free roam. During a mission they show “Free roam only”.
 
@@ -79,6 +79,18 @@ Most gameplay actions only work in free roam. During a mission they show “Free
 
 Money changes are saved with your story, so back up your save first. If VISE is too old for this, the page says “Needs a newer VISE”.
 
+### Weapons
+
+Everything here also works during missions.
+
+| Option | What it does |
+| --- | --- |
+| Infinite ammo | Toggle. None of your weapons run out of ammo. |
+| No reload | Toggle. You keep shooting without reloading. |
+| Refill ammo | Fills the weapon you are holding. Without one that uses ammo it says “Nothing to refill”. |
+| Damage | 1x, 2x, 5x, 10x, 50x or 100x. Counts for guns, melee and explosives. |
+| Special ammo | Off, Explosive or Fire. Explosive ammo can hurt you up close, so turn on God mode first. |
+
 ### Vehicle
 
 | Option | What it does |
@@ -126,7 +138,16 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 
 | Option | What it does |
 | --- | --- |
-| Time of day | Use Left and Right to pick an hour, then Select to set it. Time keeps running afterwards. |
+| Time of day | Use Left and Right to pick an hour, then Select to set it. Time keeps running afterwards unless Freeze time is on. |
+| Freeze time | Toggle. Stops the clock. |
+| Weather | Use Left and Right to pick Sun, Clear, Clouds, Overcast, Drizzle, Rain, Thunder, Hurricane, Hail, Fog, Wind or Snow, then Select to set it. The game moves on to other weather later unless Freeze weather is on. If the game does not take it, the menu says “The game refused that weather”. |
+| Freeze weather | Toggle. Keeps the current weather. You can still pick another one. |
+| Wind | Normal, or 2 to 12. It can only make it windier than the weather already is. |
+| Slow motion | Off, 75%, 50%, 25% or 10% of the normal game speed. |
+| Traffic | 0x, 0.25x, 0.5x, Normal, 2x or 3x. Streets fill up or empty gradually. High values can cost performance. |
+| People | The same steps as Traffic, for people on foot. |
+
+Freeze time, Freeze weather, Wind, Slow motion, Traffic and People pause during missions and come back afterwards. Freeze time, Freeze weather and Slow motion always start off when you launch the game.
 
 ### Settings
 
@@ -134,10 +155,10 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | --- | --- |
 | UI scale | 80% to 125% in steps of 5. Left and Right stop at the limits. Select steps up and wraps around. |
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
-| Remember toggles | When on, your toggles and run speed are saved and turn back on the next time the game starts. |
+| Remember toggles | When on, your toggles, run speed, weapon options, wind, traffic and people are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
 | Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
-| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, run speed, favorites and recent cars stay as they are. |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, run speed, weapon and world options, favorites and recent cars stay as they are. |
 
 While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
 

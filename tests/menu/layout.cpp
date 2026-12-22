@@ -9,6 +9,7 @@
 #include <objidl.h>
 #include <gdiplus.h>
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -374,18 +375,30 @@ void snapshot(float width, float height, Menu menu, const wchar_t* name, bool br
 void icon_sheet()
 {
     constexpr int count = static_cast<int>(Icon::blank);
-    Bitmap image(count * 72 + 24, 96);
+    constexpr int columns = 11;
+    constexpr int rows = (count + columns - 1) / columns;
+    constexpr int cell = 144;
+    Bitmap image(columns * cell, rows * cell);
     Graphics graphics(&image);
-    graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     SolidBrush background(Color(255, 44, 34, 60));
-    graphics.FillRectangle(&background, 0, 0, static_cast<INT>(image.GetWidth()), 96);
-    Frame frame{graphics, 7000, 2000};
+    graphics.FillRectangle(&background, 0, 0, static_cast<INT>(image.GetWidth()), static_cast<INT>(image.GetHeight()));
+    Frame frame{graphics, 9500, 2000};
     auto api = renderer(frame);
     graphics.TranslateTransform(0, -400);
-    const ui::Drawing d{api, 0, 0, 3};
-    for (int i = 0; i < count; ++i)
-        ui::row_icon(d, static_cast<Icon>(i), (48 + 72.f * i) / 3, 448 / 3.f, ui::white);
+    ui::Typesetter type;
+    for (int i = 0; i < count; ++i) {
+        const float left = static_cast<float>(i % columns * cell);
+        const float top = static_cast<float>(400 + i / columns * cell);
+        for (const auto& [scale, x, y] : {std::array{3.f, 50.f, 60.f}, std::array{1.f, 116.f, 36.f},
+                                          std::array{4 / 3.f, 116.f, 88.f}}) {
+            const ui::Drawing d{api, left, top, scale, &type};
+            ui::row_icon(d, static_cast<Icon>(i), x / scale, y / scale, ui::white);
+        }
+    }
+    type.flush(api);
     frame.present();
+    check(frame.labels == 3 * count, "An icon could not be drawn");
+    type.release(api);
     check(image.Save(L"icons.png", &png) == Ok, "Icon sheet save failed");
 }
 
@@ -420,7 +433,7 @@ void test_long_session()
         check(!shows_card(menu) || frame.photo_draws, "Photo card missing in a long session");
     };
 
-    for (int page = 0; page < 6; ++page) {
+    for (int page = 0; page < 7; ++page) {
         menu.handle(Action::select);
         frames(3);
         settled();
@@ -429,6 +442,7 @@ void test_long_session()
         frames(3);
     }
     menu.home();
+    menu.handle(Action::down);
     menu.handle(Action::down);
     menu.handle(Action::select);
     menu.handle(Action::select);
@@ -556,6 +570,14 @@ int wmain(int argc, wchar_t** argv)
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
+    menu.preferences.toggles |= bit(Toggle::infinite_ammo);
+    menu.preferences.weapons = {10, SpecialAmmo::explosive};
+    snapshot(1920, 1080, menu, L"weapons.png", false);
+    menu.handle(Action::up);
+    snapshot(1920, 1080, menu, L"weapons-ammo.png", true);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
     menu.handle(Action::down);
     menu.result = ToolResult::no_vehicle;
     snapshot(1280, 720, menu, L"on-foot.png", true);
@@ -577,6 +599,14 @@ int wmain(int argc, wchar_t** argv)
     snapshot(2560, 1440, menu, L"time.png", false);
     menu.result = ToolResult::time_set;
     snapshot(1920, 1080, menu, L"applied.png", false);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    menu.weather = 7;
+    snapshot(1920, 1080, menu, L"weather.png", true);
+    menu.preferences.world = {6, 25, 300, 25};
+    for (int i = 0; i < 5; ++i)
+        menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"world.png", false);
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
@@ -598,6 +628,7 @@ int wmain(int argc, wchar_t** argv)
     Menu garage;
     garage.preferences.favorites.add(catalog::find_model("banshee"));
     garage.preferences.recent.push_front(catalog::find_model("akane"));
+    garage.handle(Action::down);
     garage.handle(Action::down);
     garage.handle(Action::select);
     garage.handle(Action::select);
@@ -670,7 +701,7 @@ int wmain(int argc, wchar_t** argv)
     updating.set_update(status);
     snapshot(1920, 1080, updating, L"update-ready.png", false);
     updating.handle(Action::select);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         updating.handle(Action::down);
     updating.handle(Action::select);
     updating.prompts = Prompts::playstation;

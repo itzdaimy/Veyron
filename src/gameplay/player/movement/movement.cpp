@@ -8,9 +8,10 @@ namespace veyron {
 
 using namespace vise::natives;
 
-void Movement::update(vise::Host host, int speed_percent, ToggleSet toggles, std::uint64_t now) noexcept
+void Movement::update(vise::Host host, int speed_percent, ToggleSet toggles, std::uint64_t now,
+                      float time_scale) noexcept
 {
-    const float seconds = std::min(static_cast<float>(now - updated_at) / 1000, 0.1f);
+    const float seconds = std::min(static_cast<float>(now - updated_at) / 1000, 0.1f) * time_scale;
     updated_at = now;
     const bool fast = speed_percent > run_speed::normal;
     const bool jumps = (toggles & bit(Toggle::super_jump)) != 0;

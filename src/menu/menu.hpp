@@ -30,6 +30,7 @@ struct Menu {
     Prompts prompts = Prompts::keyboard;
     bool save_failed = false;
     std::uint8_t hour = 12;
+    std::uint8_t weather = 0;
     std::uint8_t location = 0;
     std::uint8_t stars = 1;
     money::Account account = money::Account::wallet;

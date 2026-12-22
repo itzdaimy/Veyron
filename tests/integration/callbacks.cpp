@@ -203,6 +203,7 @@ void test_tools()
     step(true);
     CHECK(screen.find("Player") != std::string::npos && world.calls == 0);
     press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("Repair vehicle") != std::string::npos && world.calls == 0);
     press(VK_DOWN);
@@ -219,7 +220,8 @@ void test_tools()
     step(true);
     CHECK(world.repairs == 1 && world.tyres == 255 && world.health == 3);
     press(VK_BACK);
-    CHECK(screen.find("2  /  7") != std::string::npos);
+    CHECK(screen.find("3  /  8") != std::string::npos);
+    press(VK_UP);
     press(VK_UP);
     press(VK_RETURN);
     CHECK(screen.find("Vehicle repaired") == std::string::npos);
@@ -263,6 +265,7 @@ void test_tools()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("12:00") != std::string::npos);
     for (int i = 0; i < 12; ++i)
@@ -287,7 +290,8 @@ void test_tools()
     CHECK(screen.find("Could not confirm") != std::string::npos);
     world.apply = true;
     press(VK_BACK);
-    CHECK(screen.find("4  /  7") != std::string::npos);
+    CHECK(screen.find("5  /  8") != std::string::npos);
+    press(VK_UP);
     press(VK_UP);
     press(VK_UP);
     press(VK_UP);
@@ -329,6 +333,7 @@ void test_spawning()
     world = {};
     toggle();
     step(true);
+    press(VK_DOWN);
     press(VK_DOWN);
     press(VK_RETURN);
     press(VK_RETURN);
@@ -466,12 +471,12 @@ int main()
     step(true);
     pad.y = -32767;
     step(true);
-    CHECK(screen.find("7  /  7") != std::string::npos);
+    CHECK(screen.find("8  /  8") != std::string::npos);
     step(true);
     pad = {};
     fail_controls = true;
     press(VK_DOWN);
-    CHECK(screen.find("1  /  7") != std::string::npos);
+    CHECK(screen.find("1  /  8") != std::string::npos);
     fail_controls = false;
     step(true);
     toggle();
@@ -524,7 +529,7 @@ int main()
     step(true);
     CHECK(screen.find("Teleport") != std::string::npos);
     pad.select = false;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -609,10 +614,10 @@ int main()
     step(true);
     clock_ms += 400;
     step(true);
-    CHECK(screen.find("1  /  7") != std::string::npos);
+    CHECK(screen.find("1  /  8") != std::string::npos);
     pad.y = 0;
     step(true);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -668,6 +673,7 @@ int main()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("105%") != std::string::npos && screen.find("90%") != std::string::npos);
     press(VK_UP);
@@ -684,6 +690,7 @@ int main()
     step(false);
     toggle();
     step(true);
+    press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
@@ -713,19 +720,23 @@ int main()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("110%") != std::string::npos);
     vise_plugin_shutdown(&host);
 
     world = {};
-    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina\nrun_speed=175\n";
+    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina,no_reload\nrun_speed=175\n"
+                                  "damage=10\nspecial_ammo=fire\nwind=7\ntraffic=300\npeople=0\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     CHECK(world.invincible.contains(world.player.lo) && world.stamina.contains(world.player.lo));
-    CHECK(world.fast_legs.contains(world.player.lo));
+    CHECK(world.fast_legs.contains(world.player.lo) && world.full_clips.contains(world.player.lo));
+    CHECK(world.damage[world.player.lo] == 10 && world.fire_ammo && world.wind < 0);
+    CHECK(world.traffic == 3 && world.people == 0);
     toggle();
     step(true);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         press(VK_DOWN);
     press(VK_RETURN);
     press(VK_DOWN);
@@ -735,7 +746,8 @@ int main()
     CHECK(screen.find("TURN ON") != std::string::npos);
     toggle();
     step(false);
-    CHECK(read_settings().find("remember_toggles=0\ntoggles=\n") != std::string::npos);
+    CHECK(read_settings().find("remember_toggles=0\ntoggles=\nrun_speed=100\ndamage=1\nspecial_ammo=off\nwind=0\n"
+                               "traffic=100\npeople=100\n") != std::string::npos);
     CHECK(world.invincible.contains(world.player.lo));
     vise_plugin_shutdown(&host);
     world = {};

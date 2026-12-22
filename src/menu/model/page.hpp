@@ -6,7 +6,7 @@ namespace veyron {
 
 enum class PageKind : std::uint8_t {
     home, player, movement, abilities, police, money, vehicle, spawn, search, favorites, recent, classes, class_cars, spawn_options,
-    teleport, world, settings, controls, update
+    weapons, teleport, world, settings, controls, update
 };
 
 struct PageId {

@@ -1,4 +1,5 @@
 #include "symbols.hpp"
+#include "icons/shapes.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -8,6 +9,13 @@ namespace veyron::ui {
 static bool teleporting(Tool tool) noexcept
 {
     return tool == Tool::waypoint || tool == Tool::location || tool == Tool::undo_teleport;
+}
+
+static std::string_view waiting_for(Tool tool) noexcept
+{
+    if (tool == Tool::set_weather)
+        return "Changing weather";
+    return teleporting(tool) ? "Teleporting" : "Checking heat";
 }
 
 static bool success(ToolResult result) noexcept
@@ -25,6 +33,8 @@ static bool success(ToolResult result) noexcept
     case ToolResult::healed:
     case ToolResult::wanted_set:
     case ToolResult::money_changed:
+    case ToolResult::ammo_refilled:
+    case ToolResult::weather_set:
     case ToolResult::update_installed:
         return true;
     default:
@@ -43,7 +53,7 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::repaired: return "Vehicle repaired";
     case ToolResult::washed: return "Vehicle washed";
     case ToolResult::cleared: return "Wanted level and heat cleared";
-    case ToolResult::checking: return teleporting(row.tool) ? "Teleporting" : "Checking heat";
+    case ToolResult::checking: return waiting_for(row.tool);
     case ToolResult::teleported: return "Teleported";
     case ToolResult::no_waypoint: return "Set a map waypoint first";
     case ToolResult::no_ground: return "No ground found there";
@@ -90,6 +100,10 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::money_empty: return "That account is empty";
     case ToolResult::money_busy: return "Still processing, try again";
     case ToolResult::money_unavailable: return "Needs a newer VISE";
+    case ToolResult::ammo_refilled: return "Ammo refilled";
+    case ToolResult::no_ammo: return "Nothing to refill";
+    case ToolResult::weather_set: return "Weather set";
+    case ToolResult::weather_refused: return "The game refused that weather";
     case ToolResult::downloading: return "Downloading";
     case ToolResult::update_installed: return "Installed. Restart the game to use it.";
     case ToolResult::update_cancelled: return "Download cancelled";
@@ -118,13 +132,7 @@ void tool_note(const Drawing& d, const Menu& menu, const Row& row, float y) noex
     }
     const bool good = success(menu.result);
     const Color accent = good ? Color{0.56f, 0.95f, 0.81f} : pink;
-    if (good) {
-        d.path({{23, y}, {28, y + 5}, {37, y - 5}}, accent, 2.5f);
-    } else {
-        d.arc(30, y, 8, 0, 6.29f, accent, 1.8f);
-        d.circle(30, y - 3.5f, 1.2f, accent);
-        d.rect(29, y - 1, 2, 5, accent);
-    }
+    d.icon(good ? shapes::tick : shapes::notice, 30, y, 22, accent);
     d.text(text, 47, y, text.size() > 34 ? 15.f : 17.f, white);
 }
 

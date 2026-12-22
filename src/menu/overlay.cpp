@@ -113,7 +113,8 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
         switch_mark(d, 334, y, row.on, selected);
         return;
     case RowKind::choice:
-        d.text(row.shown_value(), 305, y, 19, color, VISE_TEXT_ALIGN_CENTER, face);
+        d.text(row.shown_value(), 305, y, row.shown_value().size() > 8 ? 15.5f : 19.f, color,
+               VISE_TEXT_ALIGN_CENTER, face);
         if (selected) {
             chevron(d, 261, y, -1, color);
             chevron(d, 349, y, 1, color);
@@ -158,6 +159,12 @@ std::string_view select_label(const Row& row) noexcept
     case Setting::scale:
     case Setting::opacity:
     case Setting::run_speed:
+    case Setting::damage:
+    case Setting::special_ammo:
+    case Setting::wind:
+    case Setting::slow_motion:
+    case Setting::traffic:
+    case Setting::people:
     case Setting::account:
     case Setting::amount: return "ADJUST";
     default: break;
@@ -169,7 +176,9 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::location: return "TELEPORT";
     case Tool::undo_teleport: return "UNDO";
     case Tool::heal: return "HEAL";
-    case Tool::set_wanted: return "SET";
+    case Tool::set_wanted:
+    case Tool::set_weather: return "SET";
+    case Tool::refill_ammo: return "REFILL";
     case Tool::add_money: return "ADD";
     case Tool::remove_money: return "REMOVE";
     default: return "APPLY";

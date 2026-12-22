@@ -6,7 +6,8 @@ namespace veyron {
 
 enum class Tool : std::uint8_t {
     none, repair, wash, clear_wanted, set_time, waypoint, location, undo_teleport,
-    heal, set_wanted, add_money, remove_money
+    heal, set_wanted, add_money, remove_money,
+    refill_ammo, set_weather
 };
 
 enum class ToolResult : std::uint8_t {
@@ -17,6 +18,7 @@ enum class ToolResult : std::uint8_t {
     needs_keyboard, pinned, unpinned, favorites_full,
     healed, wanted_set, wanted_blocked,
     money_changed, money_full, money_empty, money_busy, money_unavailable,
+    ammo_refilled, no_ammo, weather_set, weather_refused,
     downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked
 };
 

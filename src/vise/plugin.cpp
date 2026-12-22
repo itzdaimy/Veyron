@@ -4,6 +4,8 @@
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "gameplay/vehicle/spawn/spawner.hpp"
+#include "gameplay/weapons/weapons.hpp"
+#include "gameplay/world/effects.hpp"
 #include "input/dualsense.hpp"
 #include "input/gamepad.hpp"
 #include "menu/overlay.hpp"
@@ -42,6 +44,8 @@ struct Session {
     veyron::Gameplay gameplay;
     veyron::Toggles toggles;
     veyron::Movement movement;
+    veyron::WeaponEffects weapons;
+    veyron::WorldEffects world;
     veyron::Money money;
     veyron::money::Account shown_account = veyron::money::Account::wallet;
     std::uint64_t balance_at = 0;
@@ -361,7 +365,9 @@ void VISE_CALL on_tick(void*, double)
     }
     const auto& preferences = session.menu.preferences;
     const auto now = veyron::now_ms();
-    session.movement.update(session.host, preferences.run_speed, preferences.toggles, now);
+    session.world.update(session.host, preferences.world, preferences.toggles, now);
+    session.weapons.update(session.host, preferences.weapons, now);
+    session.movement.update(session.host, preferences.run_speed, preferences.toggles, now, session.world.time_scale());
     session.toggles.update(session.host, preferences.toggles | session.movement.safeguards(), now);
     if (auto* updater = session.updater.get()) {
         if (session.menu.preferences.updates)

@@ -93,10 +93,13 @@ add_library(veyron_menu STATIC
     src/menu/pages/vehicle/search.cpp
     src/menu/pages/vehicle/spawn.cpp
     src/menu/pages/vehicle/vehicle.cpp
+    src/menu/pages/weapons.cpp
     src/menu/pages/world.cpp
     src/menu/render/banner.cpp
     src/menu/render/banner_image.cpp
     src/menu/render/card.cpp
+    src/menu/render/icons/path.cpp
+    src/menu/render/icons/shapes.cpp
     src/menu/render/symbols.cpp
     src/menu/render/text/rasterizer.cpp
     src/menu/render/text/typesetter.cpp
@@ -121,6 +124,9 @@ add_library(veyron_gameplay STATIC
     src/gameplay/travel/teleport.cpp
     src/gameplay/vehicle/repair.cpp
     src/gameplay/vehicle/spawn/spawner.cpp
+    src/gameplay/weapons/weapons.cpp
+    src/gameplay/world/effects.cpp
+    src/gameplay/world/weather.cpp
 )
 target_link_libraries(veyron_gameplay PUBLIC veyron_catalog vise::sdk_cpp)
 
@@ -165,6 +171,10 @@ if(BUILD_TESTING)
     add_executable(player_tests tests/gameplay/player.cpp)
     target_link_libraries(player_tests PRIVATE veyron_gameplay)
     add_test(NAME player COMMAND player_tests)
+
+    add_executable(effects_tests tests/gameplay/effects.cpp)
+    target_link_libraries(effects_tests PRIVATE veyron_gameplay)
+    add_test(NAME effects COMMAND effects_tests)
 
     add_executable(teleport_tests tests/gameplay/teleport.cpp)
     target_link_libraries(teleport_tests PRIVATE veyron_gameplay)

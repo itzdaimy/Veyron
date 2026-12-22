@@ -47,6 +47,10 @@ private:
     bool name_families() noexcept;
     bool prepare_target() noexcept;
     bool reserve(std::uint32_t width, std::uint32_t height) noexcept;
+    bool render_icon(std::string_view shape, int size, Glyphs& glyphs) noexcept;
+    Com<ID2D1PathGeometry> geometry(std::string_view path) noexcept;
+    bool begin(std::uint32_t width, std::uint32_t height) noexcept;
+    bool finish(std::uint32_t width, std::uint32_t height, Glyphs& glyphs) noexcept;
     IDWriteTextFormat* format(Face face, int size) noexcept;
 
     Com<IDWriteFactory5> factory;
@@ -55,6 +59,7 @@ private:
     Com<ID2D1Factory> d2d;
     Com<ID2D1DCRenderTarget> target;
     Com<ID2D1SolidColorBrush> brush;
+    Com<ID2D1StrokeStyle> round;
     std::vector<Format> formats;
     wchar_t families[2][64]{};
     float cap_heights[4]{};
