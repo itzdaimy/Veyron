@@ -23,9 +23,7 @@ PageView vehicle_view(const Menu&) noexcept
 
 Row vehicle_row(const Menu& menu, int index) noexcept
 {
-    auto row = vehicle_rows[index];
-    row.on = row.toggle != Toggle::none && menu.enabled(row.toggle);
-    return row;
+    return toggle_row(menu, vehicle_rows[index]);
 }
 
 }

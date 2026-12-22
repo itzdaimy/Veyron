@@ -8,6 +8,10 @@ PageView view(const Menu& menu, PageId page) noexcept
     switch (page.kind) {
     case PageKind::home: return home_view(menu);
     case PageKind::player: return player_view(menu);
+    case PageKind::movement: return movement_view(menu);
+    case PageKind::abilities: return abilities_view(menu);
+    case PageKind::police: return police_view(menu);
+    case PageKind::money: return money_view(menu);
     case PageKind::vehicle: return vehicle_view(menu);
     case PageKind::spawn: return spawn_view(menu);
     case PageKind::search: return search_view(menu);
@@ -32,6 +36,10 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     switch (page.kind) {
     case PageKind::home: return home_row(menu, index);
     case PageKind::player: return player_row(menu, index);
+    case PageKind::movement: return movement_row(menu, index);
+    case PageKind::abilities: return abilities_row(menu, index);
+    case PageKind::police: return police_row(menu, index);
+    case PageKind::money: return money_row(menu, index);
     case PageKind::vehicle: return vehicle_row(menu, index);
     case PageKind::spawn: return spawn_row(menu, index);
     case PageKind::search: return search_row(menu, index);
@@ -47,6 +55,12 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::update: return update_row(menu, index);
     }
     return {};
+}
+
+Row toggle_row(const Menu& menu, Row row) noexcept
+{
+    row.on = row.toggle != Toggle::none && menu.enabled(row.toggle);
+    return row;
 }
 
 Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept

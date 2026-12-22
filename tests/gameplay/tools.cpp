@@ -71,7 +71,7 @@ int main()
     ++world.player.lo;
     CHECK(gameplay.update(host, 500) == ToolResult::no_player && !gameplay.pending());
     CHECK(gameplay.run(host, Tool::clear_wanted, 0, 0) == ToolResult::checking);
-    CHECK(gameplay.update(host, 4000) == ToolResult::timed_out && !gameplay.pending());
+    CHECK(gameplay.update(host, 6000) == ToolResult::timed_out && !gameplay.pending());
 
     world = {};
     CHECK(gameplay.run(host, Tool::set_time, -1, 0) == ToolResult::unavailable);

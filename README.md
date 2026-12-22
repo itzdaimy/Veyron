@@ -28,7 +28,7 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 
 ## Features
 
-- **Player**: clear wanted level and lingering heat, God mode, Never wanted, Infinite stamina
+- **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, cops and everyone ignore you, money
 - **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
 - **Teleport**: to your waypoint, to 18 landmarks, and undo
 - **World**: set the time of day

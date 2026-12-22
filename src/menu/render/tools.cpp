@@ -22,11 +22,19 @@ static bool success(ToolResult result) noexcept
     case ToolResult::spawned:
     case ToolResult::pinned:
     case ToolResult::unpinned:
+    case ToolResult::healed:
+    case ToolResult::wanted_set:
+    case ToolResult::money_changed:
     case ToolResult::update_installed:
         return true;
     default:
         return false;
     }
+}
+
+static std::string_view written(const char* buffer, int length, std::size_t size) noexcept
+{
+    return {buffer, length > 0 ? std::min(static_cast<std::size_t>(length), size - 1) : 0};
 }
 
 static std::string_view message(const Menu& menu, const Row& row, char* buffer, std::size_t size) noexcept
@@ -56,8 +64,7 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
         if (const auto* entry = catalog::vehicle(menu.spawned)) {
             const int length = std::snprintf(buffer, size, "Spawned %.*s", static_cast<int>(entry->name.size()),
                                              entry->name.data());
-            if (length > 0)
-                return {buffer, std::min(static_cast<std::size_t>(length), size - 1)};
+            return written(buffer, length, size);
         }
         return "Spawned";
     case ToolResult::model_timeout: return "The model didn't load";
@@ -68,6 +75,21 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::pinned: return "Pinned to favorites";
     case ToolResult::unpinned: return "Removed from favorites";
     case ToolResult::favorites_full: return "Favorites are full";
+    case ToolResult::healed: return "Health and armor restored";
+    case ToolResult::wanted_set: return "Wanted level set";
+    case ToolResult::wanted_blocked: return "Turn off Never wanted first";
+    case ToolResult::money_changed:
+        if (menu.balance != money::unknown) {
+            const auto name = money::info(menu.account).name;
+            const int length = std::snprintf(buffer, size, "%.*s: %s", static_cast<int>(name.size()), name.data(),
+                                             money::format(menu.balance).data());
+            return written(buffer, length, size);
+        }
+        return "Balance updated";
+    case ToolResult::money_full: return "That account is full";
+    case ToolResult::money_empty: return "That account is empty";
+    case ToolResult::money_busy: return "Still processing, try again";
+    case ToolResult::money_unavailable: return "Needs a newer VISE";
     case ToolResult::downloading: return "Downloading";
     case ToolResult::update_installed: return "Installed. Restart the game to use it.";
     case ToolResult::update_cancelled: return "Download cancelled";

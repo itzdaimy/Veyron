@@ -1,0 +1,35 @@
+<h1 align="center">Veyron</h1>
+
+<p align="center">
+  A compact mod menu for offline GTA VI story mode, built on the VISE plugin SDK.
+</p>
+
+<p align="center">
+  <a href="https://fluxer.gg/JafHQNAH"><img src="https://img.shields.io/badge/Fluxer-join%20the%20community-ff76aa" alt="Join the Veyron community on Fluxer"></a>
+  <a href="https://github.com/itzdaimy/Veyron/actions/workflows/ci.yml"><img src="https://github.com/itzdaimy/Veyron/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/itzdaimy/Veyron/releases/latest"><img src="https://img.shields.io/github/v/release/itzdaimy/Veyron?sort=semver&label=release" alt="Latest release"></a>
+  <a href="https://github.com/itzdaimy/Veyron/releases"><img src="https://img.shields.io/github/downloads/itzdaimy/Veyron/total" alt="Downloads"></a>
+  <a href="https://github.com/itzdaimy/Veyron/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/itzdaimy/Veyron/main/assets/screenshots/home.png" alt="Veyron home page" width="270">
+  <img src="https://raw.githubusercontent.com/itzdaimy/Veyron/main/assets/screenshots/player.png" alt="Player page with toggles" width="270">
+  <img src="https://raw.githubusercontent.com/itzdaimy/Veyron/main/assets/screenshots/teleport.png" alt="Teleport page" width="270">
+</p>
+
+This project is in early development and contributions are highly appreciated.
+
+Veyron opens a small panel in the top-left corner while the world keeps running. You can still walk, look around and drive with it open, and it works the same on keyboard and controller.
+
+## Features
+
+- **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, cops and everyone ignore you, money
+- **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
+- **Teleport**: to your waypoint, to 18 landmarks, and undo
+- **World**: set the time of day
+- **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars
+- Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
+- Button prompts that follow the device you are using
+- Optional photo header from your own screenshot
+- Built-in updater that asks before installing a new release, with a setting to turn it off

@@ -23,8 +23,8 @@ constexpr unsigned marker = 0x6B1418B5;
 
 void populate(unsigned* words)
 {
-    words[0] = 1;
-    words[1] = 2;
+    words[0] = 2;
+    words[1] = 1;
     words[0xc0 / 4] = 6;
     words[0xc4 / 4] = 5;
     words[0xd0 / 4] = tier;
@@ -51,7 +51,7 @@ void validation(unsigned* words)
     populate(words);
     HeatRecords reused;
     reused.inspect(start, start + 0xe0);
-    words[1] = 1;
+    words[0] = 3;
     check(reused.clear() == -1 && words[0xd0 / 4] == tier, "Changed header overwritten");
 
     populate(words);
@@ -134,11 +134,25 @@ int main()
         std::printf("32 MiB fixture, %d initial stars, %d ticks, slowest script tick %lld us\n", stars, ticks, peak);
     }
     check(world.clears == 2, "Unexpected extra wanted calls");
+
+    world.wanted = 2;
+    check(gameplay.run(host, Tool::clear_wanted, 0, 0) == ToolResult::checking, "Late heat request failed");
+    const auto advance = [&](int from) {
+        auto outcome = gameplay.update(host, from);
+        for (int tick = 1; gameplay.pending() && tick < 60; ++tick) {
+            Sleep(5);
+            outcome = gameplay.update(host, from + tick * 10);
+        }
+        return outcome;
+    };
+    check(advance(500) == ToolResult::checking && gameplay.pending(), "Heat was not looked for a second time");
+    populate(crossing);
+    check(advance(2700) == ToolResult::cleared && !crossing[52], "Heat that started late was not cleared");
     populate(crossing);
     check(gameplay.run(host, Tool::clear_wanted, 0, 0) == ToolResult::checking, "Timeout request failed");
     check(gameplay.update(host, 1) == ToolResult::checking, "Zero stars should start a search immediately");
-    check(gameplay.update(host, 4000) == ToolResult::timed_out && !gameplay.pending(), "Timeout not enforced");
-    check(gameplay.update(host, 4100) == ToolResult::none && crossing[52] == tier, "Late result applied");
+    check(gameplay.update(host, 6000) == ToolResult::timed_out && !gameplay.pending(), "Timeout not enforced");
+    check(gameplay.update(host, 6100) == ToolResult::none && crossing[52] == tier, "Late result applied");
     check(gameplay.run(host, Tool::clear_wanted, 0, 0) == ToolResult::checking, "Expected a heat-only request");
     check(gameplay.update(host, 500) == ToolResult::checking, "Search did not start");
     world.mission = true;

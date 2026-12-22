@@ -31,6 +31,10 @@ struct Menu {
     bool save_failed = false;
     std::uint8_t hour = 12;
     std::uint8_t location = 0;
+    std::uint8_t stars = 1;
+    money::Account account = money::Account::wallet;
+    std::uint8_t amount = 0;
+    std::int64_t balance = money::unknown;
     ToolResult result = ToolResult::none;
     std::uint8_t progress = 0;
     std::uint16_t spawned = catalog::no_vehicle;
@@ -62,6 +66,7 @@ private:
     Command choose(const Row& row) noexcept;
     void adjust(const Row& row, int step, bool cycle) noexcept;
     void pin(const Row& entry) noexcept;
+    Command choose_tool(Tool tool) noexcept;
     Command choose_update(const Row& row) noexcept;
     void open_update() noexcept;
     void refresh_search() noexcept;

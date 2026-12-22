@@ -1,6 +1,6 @@
 #include "preferences.hpp"
 #include "platform/platform.hpp"
-#include "gameplay/toggles.hpp"
+#include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/catalog/vehicles.hpp"
 
 #include <windows.h>
@@ -31,10 +31,17 @@ static constexpr std::pair<std::string_view, Toggle> toggle_names[] = {
     {"never_wanted", Toggle::never_wanted},
     {"infinite_stamina", Toggle::infinite_stamina},
     {"vehicle_god_mode", Toggle::vehicle_god_mode},
-    {"auto_flip", Toggle::auto_flip}
+    {"auto_flip", Toggle::auto_flip},
+    {"invisible", Toggle::invisible},
+    {"no_ragdoll", Toggle::no_ragdoll},
+    {"infinite_focus", Toggle::infinite_focus},
+    {"infinite_breath", Toggle::infinite_breath},
+    {"cops_ignore", Toggle::cops_ignore},
+    {"everyone_ignore", Toggle::everyone_ignore},
+    {"super_jump", Toggle::super_jump}
 };
 
-static bool parse_toggles(std::string_view text, std::uint8_t& toggles)
+static bool parse_toggles(std::string_view text, ToggleSet& toggles)
 {
     toggles = 0;
     while (!text.empty()) {
@@ -54,7 +61,7 @@ static bool parse_toggles(std::string_view text, std::uint8_t& toggles)
     return true;
 }
 
-static std::string toggle_list(std::uint8_t toggles)
+static std::string toggle_list(ToggleSet toggles)
 {
     std::string list;
     for (const auto& [name, toggle] : toggle_names) {
@@ -150,6 +157,15 @@ static bool parse_switch(std::string_view text, bool& value)
     return true;
 }
 
+static void parse_run_speed(std::string_view text, std::uint16_t& speed)
+{
+    int percent = 0;
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, percent);
+    if (result.ec == std::errc{} && result.ptr == end && run_speed::valid(percent))
+        speed = static_cast<std::uint16_t>(percent);
+}
+
 Preferences load_preferences() noexcept
 {
     try {
@@ -160,6 +176,7 @@ Preferences load_preferences() noexcept
         bool opacity = false;
         bool remember = false;
         bool toggles = false;
+        bool speed = false;
         bool options = false;
         bool favorites = false;
         bool recent = false;
@@ -180,7 +197,10 @@ Preferences load_preferences() noexcept
                 remember = true;
             else if (entry.starts_with("toggles=") && !toggles && parse_toggles(entry.substr(8), result.toggles))
                 toggles = true;
-            else if (entry.starts_with("spawn_options=") && !options) {
+            else if (entry.starts_with("run_speed=") && !speed) {
+                parse_run_speed(entry.substr(10), result.run_speed);
+                speed = true;
+            } else if (entry.starts_with("spawn_options=") && !options) {
                 result.spawn_options = parse_options(entry.substr(14));
                 options = true;
             } else if (entry.starts_with("favorites=") && !favorites) {
@@ -204,8 +224,10 @@ Preferences load_preferences() noexcept
             }
         }
         if (file.eof() && !file.bad() && scale && opacity) {
-            if (!result.remember_toggles)
+            if (!result.remember_toggles) {
                 result.toggles = 0;
+                result.run_speed = run_speed::normal;
+            }
             return result;
         }
     } catch (...) {
@@ -222,11 +244,13 @@ bool save_preferences(const Preferences& preferences) noexcept
             return false;
         auto temp = path;
         temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
-        const auto saved = toggle_list(preferences.remember_toggles ? preferences.toggles : 0);
+        const auto saved = toggle_list(preferences.remember_toggles ? preferences.toggles : ToggleSet{0});
+        const int speed = preferences.remember_toggles ? preferences.run_speed : run_speed::normal;
         const std::string text = "[Veyron]\r\nscale=" + std::to_string(preferences.scale) +
                                  "\r\nopacity=" + std::to_string(preferences.opacity) +
                                  "\r\nremember_toggles=" + (preferences.remember_toggles ? "1" : "0") +
                                  "\r\ntoggles=" + saved +
+                                 "\r\nrun_speed=" + std::to_string(speed) +
                                  "\r\nspawn_options=" + option_list(preferences.spawn_options) +
                                  "\r\nfavorites=" + vehicle_list(preferences.favorites) +
                                  "\r\nrecent=" + vehicle_list(preferences.recent) +

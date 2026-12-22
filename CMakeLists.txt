@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.4.4 LANGUAGES CXX)
+project(Veyron VERSION 0.5.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -79,7 +79,11 @@ add_library(veyron_menu STATIC
     src/menu/pages/controls.cpp
     src/menu/pages/home.cpp
     src/menu/pages/pages.cpp
-    src/menu/pages/player.cpp
+    src/menu/pages/player/abilities.cpp
+    src/menu/pages/player/money.cpp
+    src/menu/pages/player/movement.cpp
+    src/menu/pages/player/player.cpp
+    src/menu/pages/player/police.cpp
     src/menu/pages/settings.cpp
     src/menu/pages/teleport.cpp
     src/menu/pages/update.cpp
@@ -104,6 +108,14 @@ target_link_libraries(veyron_menu PUBLIC veyron_input veyron_catalog veyron_prev
 
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
+    src/gameplay/player/health.cpp
+    src/gameplay/player/money/money.cpp
+    src/gameplay/player/movement/landing.cpp
+    src/gameplay/player/movement/movement.cpp
+    src/gameplay/player/movement/running.cpp
+    src/gameplay/player/movement/super_jump.cpp
+    src/gameplay/player/player.cpp
+    src/gameplay/player/toggles.cpp
     src/gameplay/toggles.cpp
     src/gameplay/tools.cpp
     src/gameplay/travel/teleport.cpp
@@ -149,6 +161,10 @@ if(BUILD_TESTING)
     add_executable(toggle_tests tests/gameplay/toggles.cpp)
     target_link_libraries(toggle_tests PRIVATE veyron_gameplay)
     add_test(NAME toggles COMMAND toggle_tests)
+
+    add_executable(player_tests tests/gameplay/player.cpp)
+    target_link_libraries(player_tests PRIVATE veyron_gameplay)
+    add_test(NAME player COMMAND player_tests)
 
     add_executable(teleport_tests tests/gameplay/teleport.cpp)
     target_link_libraries(teleport_tests PRIVATE veyron_gameplay)

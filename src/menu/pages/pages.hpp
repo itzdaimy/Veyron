@@ -23,6 +23,14 @@ PageView home_view(const Menu& menu) noexcept;
 Row home_row(const Menu& menu, int index) noexcept;
 PageView player_view(const Menu& menu) noexcept;
 Row player_row(const Menu& menu, int index) noexcept;
+PageView movement_view(const Menu& menu) noexcept;
+Row movement_row(const Menu& menu, int index) noexcept;
+PageView abilities_view(const Menu& menu) noexcept;
+Row abilities_row(const Menu& menu, int index) noexcept;
+PageView police_view(const Menu& menu) noexcept;
+Row police_row(const Menu& menu, int index) noexcept;
+PageView money_view(const Menu& menu) noexcept;
+Row money_row(const Menu& menu, int index) noexcept;
 PageView vehicle_view(const Menu& menu) noexcept;
 Row vehicle_row(const Menu& menu, int index) noexcept;
 PageView spawn_view(const Menu& menu) noexcept;
@@ -51,6 +59,7 @@ PageView update_view(const Menu& menu) noexcept;
 Row update_row(const Menu& menu, int index) noexcept;
 
 Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept;
+Row toggle_row(const Menu& menu, Row row) noexcept;
 
 template <typename... Args>
 void format(Row& row, const char* pattern, Args... args) noexcept

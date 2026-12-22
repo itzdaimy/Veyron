@@ -36,6 +36,7 @@ private:
     std::uint64_t check_at = 0;
     bool had_stars = false;
     bool retried = false;
+    bool searched = false;
 };
 
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gameplay/player/movement/run_speed.hpp"
+#include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/garage/garage.hpp"
 #include "gameplay/vehicle/spawn/options.hpp"
 #include "update/version.hpp"
@@ -15,7 +17,8 @@ struct Preferences {
     bool photos = true;
     bool updates = true;
     update::Version skip_update{};
-    std::uint8_t toggles = 0;
+    ToggleSet toggles = 0;
+    std::uint16_t run_speed = run_speed::normal;
     std::uint8_t spawn_options = default_spawn_options;
     Favorites favorites;
     Recent recent;

@@ -1,10 +1,12 @@
 #include "tools.hpp"
 #include "natives.hpp"
+#include "player/health.hpp"
+#include "player/player.hpp"
 #include "vehicle/repair.hpp"
 
 #include <vise_game.hpp>
-#include <vise_story.hpp>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace veyron {
@@ -58,6 +60,7 @@ ToolResult Gameplay::clear_wanted(vise::Host host, NativeHandle ped, std::uint64
     started = now;
     check_at = now + (had_stars ? 500 : 0);
     retried = false;
+    searched = false;
     return ToolResult::checking;
 }
 
@@ -69,17 +72,14 @@ static ToolResult set_time(NativeInvoker game, int hour) noexcept
         ? ToolResult::time_set : ToolResult::unconfirmed;
 }
 
-static ToolResult check_player(vise::Host host, NativeHandle& ped) noexcept
+static ToolResult set_wanted(NativeInvoker game, NativeHandle ped, int stars) noexcept
 {
-    const auto mission = vise::story::is_mission_active(host);
-    if (!mission)
+    constexpr int most = vise::game::Player::kMaxWantedLevel;
+    if (stars < 1 || stars > most || !game.invoke_void(PLAYER::SET_PLAYER_WANTED_LEVEL, ped, stars))
         return ToolResult::unavailable;
-    if (*mission)
-        return ToolResult::in_mission;
-
-    const NativeInvoker game(host);
-    ped = vise::game::Player::local(game).ped_handle();
-    return available(game, ped) ? ToolResult::none : ToolResult::no_player;
+    const int cap = read_int(game, PLAYER::GET_MAX_WANTED_LEVEL).value_or(most);
+    return read_int(game, PLAYER::GET_PLAYER_WANTED_LEVEL, ped) == std::min(stars, cap)
+        ? ToolResult::wanted_set : ToolResult::unconfirmed;
 }
 
 ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept
@@ -87,7 +87,7 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     if (pending())
         return ToolResult::checking;
     NativeHandle ped;
-    if (auto result = check_player(host, ped); result != ToolResult::none)
+    if (auto result = check_player(host, ped, tool == Tool::heal); result != ToolResult::none)
         return result;
     const NativeInvoker game(host);
     switch (tool) {
@@ -99,6 +99,9 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);
     case Tool::location: return travel.to_landmark(host, ped, choice, now);
     case Tool::undo_teleport: return travel.undo(host, ped, now);
+    case Tool::heal: return heal(game, ped);
+    case Tool::set_wanted: return set_wanted(game, ped, choice);
+    default: break;
     }
     return ToolResult::unavailable;
 }
@@ -109,7 +112,7 @@ ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
         return travel.update(host, now);
     if (!player.valid())
         return ToolResult::none;
-    if (now - started >= 4000) {
+    if (now - started >= 6000) {
         host.log(VISE_LOG_WARN, "Veyron: heat check timed out");
         stop_heat_check();
         return ToolResult::timed_out;
@@ -153,11 +156,18 @@ ToolResult Gameplay::check_wanted(vise::Host host, std::uint64_t now) noexcept
         host.log(VISE_LOG_INFO, "Veyron: checking residual heat");
         return ToolResult::checking;
     }
+    const auto refused = heat.refused();
     const auto changed = heat.clear();
-    char summary[96];
-    std::snprintf(summary, sizeof(summary), "Veyron: heat check finished in %llu ms, records cleared %d",
-                  now - started, changed);
+    char summary[128];
+    std::snprintf(summary, sizeof(summary), "Veyron: heat check finished in %llu ms, records cleared %d, not recognized %d",
+                  now - started, changed, refused);
     host.log(VISE_LOG_INFO, summary);
+    if (changed == 0 && had_stars && !searched) {
+        searched = true;
+        heat.cancel();
+        check_at = now + 1500;
+        return ToolResult::checking;
+    }
     if (changed < 0)
         return ToolResult::heat_unavailable;
     if (changed == 0)

@@ -11,6 +11,7 @@ class HeatRecords {
 public:
     void inspect(std::uintptr_t begin, std::uintptr_t end) noexcept;
     int clear() noexcept;
+    int unrecognized() const noexcept { return refused; }
 
 private:
     struct Match {
@@ -21,6 +22,7 @@ private:
     };
     std::array<Match, 32> matches{};
     std::size_t count = 0;
+    int refused = 0;
     bool overflow = false;
 };
 
@@ -37,6 +39,7 @@ public:
     bool busy() const noexcept;
     bool running() const noexcept { return active; }
     unsigned progress() const noexcept;
+    int refused() const noexcept;
     int clear() noexcept;
 
 private:

@@ -373,7 +373,7 @@ void snapshot(float width, float height, Menu menu, const wchar_t* name, bool br
 
 void icon_sheet()
 {
-    constexpr int count = static_cast<int>(Icon::skip) + 1;
+    constexpr int count = static_cast<int>(Icon::blank);
     Bitmap image(count * 72 + 24, 96);
     Graphics graphics(&image);
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
@@ -518,13 +518,41 @@ int wmain(int argc, wchar_t** argv)
     snapshot(1920, 1080, menu, L"home.png", true);
     menu.handle(Action::select);
     snapshot(1920, 1080, menu, L"player.png", false);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"toggles.png", false);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.preferences.run_speed = 175;
+    snapshot(1920, 1080, menu, L"movement.png", true);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"abilities.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
     menu.result = ToolResult::checking;
     menu.progress = 60;
     snapshot(1920, 1080, menu, L"checking.png", false);
     menu.result = ToolResult::none;
     menu.handle(Action::down);
+    menu.stars = 3;
+    snapshot(1920, 1080, menu, L"police.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
     menu.handle(Action::select);
-    snapshot(1920, 1080, menu, L"toggles.png", false);
+    menu.balance = 112'345;
+    menu.amount = 6;
+    snapshot(1920, 1080, menu, L"money.png", false);
+    menu.balance = 999'999'999;
+    menu.account = money::Account::bank;
+    for (int i = 0; i < 3; ++i)
+        menu.handle(Action::down);
+    menu.result = ToolResult::money_changed;
+    snapshot(1920, 1080, menu, L"money-added.png", true);
+    menu.handle(Action::back);
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);

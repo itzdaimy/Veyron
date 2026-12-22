@@ -8,18 +8,18 @@ using vise::game::NativeInvoker;
 using vise::NativeHandle;
 using namespace vise::natives;
 
-static constexpr std::uint8_t ped_toggles = bit(Toggle::god_mode) | bit(Toggle::infinite_stamina);
-static constexpr std::uint8_t vehicle_toggles = bit(Toggle::vehicle_god_mode) | bit(Toggle::auto_flip);
-static constexpr std::int32_t default_max_wanted = 5;
+static constexpr ToggleSet vehicle_toggles = bit(Toggle::vehicle_god_mode) | bit(Toggle::auto_flip);
 
-void Toggles::update(vise::Host host, std::uint8_t wanted, std::uint64_t now) noexcept
+void Toggles::update(vise::Host host, ToggleSet wanted, std::uint64_t now) noexcept
 {
-    if (!wanted && !active && !protected_vehicle.valid()) {
+    wanted &= ~bit(Toggle::super_jump);
+    if (!wanted && !applied() && !protected_vehicle.valid()) {
         requested = 0;
         rolling = false;
         return;
     }
     if (wanted == requested && now < next) {
+        player.hold(NativeInvoker(host));
         if (protected_vehicle.valid())
             watch_vehicle_collision(host);
         return;
@@ -31,58 +31,8 @@ void Toggles::update(vise::Host host, std::uint8_t wanted, std::uint64_t now) no
     const auto current = vise::game::Player::local(game).ped_handle();
     if (!available(game, current))
         return;
-    update_ped(host, current, wanted);
+    player.update(game, current, wanted);
     update_vehicle(host, current, wanted, now);
-}
-
-void Toggles::update_ped(vise::Host host, NativeHandle current, std::uint8_t wanted) noexcept
-{
-    const NativeInvoker game(host);
-    if (ped.valid() && ped != current && (active & ped_toggles)) {
-        if (game.call<bool>(ENTITY::DOES_ENTITY_EXIST, ped)) {
-            if (active & bit(Toggle::god_mode))
-                vise::game::Entity(game, ped).set_invincible(false);
-            if (active & bit(Toggle::infinite_stamina))
-                vise::game::Ped(game, ped).set_infinite_stamina(false);
-        }
-        active &= ~ped_toggles;
-    }
-    ped = current;
-
-    const auto apply = [&](Toggle toggle, auto&& set) {
-        const auto flag = bit(toggle);
-        if (wanted & flag) {
-            if (set(true))
-                active |= flag;
-        } else if (active & flag) {
-            set(false);
-            active &= ~flag;
-        }
-    };
-    apply(Toggle::god_mode, [&](bool on) {
-        const bool entity = game.invoke_void(ENTITY::SET_ENTITY_INVINCIBLE, current, on);
-        return game.invoke_void(PLAYER::SET_PLAYER_INVINCIBLE, std::int32_t{0}, on) && entity;
-    });
-    apply(Toggle::infinite_stamina, [&](bool on) {
-        return vise::game::Ped(game, current).set_infinite_stamina(on);
-    });
-
-    const auto never = bit(Toggle::never_wanted);
-    if (wanted & never) {
-        if (!(active & never)) {
-            const auto cap = read_int(game, PLAYER::GET_MAX_WANTED_LEVEL);
-            max_wanted = cap && *cap > 0 && *cap <= vise::game::Player::kMaxWantedLevel
-                ? *cap : default_max_wanted;
-        }
-        if (game.invoke_void(PLAYER::SET_MAX_WANTED_LEVEL, std::int32_t{0}))
-            active |= never;
-        const auto stars = read_int(game, PLAYER::GET_PLAYER_WANTED_LEVEL, current);
-        if (stars && *stars > 0)
-            game.invoke_void(PLAYER::CLEAR_PLAYER_WANTED_LEVEL, current);
-    } else if (active & never) {
-        game.invoke_void(PLAYER::SET_MAX_WANTED_LEVEL, max_wanted);
-        active &= ~never;
-    }
 }
 
 static bool shield(NativeInvoker game, NativeHandle car, bool on) noexcept
@@ -128,7 +78,7 @@ static bool rolled_over(NativeInvoker game, NativeHandle car) noexcept
            (std::abs(rotation->x) > tipping || std::abs(rotation->y) > tipping);
 }
 
-void Toggles::update_vehicle(vise::Host host, NativeHandle current, std::uint8_t wanted,
+void Toggles::update_vehicle(vise::Host host, NativeHandle current, ToggleSet wanted,
                              std::uint64_t now) noexcept
 {
     const NativeInvoker game(host);

@@ -35,7 +35,7 @@ int main()
     CHECK(world.calls == 0);
 
     toggles.update(host, god, 0);
-    CHECK(world.invincible.contains(world.player.lo) && world.player_god && toggles.applied() == god);
+    CHECK(world.invincible.contains(world.player.lo) && !world.stances && toggles.applied() == god);
     const int calls = world.calls;
     toggles.update(host, god, 100);
     CHECK(world.calls == calls);
@@ -43,7 +43,7 @@ int main()
     toggles.update(host, god, 250);
     CHECK(world.invincible.contains(world.player.lo));
     toggles.update(host, 0, 260);
-    CHECK(world.invincible.empty() && !world.player_god && !toggles.applied());
+    CHECK(world.invincible.empty() && world.stances == 1 && !toggles.applied());
     const int idle = world.calls;
     toggles.update(host, 0, 600);
     CHECK(world.calls == idle);
@@ -59,6 +59,40 @@ int main()
     CHECK(world.stamina.contains(world.player.lo) && world.invincible.contains(world.player.lo));
     toggles.update(host, 0, 500);
     CHECK(world.stamina.empty() && world.invincible.empty() && !toggles.applied());
+
+    world = {};
+    toggles = {};
+    const auto looks = static_cast<ToggleSet>(bit(Toggle::invisible) | bit(Toggle::no_ragdoll) |
+                                              bit(Toggle::cops_ignore) | bit(Toggle::everyone_ignore));
+    const auto marked = [&](vise::NativeHandle ped) {
+        return world.faded.contains(ped.lo) && world.steady.contains(ped.lo) && world.unseen.contains(ped.lo) &&
+               world.unnoticed.contains(ped.lo);
+    };
+    toggles.update(host, looks, 0);
+    CHECK(marked(world.player) && toggles.applied() == looks);
+    toggles.update(host, looks, 16);
+    toggles.update(host, looks, 32);
+    CHECK(world.blocks == 3);
+    world.former = world.player;
+    world.player = {43, 0x4321};
+    toggles.update(host, looks, 250);
+    CHECK(marked(world.player) && world.faded.size() == 1 && world.steady.size() == 1 &&
+          world.unseen.size() == 1 && world.unnoticed.size() == 1);
+    toggles.update(host, 0, 500);
+    CHECK(world.faded.empty() && world.steady.empty() && world.unseen.empty() && world.unnoticed.empty());
+
+    world = {};
+    toggles = {};
+    const auto refills = static_cast<ToggleSet>(bit(Toggle::infinite_focus) | bit(Toggle::infinite_breath));
+    world.focus_unlocked = false;
+    toggles.update(host, refills, 0);
+    CHECK(world.focus == 20 && world.breath == 100 && !toggles.applied());
+    world.focus_unlocked = true;
+    toggles.update(host, refills, 250);
+    CHECK(world.focus == 100);
+    const int refilled = world.calls;
+    toggles.update(host, bit(Toggle::super_jump), 500);
+    CHECK(world.calls == refilled);
 
     world = {};
     toggles = {};

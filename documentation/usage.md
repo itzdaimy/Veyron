@@ -27,16 +27,57 @@ Veyron reads DualSense and DualSense Edge controllers directly over USB or Bluet
 
 Home lists Player, Vehicle, Teleport and World. Scroll down for Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
 
-Gameplay options only work in free roam. During a mission they show “Free roam only”.
+Most gameplay actions only work in free roam. During a mission they show “Free roam only”.
 
 ### Player
 
 | Option | What it does |
 | --- | --- |
-| Clear wanted & heat | Removes your wanted stars, then clears the red heat that lingers after a chase. A progress bar shows while it searches, for up to four seconds. Heat clearing is specific to GTA VI 1.0.2.1. |
+| Heal & armor | Fills your health and body armor. Also works during missions. |
 | God mode | Toggle. You take no damage. |
-| Never wanted | Toggle. Police never give you stars, and active stars clear within a second. Turning it off restores the normal wanted cap. |
+| Invisible | Toggle. Hides your character. It is only visual, people still notice you. |
+| Movement | Opens Run speed, Super jump and No ragdoll. |
+| Abilities | Opens Infinite stamina, Infinite Focus and Infinite breath. |
+| Wanted & police | Opens the wanted level and police options. |
+| Money | Opens your wallet, bank and stash. |
+
+#### Movement
+
+| Option | What it does |
+| --- | --- |
+| Run speed | 1.00x to 3.00x in steps of 0.25. Only works on foot. |
+| Super jump | Toggle. Jumps take you about 8 meters up, and you land without getting hurt. |
+| No ragdoll | Toggle. You stay on your feet when something hits you, explosions included. |
+
+#### Abilities
+
+| Option | What it does |
+| --- | --- |
 | Infinite stamina | Toggle. Sprint and swim without running out of stamina. |
+| Infinite Focus | Toggle. Keeps the Focus meter full once you have unlocked Focus in the story. |
+| Infinite breath | Toggle. Stay underwater as long as you want. |
+
+#### Wanted & police
+
+| Option | What it does |
+| --- | --- |
+| Clear wanted & heat | Removes your wanted stars, then clears the red heat that lingers after a chase. A progress bar shows while it searches, for up to six seconds. Heat clearing is specific to GTA VI 1.0.2.1. |
+| Wanted level | Use Left and Right to pick 1 to 6 stars, then Select to set it. Turn off Never wanted first. |
+| Never wanted | Toggle. Police never give you stars, and active stars clear within a second. Turning it off restores the normal wanted cap. |
+| Cops ignore you | Toggle. Police leave you alone. |
+| Everyone ignores you | Toggle. Nobody reacts to what you do. |
+
+#### Money
+
+| Option | What it does |
+| --- | --- |
+| Account | Wallet, Bank or Stash. The wallet holds up to $1,000,000, the bank and stash up to $999,999,999. |
+| Balance | What is in the selected account now. |
+| Amount | $1,000, $5,000, $10,000, $50,000, $100,000, $500,000 or $1,000,000. |
+| Add money | Adds the amount, or as much as still fits. |
+| Remove money | Removes the amount, or everything if there is less. A second bank removal right after the first can say “Still processing, try again”. |
+
+Money changes are saved with your story, so back up your save first. If VISE is too old for this, the page says “Needs a newer VISE”.
 
 ### Vehicle
 
@@ -93,10 +134,10 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | --- | --- |
 | UI scale | 80% to 125% in steps of 5. Left and Right stop at the limits. Select steps up and wraps around. |
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
-| Remember toggles | When on, your toggles are saved and turn back on the next time the game starts. |
+| Remember toggles | When on, your toggles and run speed are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
 | Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
-| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, favorites and recent cars stay as they are. |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, run speed, favorites and recent cars stay as they are. |
 
 While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
 

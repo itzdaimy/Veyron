@@ -2,7 +2,7 @@
 
 ## VISE
 
-Veyron is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `Veyron.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE. The vehicle catalog in `src/gameplay/vehicle/catalog/vehicles.cpp` comes from VISE Menu's `vehicle_catalog.hpp`, and the car-to-photo table in `src/preview/store/pictures.hpp` from its `preview_data.hpp`, whose vehicle picture research credits Kerosene and afkarxyz.
+Veyron is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `Veyron.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE. The money options in `src/gameplay/player/money/` follow the behavior of VISE Menu's version. The vehicle catalog in `src/gameplay/vehicle/catalog/vehicles.cpp` comes from VISE Menu's `vehicle_catalog.hpp`, and the car-to-photo table in `src/preview/store/pictures.hpp` from its `preview_data.hpp`, whose vehicle picture research credits Kerosene and afkarxyz.
 
 ```text
 MIT License
@@ -27,6 +27,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Kerosene
+
+Run speed, super jump, no ragdoll and the landing recovery in `src/gameplay/player/` are adapted from [Kerosene](https://github.com/ACDevkit/Kerosene)'s `player.cpp`, including its measured values. Its super jump comes from Gamen0ut and its high-fall recovery from lemonteaau. The police record layout in `src/gameplay/law/heat.cpp` follows Kerosene's heat research, also by Gamen0ut. The Kerosene license is printed in the next section.
 
 ## TTPF picture reader
 

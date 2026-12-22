@@ -156,7 +156,10 @@ std::string_view select_label(const Row& row) noexcept
     switch (row.setting) {
     case Setting::reset: return "RESTORE";
     case Setting::scale:
-    case Setting::opacity: return "ADJUST";
+    case Setting::opacity:
+    case Setting::run_speed:
+    case Setting::account:
+    case Setting::amount: return "ADJUST";
     default: break;
     }
     switch (row.tool) {
@@ -165,6 +168,10 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::waypoint:
     case Tool::location: return "TELEPORT";
     case Tool::undo_teleport: return "UNDO";
+    case Tool::heal: return "HEAL";
+    case Tool::set_wanted: return "SET";
+    case Tool::add_money: return "ADD";
+    case Tool::remove_money: return "REMOVE";
     default: return "APPLY";
     }
 }

@@ -3,6 +3,7 @@
 #include <vise_game.hpp>
 #include <vise_story.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
@@ -23,8 +24,21 @@ struct World {
     int minute = 15;
     int repairs = 0, tyres = 0, health = 0, clears = 0, changes = 0, calls = 0, washes = 0;
     std::set<std::uint64_t> invincible, stamina, frozen, burst_proof, strong, dent_proof, rigid, shielded;
-    bool player_god = false;
+    std::set<std::uint64_t> faded, steady, unseen, unnoticed, fast_legs;
+    int stances = 0;
     int max_wanted = 5;
+    int player_health = 60;
+    float armor[6]{};
+    float armor_limit = 80;
+    bool focus_unlocked = true;
+    float focus = 20;
+    float breath = 30;
+    vise::Vec3 velocity{}, push{}, forward{0, 1, 0};
+    bool airborne = false, jumping = false, sprinting = false;
+    int pushes = 0, boosts = 0, recoveries = 0, blocks = 0;
+    std::uint64_t add_cash = 0xCA5400000001ULL, bank_credit = 0xCA5400000002ULL, bank_debit = 0xCA5400000003ULL;
+    std::int64_t wallet = 250, bank = 5'000, stash = 0;
+    bool bank_busy = false;
     bool upside_down = false;
     float speed = 0;
     float vehicle_health = 0.4f;
@@ -70,6 +84,20 @@ struct World {
             std::fprintf(stderr, "Unexpected native or arguments for %llx\n", hash);
             std::exit(1);
         }
+    }
+
+    vise_status_t resolve(std::string_view name, std::uint64_t& hash) const
+    {
+        for (const auto& [known, value] : {std::pair{"VISE::_CREATE_VEHICLE", create_native},
+                                           std::pair{"VISE::_ADD_CASH", add_cash},
+                                           std::pair{"VISE::_BANK_CREDIT", bank_credit},
+                                           std::pair{"VISE::_BANK_DEBIT", bank_debit}}) {
+            if (name == known) {
+                hash = value;
+                return VISE_OK;
+            }
+        }
+        return VISE_ERR_NOT_FOUND;
     }
 
     vise_status_t invoke(std::uint64_t hash, vise_native_ctx_v1& call)
@@ -130,6 +158,22 @@ struct World {
                 cars.insert(spawned.lo);
             }
             return number(static_cast<std::uint32_t>(create_result));
+        }
+        if (hash == add_cash) {
+            require(count == 2, hash);
+            auto& held = args[0] == 0x96F2DE61 ? wallet : args[0] == 0x545AA73A ? bank : stash;
+            const auto change = static_cast<std::int64_t>(args[1]);
+            require(args[0] != 0x545AA73A || !change, hash);
+            held += change;
+            return number(static_cast<std::uint64_t>(held));
+        }
+        if (hash == bank_credit || hash == bank_debit) {
+            require(count == 1 && static_cast<std::int64_t>(args[0]) > 0, hash);
+            if (bank_busy)
+                return number(static_cast<std::uint64_t>(-1));
+            const auto change = static_cast<std::int64_t>(args[0]);
+            bank += hash == bank_credit ? change : -change;
+            return number(args[0]);
         }
         switch (hash) {
         case vise::story::mission_active_hash:
@@ -215,8 +259,125 @@ struct World {
             mark(invincible, args[2] != 0);
             return VISE_OK;
         case PLAYER::SET_PLAYER_INVINCIBLE:
+            require(count == 2 && !args[0] && !args[1], hash);
+            return VISE_OK;
+        case PED::SET_PED_USING_ACTION_MODE:
+            require(count == 4 && known && !args[2] && static_cast<std::int32_t>(args[3]) == -1, hash);
+            ++stances;
+            return VISE_OK;
+        case ENTITY::SET_ENTITY_ALPHA:
+            require(count == 4 && known && !args[2] && !args[3], hash);
+            mark(faded, true);
+            return VISE_OK;
+        case ENTITY::RESET_ENTITY_ALPHA:
+            require(count == 2 && known, hash);
+            mark(faded, false);
+            return VISE_OK;
+        case PED::SET_PED_CAN_RAGDOLL:
+        case PED::SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT:
+            require(count == 3 && known, hash);
+            mark(steady, !args[2]);
+            return VISE_OK;
+        case PED::SET_RAGDOLL_BLOCKING_FLAGS:
+            require(count == 3 && known && args[2] == 0x3EFFF, hash);
+            ++blocks;
+            return VISE_OK;
+        case PED::CLEAR_RAGDOLL_BLOCKING_FLAGS:
+            require(count == 3 && known && args[2] == 0x3EFFF, hash);
+            return VISE_OK;
+        case PLAYER::SET_POLICE_IGNORE_PLAYER:
+            require(count == 3 && known, hash);
+            mark(unseen, args[2] != 0);
+            return VISE_OK;
+        case PLAYER::SET_EVERYONE_IGNORE_PLAYER:
+            require(count == 3 && known, hash);
+            mark(unnoticed, args[2] != 0);
+            return VISE_OK;
+        case PLAYER::IS_SPECIAL_ABILITY_ENABLED:
+            require(count == 3 && entity == player && !args[2], hash);
+            return number(focus_unlocked);
+        case PLAYER::_GET_PLAYER_SPECIAL_ABILITY_METER:
+            require(count == 3 && entity == player && !args[2], hash);
+            return number(real(focus));
+        case PLAYER::_CHANGE_PED_SPECIAL_ABILITY_METER:
+            require(count == 6 && entity == player && !args[2] && args[4] == 1 && !args[5], hash);
+            focus = std::bit_cast<float>(static_cast<unsigned>(args[3]));
+            return VISE_OK;
+        case PLAYER::_PLAYER_SET_BREATH_PERCENT_REMAINING:
             require(count == 2 && !args[0], hash);
-            player_god = args[1] != 0;
+            breath = std::bit_cast<float>(static_cast<unsigned>(args[1]));
+            return VISE_OK;
+        case PED::IS_PED_ON_FOOT:
+            require(count == 2 && entity == player, hash);
+            return number(!in_vehicle);
+        case ENTITY::IS_ENTITY_IN_AIR:
+            require(count == 2 && entity == player, hash);
+            return number(airborne);
+        case PED::IS_PED_JUMPING:
+            require(count == 2 && entity == player, hash);
+            return number(jumping);
+        case TASK::IS_PED_SPRINTING:
+            require(count == 2 && entity == player, hash);
+            return number(sprinting);
+        case TASK::IS_PED_RUNNING:
+        case TASK::IS_PED_WALKING:
+        case TASK::IS_PED_GETTING_UP:
+        case PED::IS_PED_FALLING:
+        case PED::IS_PED_RAGDOLL:
+        case PED::IS_PED_SWIMMING:
+        case PED::IS_PED_CLIMBING:
+        case PED::IS_PED_VAULTING:
+        case PED::IS_PED_DIVING:
+        case ENTITY::IS_ENTITY_IN_WATER:
+            require(count == 2 && entity == player, hash);
+            return number(0);
+        case ENTITY::GET_ENTITY_FORWARD_VECTOR:
+            require(count == 2 && entity == player, hash);
+            return vector(forward);
+        case ENTITY::APPLY_FORCE_TO_ENTITY:
+            require(count == 13 && entity == player && args[2] == 1 && !args[7] && args[9] && args[10] && !args[11] &&
+                    args[12], hash);
+            push = decode(3);
+            ++pushes;
+            return VISE_OK;
+        case TASK::CLEAR_PED_TASKS_IMMEDIATELY:
+            require(count == 4 && entity == player && !args[2] && !args[3], hash);
+            ++recoveries;
+            return VISE_OK;
+        case PED::SET_PED_MOVE_RATE_OVERRIDE:
+            require(count == 3 && known && std::bit_cast<float>(static_cast<unsigned>(args[2])) <= 1.15f, hash);
+            mark(fast_legs, true);
+            return VISE_OK;
+        case PED::_CLEAR_PED_MOVE_RATE_OVERRIDE:
+            require(count == 2 && known, hash);
+            mark(fast_legs, false);
+            return VISE_OK;
+        case ENTITY::GET_ENTITY_SPEED_VECTOR:
+            require(count == 3 && entity == player && !args[2], hash);
+            return vector(velocity);
+        case ENTITY::SET_ENTITY_VELOCITY:
+            require(count == 4 && entity == player, hash);
+            velocity = decode(2);
+            ++boosts;
+            return VISE_OK;
+        case PED::GET_PED_MAX_HEALTH:
+            require(count == 2 && entity == player, hash);
+            return number(200);
+        case ENTITY::SET_ENTITY_HEALTH:
+            require(count == 7 && entity == player && !args[3] && !args[4] && !args[5] && !args[6], hash);
+            player_health = static_cast<int>(args[2]);
+            return VISE_OK;
+        case PED::_GET_PED_MAX_ARMOUR_ON_BODY_PART:
+            require(count == 3 && entity == player && args[2] < 6, hash);
+            return number(real(armor_limit));
+        case PED::_FORCE_SET_PED_ARMOUR_ON_BODY_PART:
+            require(count == 5 && entity == player && args[3] < 6 && !args[4], hash);
+            armor[args[3]] = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case PLAYER::SET_PLAYER_WANTED_LEVEL:
+            require(count == 3 && entity == player && args[2] >= 1 && args[2] <= 6, hash);
+            if (apply)
+                wanted = std::min(static_cast<int>(args[2]), max_wanted);
             return VISE_OK;
         case PED::SET_PED_CONFIG_FLAG:
             require(count == 4 && known && entity != vehicle && args[2] == 540, hash);

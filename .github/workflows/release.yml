@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 30
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -67,3 +69,32 @@ jobs:
             --title "Veyron $env:VERSION" `
             --notes-file dist/release-notes.md `
             --verify-tag
+
+  gta6mods:
+    name: Update GTA 6 Mods
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Get the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern 'Veyron-*-windows-x64.zip' --dir dist
+          gh release view "$TAG" --json body --jq '.body | split("\n## Install")[0]' > .gta6mods/changelog.md
+
+      - name: Publish
+        uses: gta6mods-site/publish@v1
+        with:
+          file: dist/Veyron-*-windows-x64.zip
+          version: ${{ needs.release.outputs.version }}

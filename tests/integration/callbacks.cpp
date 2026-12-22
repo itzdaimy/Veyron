@@ -66,10 +66,7 @@ vise_host_api_v1 make_host()
         return VISE_OK;
     };
     host.resolve_native_name = [](void*, vise_str_view_t name, uint64_t* out) {
-        if (vise::view(name) != "VISE::_CREATE_VEHICLE")
-            return VISE_ERR_NOT_FOUND;
-        *out = world.create_native;
-        return VISE_OK;
+        return world.resolve(vise::view(name), *out);
     };
     host.is_menu_open = [](void*, int32_t* open) {
         *open = menu_open;
@@ -226,6 +223,10 @@ void test_tools()
     press(VK_UP);
     press(VK_RETURN);
     CHECK(screen.find("Vehicle repaired") == std::string::npos);
+    press(VK_UP);
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("PLAYER") != std::string::npos && screen.find("Clear wanted & heat") != std::string::npos);
     world.mission = true;
     press(VK_RETURN);
     CHECK(screen.find("Free roam only") != std::string::npos && !world.clears);
@@ -250,6 +251,15 @@ void test_tools()
     clock_ms += 500;
     step(true);
     CHECK(world.calls == calls);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Balance") != std::string::npos && screen.find("$250") != std::string::npos);
+    for (int i = 0; i < 3; ++i)
+        press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Wallet: $1,250") != std::string::npos && world.wallet == 1250);
+    press(VK_BACK);
+    press(VK_BACK);
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
@@ -286,10 +296,10 @@ void test_tools()
     CHECK(screen.find("God mode") != std::string::npos && screen.find("TURN ON") != std::string::npos);
     press(VK_RETURN);
     CHECK(screen.find("TURN OFF") != std::string::npos);
-    CHECK(world.invincible.contains(world.player.lo) && world.player_god);
+    CHECK(world.invincible.contains(world.player.lo) && !world.stances);
     toggle();
     step(false);
-    CHECK(read_settings().find("remember_toggles=1\ntoggles=god_mode\n") != std::string::npos);
+    CHECK(read_settings().find("remember_toggles=1\ntoggles=god_mode\nrun_speed=100\n") != std::string::npos);
     world.invincible.clear();
     clock_ms += 300;
     step(false);
@@ -299,7 +309,7 @@ void test_tools()
     press(VK_RETURN);
     press(VK_DOWN);
     press(VK_RETURN);
-    CHECK(screen.find("TURN ON") != std::string::npos && world.invincible.empty() && !world.player_god);
+    CHECK(screen.find("TURN ON") != std::string::npos && world.invincible.empty() && world.stances == 1);
     toggle();
     step(false);
     CHECK(read_settings().find("toggles=\n") != std::string::npos);
@@ -708,10 +718,11 @@ int main()
     vise_plugin_shutdown(&host);
 
     world = {};
-    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina\n";
+    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina\nrun_speed=175\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     CHECK(world.invincible.contains(world.player.lo) && world.stamina.contains(world.player.lo));
+    CHECK(world.fast_legs.contains(world.player.lo));
     toggle();
     step(true);
     for (int i = 0; i < 4; ++i)

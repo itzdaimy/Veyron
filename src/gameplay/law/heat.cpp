@@ -25,12 +25,9 @@ static_assert(offsetof(PoliceRecord, tier_and_marker) == 0xd0);
 static_assert(sizeof(PoliceRecord) == 0xe0);
 constexpr std::uint32_t heat_marker = 0x6B1418B5;
 
-bool valid(const volatile PoliceRecord& record, std::uint64_t pair) noexcept
+bool heat_tier(std::uint64_t pair) noexcept
 {
-    const auto header = record.header;
-    const auto copies = header >> 32;
-    if (pair >> 32 != heat_marker || static_cast<std::uint32_t>(header) != 1 || !copies || copies > 32 ||
-        !record.used || record.used > record.capacity || record.capacity > 64)
+    if (pair >> 32 != heat_marker)
         return false;
     switch (static_cast<std::uint32_t>(pair)) {
     case 0xDCE6E966:
@@ -45,9 +42,22 @@ bool valid(const volatile PoliceRecord& record, std::uint64_t pair) noexcept
     }
 }
 
+bool valid(const volatile PoliceRecord& record, std::uint64_t pair) noexcept
+{
+    const auto header = record.header;
+    const auto copies = static_cast<std::uint32_t>(header);
+    return heat_tier(pair) && header >> 32 == 1 && copies && copies <= 255 &&
+           record.used && record.used <= record.capacity && record.capacity <= 255;
+}
+
+bool writable(DWORD protection) noexcept
+{
+    return protection == PAGE_READWRITE || protection == PAGE_EXECUTE_READWRITE;
+}
+
 bool writable(const MEMORY_BASIC_INFORMATION& region) noexcept
 {
-    return region.State == MEM_COMMIT && region.Type == MEM_PRIVATE && region.Protect == PAGE_READWRITE;
+    return region.State == MEM_COMMIT && region.Type == MEM_PRIVATE && writable(region.Protect);
 }
 
 bool clear_record(std::uintptr_t address, std::uint64_t header, std::uint64_t descriptor, std::uint64_t tier) noexcept
@@ -77,8 +87,12 @@ void HeatRecords::inspect(std::uintptr_t begin, std::uintptr_t end) noexcept
         for (auto address = begin; address + sizeof(PoliceRecord) <= end; address += 16) {
             const auto& record = *reinterpret_cast<const volatile PoliceRecord*>(address);
             const auto pair = static_cast<std::uint64_t>(record.tier_and_marker);
-            if (pair >> 32 != heat_marker || !valid(record, pair))
+            if (!heat_tier(pair))
                 continue;
+            if (!valid(record, pair)) {
+                ++refused;
+                continue;
+            }
             if (count == matches.size()) {
                 overflow = true;
                 return;
@@ -186,6 +200,11 @@ int HeatSearch::clear() noexcept
     return worker->records.clear();
 }
 
+int HeatSearch::refused() const noexcept
+{
+    return ready() ? worker->records.unrecognized() : 0;
+}
+
 bool HeatSearch::Worker::advance() noexcept
 {
     using namespace std::chrono;
@@ -220,7 +239,7 @@ bool HeatSearch::Worker::advance() noexcept
             }
             auto start = cursor;
             for (std::size_t i = 0; i < size; ++i) {
-                if (!pages[i].VirtualAttributes.Valid || pages[i].VirtualAttributes.Win32Protection != PAGE_READWRITE) {
+                if (!pages[i].VirtualAttributes.Valid || !writable(pages[i].VirtualAttributes.Win32Protection)) {
                     const auto boundary = cursor + i * page;
                     if (start < boundary)
                         records.inspect(start, boundary);

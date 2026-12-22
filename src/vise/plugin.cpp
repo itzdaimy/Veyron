@@ -1,4 +1,6 @@
 #include "controls.hpp"
+#include "gameplay/player/money/money.hpp"
+#include "gameplay/player/movement/movement.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "gameplay/vehicle/spawn/spawner.hpp"
@@ -39,6 +41,10 @@ struct Session {
     veyron::Menu menu;
     veyron::Gameplay gameplay;
     veyron::Toggles toggles;
+    veyron::Movement movement;
+    veyron::Money money;
+    veyron::money::Account shown_account = veyron::money::Account::wallet;
+    std::uint64_t balance_at = 0;
     veyron::Spawner spawner;
     veyron::Navigation navigation;
     veyron::MenuButtons buttons;
@@ -176,6 +182,30 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
         overlay.draw(*draw, display.load(), now);
 }
 
+void change_money(const Command& command, std::uint64_t now)
+{
+    auto& menu = session.menu;
+    menu.result = session.money.change(session.host, command.account, command.dollars);
+    if (menu.result != ToolResult::money_changed)
+        return;
+    menu.balance = session.money.total();
+    session.balance_at = now + 2000;
+}
+
+void refresh_balance(std::uint64_t now)
+{
+    auto& menu = session.menu;
+    if (menu.page().kind != veyron::PageKind::money) {
+        session.balance_at = 0;
+        return;
+    }
+    if (menu.account == session.shown_account && now < session.balance_at)
+        return;
+    session.shown_account = menu.account;
+    session.balance_at = now + 500;
+    menu.balance = session.money.balance(session.host, menu.account);
+}
+
 bool navigate(bool opening)
 {
     session.polling = true;
@@ -230,6 +260,10 @@ bool navigate(bool opening)
         menu.spawned = command.vehicle;
         menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
         break;
+    case Command::Kind::money:
+        if (!pending)
+            change_money(command, now);
+        break;
     case Command::Kind::update:
         if (session.updater)
             session.updater->install();
@@ -245,6 +279,7 @@ bool navigate(bool opening)
         menu.progress = menu.update.progress;
     else
         menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
+    refresh_balance(now);
     typing = menu.typing();
     if (menu.preferences != previous)
         session.save_at = now + 350;
@@ -324,7 +359,10 @@ void VISE_CALL on_tick(void*, double)
         session.menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
         display = session.menu;
     }
-    session.toggles.update(session.host, session.menu.preferences.toggles, veyron::now_ms());
+    const auto& preferences = session.menu.preferences;
+    const auto now = veyron::now_ms();
+    session.movement.update(session.host, preferences.run_speed, preferences.toggles, now);
+    session.toggles.update(session.host, preferences.toggles | session.movement.safeguards(), now);
     if (auto* updater = session.updater.get()) {
         if (session.menu.preferences.updates)
             updater->start();

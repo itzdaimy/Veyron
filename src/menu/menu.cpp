@@ -158,36 +158,85 @@ Command Menu::choose(const Row& row) noexcept
     if (row.setting == Setting::reset) {
         auto kept = Preferences{};
         kept.toggles = preferences.toggles;
+        kept.run_speed = preferences.run_speed;
         kept.favorites = preferences.favorites;
         kept.recent = preferences.recent;
         preferences = kept;
         return {};
     }
-    if (row.setting == Setting::scale || row.setting == Setting::opacity) {
+    if (row.kind == RowKind::choice && row.setting != Setting::none) {
         adjust(row, 1, true);
         return {};
     }
-    if (row.tool != Tool::none)
-        return {Command::Kind::tool, row.tool, row.tool == Tool::location ? location : hour};
-    return {};
+    return row.tool == Tool::none ? Command{} : choose_tool(row.tool);
+}
+
+Command Menu::choose_tool(Tool tool) noexcept
+{
+    Command command{Command::Kind::tool, tool};
+    switch (tool) {
+    case Tool::set_time:
+        command.choice = hour;
+        break;
+    case Tool::location:
+        command.choice = location;
+        break;
+    case Tool::set_wanted:
+        if (enabled(Toggle::never_wanted)) {
+            result = ToolResult::wanted_blocked;
+            return {};
+        }
+        command.choice = stars;
+        break;
+    case Tool::add_money:
+    case Tool::remove_money:
+        command.kind = Command::Kind::money;
+        command.account = account;
+        command.dollars = tool == Tool::add_money ? money::amounts[amount] : -money::amounts[amount];
+        break;
+    default:
+        break;
+    }
+    return command;
+}
+
+static int turn(int value, int step, std::size_t size) noexcept
+{
+    const int count = static_cast<int>(size);
+    return (value + count + step) % count;
+}
+
+static int slide(int value, int step, int minimum, int maximum, bool cycle) noexcept
+{
+    const int next = value + step;
+    return cycle && next > maximum ? minimum : std::clamp(next, minimum, maximum);
 }
 
 void Menu::adjust(const Row& row, int step, bool cycle) noexcept
 {
     if (row.tool == Tool::set_time) {
-        hour = static_cast<std::uint8_t>((hour + 24 + step) % 24);
+        hour = static_cast<std::uint8_t>(turn(hour, step, 24));
         result = ToolResult::none;
     } else if (row.tool == Tool::location) {
-        const auto count = static_cast<int>(landmarks.size());
-        location = static_cast<std::uint8_t>((location + count + step) % count);
+        location = static_cast<std::uint8_t>(turn(location, step, landmarks.size()));
         result = ToolResult::none;
-    } else if (row.setting == Setting::scale || row.setting == Setting::opacity) {
-        const bool scale = row.setting == Setting::scale;
-        auto& value = scale ? preferences.scale : preferences.opacity;
-        const int minimum = scale ? 80 : 60;
-        const int maximum = scale ? 125 : 100;
-        const int next = value + 5 * step;
-        value = static_cast<std::uint8_t>(cycle && next > maximum ? minimum : std::clamp(next, minimum, maximum));
+    } else if (row.tool == Tool::set_wanted) {
+        stars = static_cast<std::uint8_t>(1 + turn(stars - 1, step, 6));
+        result = ToolResult::none;
+    } else if (row.setting == Setting::scale) {
+        preferences.scale = static_cast<std::uint8_t>(slide(preferences.scale, 5 * step, 80, 125, cycle));
+    } else if (row.setting == Setting::opacity) {
+        preferences.opacity = static_cast<std::uint8_t>(slide(preferences.opacity, 5 * step, 60, 100, cycle));
+    } else if (row.setting == Setting::run_speed) {
+        preferences.run_speed = static_cast<std::uint16_t>(
+            slide(preferences.run_speed, run_speed::step * step, run_speed::normal, run_speed::fastest, cycle));
+    } else if (row.setting == Setting::account) {
+        account = static_cast<money::Account>(turn(static_cast<int>(account), step, money::accounts.size()));
+        balance = money::unknown;
+        result = ToolResult::none;
+    } else if (row.setting == Setting::amount) {
+        amount = static_cast<std::uint8_t>(turn(amount, step, money::amounts.size()));
+        result = ToolResult::none;
     } else if (car_list() || (typing() && row.kind == RowKind::car)) {
         result = ToolResult::none;
         navigator.move(step * Navigator::window, rows(), false);

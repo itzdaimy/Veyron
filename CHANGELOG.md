@@ -2,14 +2,28 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- Player → Heal & armor fills your health and body armor. It also works during missions.
+- Player → Invisible hides your character. It is only visual, people still notice you.
+- Player → Movement with Run speed from 1.00x to 3.00x, Super jump and No ragdoll.
+- Player → Abilities with Infinite Focus and Infinite breath next to Infinite stamina.
+- Player → Wanted & police with a Wanted level of 1 to 6 stars, Cops ignore you and Everyone ignores you.
+- Player → Money shows your wallet, bank and stash balance and adds or removes up to $1,000,000 at a time. It uses VISE's own money functions and is saved with your story.
+- Run speed is saved as `run_speed` in `Veyron.ini` together with your toggles.
+- https://gta6mods.site/mod/1
 
 ### Changed
 
+- Clear wanted & heat and Never wanted moved to Player → Wanted & police, and Infinite stamina moved to Player → Abilities.
 - Updated the build to the VISE 0.9.7 Developer SDK with ABI 1.10.
 
 ### Fixed
 
+- Clear wanted & heat now also clears the heat left after high or set wanted levels, and looks a second time for heat that starts just after the stars disappear.
+- God mode no longer puts your character in a combat stance.
 - Vehicle god mode now runs the same repair as the Repair vehicle button on entry and repairs cosmetic crash damage even when the vehicle still reports full health.
 
 ## [0.4.4] - 2026-12-21

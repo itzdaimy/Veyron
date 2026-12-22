@@ -97,6 +97,35 @@ static void sliders(const Drawing& d, Color c) noexcept
     }
 }
 
+static void hidden_eye(const Drawing& d, Color c) noexcept
+{
+    d.path({{-10, 0}, {-6, -4.6f}, {0, -6.4f}, {6, -4.6f}, {10, 0}}, c, weight);
+    d.path({{-10, 0}, {-6, 4.6f}, {0, 6.4f}, {6, 4.6f}, {10, 0}}, c, weight);
+    ring(d, 0, 0, 2.6f, c);
+    d.line(-8, 8.5f, 8, -8.5f, c, weight);
+}
+
+static void crosshair(const Drawing& d, Color c) noexcept
+{
+    ring(d, 0, 0, 6.5f, c);
+    d.circle(0, 0, 1.7f, c);
+    d.line(0, -10, 0, -5, c, weight);
+    d.line(0, 5, 0, 10, c, weight);
+    d.line(-10, 0, -5, 0, c, weight);
+    d.line(5, 0, 10, 0, c, weight);
+}
+
+static void siren(const Drawing& d, Color c) noexcept
+{
+    d.arc(0, 2, 5.5f, pi, 2 * pi, c, weight);
+    d.line(-5.5f, 2, -5.5f, 7, c, weight);
+    d.line(5.5f, 2, 5.5f, 7, c, weight);
+    d.line(-9, 7.8f, 9, 7.8f, c, weight);
+    d.line(0, -9.5f, 0, -7, c, weight);
+    d.line(-8, -6, -6.3f, -4.3f, c, weight);
+    d.line(8, -6, 6.3f, -4.3f, c, weight);
+}
+
 void row_icon(const Drawing& draw, Icon icon, float x, float y, Color c) noexcept
 {
     auto d = draw;
@@ -207,6 +236,44 @@ void row_icon(const Drawing& draw, Icon icon, float x, float y, Color c) noexcep
         d.line(-9, 0, 6, 0, c, weight);
         d.path({{1, -5}, {6, 0}, {1, 5}}, c, weight);
         d.line(9.5f, -7, 9.5f, 7, c, weight);
+        break;
+    case Icon::heart:
+        d.arc(-4.5f, -3.5f, 4.5f, 0.85f * pi, 2 * pi, c, weight);
+        d.arc(4.5f, -3.5f, 4.5f, pi, 2.15f * pi, c, weight);
+        d.path({{-8.5f, -1.5f}, {0, 9}, {8.5f, -1.5f}}, c, weight);
+        break;
+    case Icon::hidden:
+        hidden_eye(d, c);
+        break;
+    case Icon::speed:
+        d.path({{-7.5f, -7}, {-0.5f, 0}, {-7.5f, 7}}, c, weight);
+        d.path({{0.5f, -7}, {7.5f, 0}, {0.5f, 7}}, c, weight);
+        break;
+    case Icon::jump:
+        d.line(0, 5, 0, -9, c, weight);
+        d.path({{-5, -4}, {0, -9}, {5, -4}}, c, weight);
+        d.line(-8, 9, 8, 9, c, weight);
+        break;
+    case Icon::focus:
+        crosshair(d, c);
+        break;
+    case Icon::siren:
+        siren(d, c);
+        break;
+    case Icon::cash:
+        box(d, -10.5f, -6.5f, 21, 13, 2, c);
+        ring(d, 0, 0, 3, c);
+        d.circle(-6.8f, 0, 1.2f, c);
+        d.circle(6.8f, 0, 1.2f, c);
+        break;
+    case Icon::plus:
+        ring(d, 0, 0, 9.5f, c);
+        d.line(-4.5f, 0, 4.5f, 0, c, weight);
+        d.line(0, -4.5f, 0, 4.5f, c, weight);
+        break;
+    case Icon::minus:
+        ring(d, 0, 0, 9.5f, c);
+        d.line(-4.5f, 0, 4.5f, 0, c, weight);
         break;
     case Icon::blank:
         break;

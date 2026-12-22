@@ -52,8 +52,23 @@ Veyron follows [Semantic Versioning](https://semver.org). While the version is b
 3. Packages `Veyron-<version>-windows-x64.zip` with `Veyron.asi`, `INSTALL.md`, `CHANGELOG.md`, `LICENSE.txt` and `THIRD_PARTY_NOTICES.md`.
 4. Writes release notes from the version's changelog section, install steps and SHA-256 hashes.
 5. Publishes the GitHub release with the zip, a loose `Veyron.asi` for quick updates, `SHA256SUMS.txt` and `update.json`.
+6. Updates [Veyron on GTA 6 Mods](https://gta6mods.site/mod/1) with the same zip, the version and its changes.
 
 `update.json` is what the in-game updater reads. It holds the version, the SHA-256 of the loose `Veyron.asi`, and the VISE ABI and game build from `VEYRON_VISE_ABI_MAJOR`, `VEYRON_VISE_ABI_MINOR` and `VEYRON_GAME_BUILD` in `CMakeLists.txt`. Players are only offered a release whose ABI and game build match their setup, so change those values in `CMakeLists.txt` when Veyron moves to a new VISE ABI or game build. A release without `update.json` is never offered.
+
+## GTA 6 Mods
+
+The last job uses the site's [publish action](https://github.com/gta6mods-site/publish) and needs no key. The repository has to be linked once under **Publish from GitHub** on the mod's edit page.
+
+The texts on the mod page come from the `.gta6mods` folder and replace what is on the site with every release, so edit them here:
+
+| File | What it holds |
+| --- | --- |
+| `mod.yml` | The mod number on the site |
+| `description.md` | The description. Images and links need a full `https` address. |
+| `install.md` | The installation guide |
+
+The screenshots in the gallery are managed on the site. If only this job fails, the GitHub release is already out. Fix the cause and choose **Re-run failed jobs**.
 
 ## Fixing a failed release
 
