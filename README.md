@@ -43,7 +43,7 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 | | Supported |
 | --- | --- |
 | Game | GTA VI 1.0.2.1, offline story mode |
-| Plugin host | VISE 0.9.5 (ABI 1.10) |
+| Plugin host | VISE with ABI 1.10 |
 | System | Windows 10 or 11, x64 |
 
 Veyron checks the game build at startup and stays inactive on anything else.

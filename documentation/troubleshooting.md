@@ -8,8 +8,8 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 | --- | --- | --- |
 | `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (F3)` | Veyron loaded and is waiting for F3. | Nothing. |
 | `expected GTA VI build 1.0.2.1` | The game build is not supported. | Use GTA VI 1.0.2.1. |
-| `incompatible host, requires VISE ABI 1.10` | The VISE version does not match. | Use VISE 0.9.5. |
-| `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature Veyron needs. | Enable the VISE overlay and use a full VISE 0.9.5 install. |
+| `incompatible host, requires VISE ABI 1.10` | The VISE host ABI does not match. | Use a VISE release with ABI 1.10, such as 0.9.7. |
+| `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature Veyron needs. | Enable the VISE overlay and use a full VISE install. |
 | `startup failed (…)` | Veyron could not register with VISE. | Check the Veyron message just before it. If there is none, report it. |
 | `could not save Veyron.ini, keeping changes for this session` | The settings file could not be written. | Make sure the `plugins` folder is writable and `Veyron.ini` is not read-only. |
 | `could not locate banner.png` | The plugin folder could not be resolved for a custom header image. | The built-in header is used instead. |

@@ -4,6 +4,10 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the build to the VISE 0.9.7 Developer SDK with ABI 1.10.
+
 ### Fixed
 
 - Vehicle god mode now runs the same repair as the Repair vehicle button on entry and repairs cosmetic crash damage even when the vehicle still reports full health.
