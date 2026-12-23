@@ -70,9 +70,7 @@ static ToolResult update_result(update::Problem problem) noexcept
 {
     switch (problem) {
     case update::Problem::cancelled: return ToolResult::update_cancelled;
-    case update::Problem::damaged: return ToolResult::update_damaged;
-    case update::Problem::blocked: return ToolResult::update_blocked;
-    case update::Problem::network: return ToolResult::update_failed;
+    case update::Problem::failed: return ToolResult::update_failed;
     default: return ToolResult::none;
     }
 }
@@ -88,7 +86,8 @@ void Menu::set_update(const update::Status& status) noexcept
         progress = status.progress;
     } else if (status.stage == update::Stage::installed && before.stage != update::Stage::installed) {
         result = ToolResult::update_installed;
-    } else if (status.problem != update::Problem::none && status.problem != before.problem) {
+    } else if (status.problem != update::Problem::none &&
+               (status.problem != before.problem || result == ToolResult::downloading)) {
         result = update_result(status.problem);
     } else if (result == ToolResult::downloading) {
         result = ToolResult::none;
@@ -424,6 +423,8 @@ Command Menu::choose_update(const Row& row) noexcept
         result = ToolResult::downloading;
         progress = 0;
         return {Command::Kind::update};
+    case UpdateChoice::copy_link:
+        return {Command::Kind::copy_link};
     case UpdateChoice::skip:
         preferences.skip_update = update.latest;
         [[fallthrough]];

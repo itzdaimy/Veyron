@@ -481,6 +481,7 @@ int wmain(int argc, wchar_t** argv)
     Menu updating;
     update::Status status;
     status.stage = update::Stage::available;
+    status.installable = true;
     status.latest = {0, 5, 0};
     std::snprintf(status.title.data(), status.title.size(), "Veyron 0.5.0");
     std::snprintf(status.version.data(), status.version.size(), "0.5.0");
@@ -494,6 +495,19 @@ int wmain(int argc, wchar_t** argv)
     status.progress = 62;
     updating.set_update(status);
     snapshot(1920, 1080, updating, L"updating.png", true);
+    status.stage = update::Stage::available;
+    status.problem = update::Problem::failed;
+    std::snprintf(status.error.data(), status.error.size(), "A file of the mod is in use or read-only");
+    updating.set_update(status);
+    snapshot(1920, 1080, updating, L"update-failed.png", false);
+    status.problem = update::Problem::none;
+    status.installable = false;
+    updating.set_update(status);
+    updating.result = ToolResult::none;
+    snapshot(1920, 1080, updating, L"update-link.png", false);
+    updating.result = ToolResult::link_copied;
+    snapshot(1920, 1080, updating, L"update-copied.png", false);
+    status.installable = true;
     status.stage = update::Stage::installed;
     status.progress = 100;
     updating.set_update(status);

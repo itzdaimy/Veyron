@@ -44,22 +44,21 @@ The hash must match the one in the release.
 | `plugins/Veyron.ini` | Your settings and saved toggles, written after your first change |
 | `plugins/Veyron/profiles` | Your profiles, see [configuration](https://github.com/itzdaimy/Veyron/blob/main/documentation/configuration.md#profiles) |
 | `plugins/Veyron/banner.png` | Optional header image, see [configuration](https://github.com/itzdaimy/Veyron/blob/main/documentation/configuration.md#header-image) |
-| `plugins/Veyron/backup/` | The previous `Veyron.asi`, kept by the updater |
-| `plugins/Veyron/update/` | A download in progress, removed when it finishes |
+| `gta6mods/1/` | Next to `plugins`. A download in progress, and the previous `Veyron.asi` in `backup` |
 
 Veyron writes nothing else to disk.
 
 ## Update
 
-Versions after 0.4.3 update themselves. Once per session it asks GitHub for the latest release, and the next time you press F3 it offers the update. Choose Update now and restart the game when it says it is installed. See [usage](https://github.com/itzdaimy/Veyron/blob/main/documentation/usage.md#updates).
+Veyron can update itself. Once per session it asks [GTA 6 Mods](https://gta6mods.site/mod/1) for the latest version, and the next time you press F3 it offers the update. Choose Update now and restart the game when it says it is installed. See [usage](https://github.com/itzdaimy/Veyron/blob/main/documentation/usage.md#updates).
 
 To update by hand, close the game and replace `plugins/Veyron.asi` with the new file. Keep `Veyron.ini`: newer versions read settings files from older versions.
 
-To go back after an update, close the game and copy the file from `plugins/Veyron/backup` over `plugins/Veyron.asi`.
+To go back after an update, close the game and copy `Veyron.asi` from `gta6mods/1/backup/<version>/plugins` over `plugins/Veyron.asi`. Versions up to 0.6.0 kept it in `plugins/Veyron/backup`.
 
 ## Remove
 
-Close the game and delete `plugins/Veyron.asi`. To remove everything, also delete `plugins/Veyron.ini` and the `plugins/Veyron` folder.
+Close the game and delete `plugins/Veyron.asi`. To remove everything, also delete `plugins/Veyron.ini` and the `plugins/Veyron` and `gta6mods/1` folders.
 
 ## Next steps
 

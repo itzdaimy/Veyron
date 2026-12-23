@@ -167,6 +167,7 @@ std::string_view select_label(const Row& row) noexcept
     }
     switch (row.update) {
     case UpdateChoice::install: return "UPDATE";
+    case UpdateChoice::copy_link: return "COPY";
     case UpdateChoice::later:
     case UpdateChoice::skip: return "SELECT";
     default: break;

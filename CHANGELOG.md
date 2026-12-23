@@ -4,6 +4,8 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-23
+
 ### Added
 
 - Vehicle → Customize → Plate → Type plate puts your own text on the number plate, up to 8 letters, digits and spaces. Typing needs a keyboard. With a controller it puts your saved plate on the vehicle.
@@ -11,6 +13,9 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Veyron now gets its updates from [GTA 6 Mods](https://gta6mods.site/mod/1) instead of GitHub. It still asks before it installs anything, and Settings → Check for updates still turns it off.
+- When an update can't be installed from the menu, the update page has Copy download link instead of Update now.
+- After an update, your previous version is in `gta6mods/1/backup` in the game folder. `plugins/Veyron/backup` is no longer used.
 - Random plate moved to Vehicle → Customize → Plate.
 
 ## [0.6.0] - 2026-12-23
@@ -225,5 +230,6 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 - First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
 - F3 opens and closes a test overlay in the top left. Veyron starts closed.
 
-[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/itzdaimy/Veyron/compare/v0.6.0...v0.6.1
 [0.4.1]: https://github.com/itzdaimy/Veyron/releases/tag/v0.4.1

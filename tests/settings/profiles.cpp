@@ -1,3 +1,4 @@
+#include "json/json.hpp"
 #include "settings/profiles/library.hpp"
 
 #include <windows.h>
@@ -34,6 +35,19 @@ Setup wild_setup()
 void put(const char* name, const std::string& text)
 {
     std::ofstream(folder / name, std::ios::binary) << text;
+}
+
+void test_json()
+{
+    const auto value = parse_json(R"( {"a":[1,true,null,"x\"y\u00e9\ud83d\ude00"],"b":{"c":"d"}} )");
+    CHECK(value && value->get("b") && value->get("b")->string("c") == "d");
+    const auto* list = value->get("a");
+    CHECK(list && list->items.size() == 4 && list->items[1].flag && list->items[2].is(Json::Kind::null));
+    CHECK(list->items[3].text == "x\"y\xC3\xA9\xF0\x9F\x98\x80");
+    CHECK(!parse_json(R"({"a":1} x)") && !parse_json(R"({"a":})") && !parse_json("\"\\ud83d\"") &&
+          !parse_json("{\"a\":\"line\nbreak\"}"));
+    CHECK(!parse_json(std::string(40, '[') + std::string(40, ']')));
+    CHECK(parse_json(std::string(20, '[') + std::string(20, ']')));
 }
 
 void test_text()
@@ -133,6 +147,7 @@ fs::path settings_path() { return {}; }
 int main()
 {
     folder = fs::temp_directory_path() / ("Veyron-profiles-" + std::to_string(GetCurrentProcessId())) / "profiles";
+    test_json();
     test_text();
     test_library();
     test_shared_files();

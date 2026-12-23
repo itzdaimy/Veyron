@@ -103,6 +103,6 @@ Bug reports, ideas and pull requests are welcome. Read the [contributing guide](
 
 ## License
 
-Veyron is released under the [MIT License](LICENSE). It uses the VISE SDK and the landmark coordinates, vehicle catalog and photo table from VISE Menu, all under the MIT License. Vehicle photos are read from your own game files by Kerosene's TTPF reader, which includes a port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [third-party notices](THIRD_PARTY_NOTICES.md).
+Veyron is released under the [MIT License](LICENSE). It uses the VISE SDK and the landmark coordinates, vehicle catalog and photo table from VISE Menu, all under the MIT License. Updates use the [GTA 6 Mods update SDK](https://github.com/gta6mods-site/sdk). Vehicle photos are read from your own game files by Kerosene's TTPF reader, which includes a port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Veyron is a fan project. It is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto is a trademark of Take-Two Interactive.

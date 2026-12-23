@@ -53,7 +53,7 @@ Row settings_row(const Menu& menu, int index) noexcept
                 .setting = Setting::photos, .on = menu.preferences.photos};
     case 4:
         return {.label = "Check for updates", .icon = Icon::download, .kind = RowKind::toggle,
-                .setting = Setting::updates, .note = "Looks for a new Veyron on GitHub once per session.",
+                .setting = Setting::updates, .note = "Asks GTA 6 Mods once per session.",
                 .on = menu.preferences.updates};
     default:
         return {.label = "Restore defaults", .icon = Icon::reset, .setting = Setting::reset};

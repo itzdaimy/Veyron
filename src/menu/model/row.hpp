@@ -33,7 +33,7 @@ enum class Setting : std::uint8_t {
 enum class ProfileAction : std::uint8_t {
     none, refresh, load, save_new, add_copied, open_folder, overwrite, show_file, copy_text, remove
 };
-enum class UpdateChoice : std::uint8_t { none, install, later, skip };
+enum class UpdateChoice : std::uint8_t { none, install, copy_link, later, skip };
 
 struct Row {
     std::string_view label;

@@ -24,11 +24,15 @@ Row update_row(const Menu& menu, int index) noexcept
     switch (index) {
     case 0: {
         Row row{.label = status.title.data(), .icon = Icon::blank, .kind = RowKind::info,
-                .note = "Applies the next time you start the game."};
+                .note = status.installable ? "Applies the next time you start the game."
+                                           : "Download it from GTA 6 Mods."};
         format(row, "%s", status.current.data());
         return row;
     }
     case 1:
+        if (!status.installable)
+            return {.label = "Copy download link", .icon = Icon::copy, .note = "Download this one from GTA 6 Mods.",
+                    .update = UpdateChoice::copy_link};
         return {.label = "Update now", .icon = Icon::download,
                 .note = status.notes[0] ? std::string_view(status.notes.data())
                                         : std::string_view("Applies the next time you start the game."),

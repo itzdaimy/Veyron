@@ -21,7 +21,6 @@
 #include "menu/overlay.hpp"
 #include "platform/platform.hpp"
 #include "preview/store/store.hpp"
-#include "update/install.hpp"
 #include "update/updater.hpp"
 
 #include <windows.h>
@@ -404,6 +403,11 @@ bool navigate(bool opening)
         if (session.updater)
             session.updater->cancel();
         break;
+    case Command::Kind::copy_link:
+        if (session.updater)
+            menu.result = veyron::copy_text(session.updater->link()) ? ToolResult::link_copied
+                                                                     : ToolResult::clipboard_busy;
+        break;
     }
     if (menu.result == ToolResult::spawning)
         menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
@@ -573,7 +577,7 @@ void VISE_CALL on_tick(void*, double)
     if (auto* updater = session.updater.get()) {
         if (session.menu.preferences.updates)
             updater->start();
-        if (const auto status = updater->status(); status.serial != session.menu.update.serial) {
+        if (const auto& status = updater->poll(); status.serial != session.menu.update.serial) {
             session.menu.set_update(status);
             display = session.menu;
         }
@@ -605,21 +609,11 @@ void stop()
     session = {};
 }
 
-void start_updater(const vise::Host& host, const std::filesystem::path& folder)
+void start_updater(const vise::Host& host)
 {
-    const auto running = veyron::update::parse_version(VEYRON_VERSION);
-    const auto plugin = veyron::update::running_plugin();
-    if (!running || plugin.empty() || folder.empty()) {
-        host.log(VISE_LOG_WARN, "Veyron: update checks are off, the plugin file could not be found");
-        return;
-    }
     try {
-        veyron::update::Environment environment;
-        environment.host = {*running, host.get()->abi_major, host.get()->abi_minor, VEYRON_GAME_BUILD};
-        environment.plugin = plugin;
-        environment.folder = folder / L"Veyron";
         session.updater = std::make_unique<veyron::update::Updater>(
-            std::move(environment), veyron::update::web_network("Veyron/" VEYRON_VERSION));
+            veyron::update::Host{VEYRON_VERSION, VEYRON_GAME_BUILD});
     } catch (...) {
         host.log(VISE_LOG_WARN, "Veyron: update checks are off for this session");
     }
@@ -672,7 +666,7 @@ vise_status_t start(vise::Host host)
         if (auto result = host.register_key(on_key, nullptr, &session.key); result != VISE_OK)
             return result;
         session.menu.preferences = veyron::load_preferences();
-        start_updater(host, folder);
+        start_updater(host);
     }
     return VISE_OK;
 }

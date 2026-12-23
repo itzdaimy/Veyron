@@ -268,22 +268,25 @@ Freeze time, Freeze weather and Slow motion are part of a profile, but still nev
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
 | Remember toggles | When on, your toggles, run speed, weapon options, engine power, top speed, wind, traffic and people are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
-| Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
+| Check for updates | Asks GTA 6 Mods for a new Veyron once per session. See [Updates](#updates). |
 | Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all four spawn options on, turns Use on spawned cars off, and forgets a skipped version. Your toggles, run speed, weapon, vehicle and world options, loadouts, saved plate, favorites and recent cars stay as they are. |
 
 While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
 
 ### Updates
 
-With Check for updates on, Veyron asks GitHub for its latest release a few seconds after the game starts. If there is a newer version made for your VISE and game build, the next time you press F3 the Update available page opens on top of Home.
+With Check for updates on, Veyron asks [GTA 6 Mods](https://gta6mods.site/mod/1) for its latest version shortly after the game starts. If there is a newer version for your game build, the next time you press F3 the Update available page opens on top of Home.
 
 | Option | What it does |
 | --- | --- |
-| Update now | Downloads the new `Veyron.asi`, checks it against the release's SHA-256 and puts it in place. The new version runs from your next game start. Back cancels the download. |
+| Update now | Downloads the new version, checks its SHA-256 and puts it in place. It runs from your next game start. Back cancels the download. |
+| Copy download link | Takes the place of Update now when the site can't offer the file to the menu. Paste the link in your browser and install that version by hand. |
 | Later | Closes the page. Veyron asks again the next time you play. |
 | Skip this version | Veyron stays quiet until an even newer version is out. You can still update from Settings. |
 
-Your current `Veyron.asi` is kept in `plugins/Veyron/backup`. The check sends one request to GitHub per session, plus the download if you choose Update now. Nothing else leaves your PC.
+Your previous `Veyron.asi` is kept in `gta6mods/1/backup` in the game folder. If the file can't be replaced because it is in use, Veyron tries once more the next time the game starts.
+
+The check sends one request to gta6mods.site per session with Veyron's mod number and version, plus the download if you choose Update now. Nothing else leaves your PC.
 
 Changes save automatically. See [configuration](configuration.md) for the file format.
 

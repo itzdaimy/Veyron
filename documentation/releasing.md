@@ -54,7 +54,9 @@ Veyron follows [Semantic Versioning](https://semver.org). While the version is b
 5. Publishes the GitHub release with the zip, a loose `Veyron.asi` for quick updates, `SHA256SUMS.txt` and `update.json`.
 6. Updates [Veyron on GTA 6 Mods](https://gta6mods.site/mod/1) with the same zip, the version and its changes.
 
-`update.json` is what the in-game updater reads. It holds the version, the SHA-256 of the loose `Veyron.asi`, and the VISE ABI and game build from `VEYRON_VISE_ABI_MAJOR`, `VEYRON_VISE_ABI_MINOR` and `VEYRON_GAME_BUILD` in `CMakeLists.txt`. Players are only offered a release whose ABI and game build match their setup, so change those values in `CMakeLists.txt` when Veyron moves to a new VISE ABI or game build. A release without `update.json` is never offered.
+Veyron 0.6.1 and later get their updates from GTA 6 Mods, so players are offered a release once the last job is done. Versions 0.4.4 to 0.6.0 still update through `update.json` and the loose `Veyron.asi` on GitHub, so keep shipping both. `update.json` holds the version, the SHA-256 of the loose `Veyron.asi`, and the VISE ABI and game build from `VEYRON_VISE_ABI_MAJOR`, `VEYRON_VISE_ABI_MINOR` and `VEYRON_GAME_BUILD` in `CMakeLists.txt`. Change those values in `CMakeLists.txt` when Veyron moves to a new VISE ABI or game build.
+
+GTA 6 Mods only knows the game build, from `game-version` in `.gta6mods/mod.yml`. Packaging stops when it differs from `VEYRON_GAME_BUILD`. The site does not know the VISE ABI: when a release needs a newer VISE, say so at the top of the changelog, because players on an older VISE are offered it too.
 
 ## GTA 6 Mods
 
@@ -64,7 +66,7 @@ The texts on the mod page come from the `.gta6mods` folder and replace what is o
 
 | File | What it holds |
 | --- | --- |
-| `mod.yml` | The mod number on the site |
+| `mod.yml` | The mod number on the site and the game build |
 | `description.md` | The description. Images and links need a full `https` address. |
 | `install.md` | The installation guide |
 

@@ -62,6 +62,7 @@ static bool success(ToolResult result) noexcept
     case ToolResult::profile_copied:
     case ToolResult::folder_opened:
     case ToolResult::update_installed:
+    case ToolResult::link_copied:
         return true;
     default:
         return false;
@@ -195,9 +196,8 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::downloading: return "Downloading";
     case ToolResult::update_installed: return "Installed. Restart the game to use it.";
     case ToolResult::update_cancelled: return "Download cancelled";
-    case ToolResult::update_failed: return "Download failed, try again";
-    case ToolResult::update_damaged: return "Download was damaged, try again";
-    case ToolResult::update_blocked: return "Couldn't replace Veyron.asi";
+    case ToolResult::update_failed: return menu.update.error.data();
+    case ToolResult::link_copied: return "Link copied. Paste it in your browser.";
     case ToolResult::none: return row.note;
     }
     return {};

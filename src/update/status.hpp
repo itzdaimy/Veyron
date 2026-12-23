@@ -8,17 +8,19 @@
 namespace veyron::update {
 
 enum class Stage : std::uint8_t { off, checking, current, available, downloading, installed };
-enum class Problem : std::uint8_t { none, cancelled, network, damaged, blocked };
+enum class Problem : std::uint8_t { none, cancelled, failed };
 
 struct Status {
     Stage stage = Stage::off;
     Problem problem = Problem::none;
     std::uint8_t progress = 0;
+    bool installable = false;
     Version latest{};
     std::array<char, 24> title{};
     std::array<char, 16> version{};
     std::array<char, 24> current{};
     std::array<char, 48> notes{};
+    std::array<char, 48> error{};
     std::uint32_t serial = 0;
 
     bool known() const noexcept

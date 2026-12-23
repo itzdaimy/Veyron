@@ -36,6 +36,10 @@ function Get-CMakeValue([string]$name) {
 }
 $viseAbi = "$(Get-CMakeValue 'VEYRON_VISE_ABI_MAJOR').$(Get-CMakeValue 'VEYRON_VISE_ABI_MINOR')"
 $gameBuild = Get-CMakeValue 'VEYRON_GAME_BUILD'
+$listing = Get-Content -Raw -LiteralPath (Join-Path $root '.gta6mods\mod.yml')
+if ($listing -notmatch "(?m)^game-version:\s*`"$([regex]::Escape($gameBuild))`"\s*$") {
+    throw "game-version in .gta6mods/mod.yml has to be $gameBuild, like VEYRON_GAME_BUILD in CMakeLists.txt"
+}
 
 foreach ($path in @($staging, $archive, $loosePlugin, $checksums, $manifest)) {
     if (Test-Path -LiteralPath $path) {

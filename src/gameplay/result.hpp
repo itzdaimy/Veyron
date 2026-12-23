@@ -31,7 +31,7 @@ enum class ToolResult : std::uint8_t {
     car_brought, car_replaced, no_last_car, car_gone, car_taken, go_there_instead,
     everything_off, profile_loaded, profile_saved, profile_added, profile_deleted, profile_copied, profile_failed,
     profiles_full, confirm_delete, no_profile_copied, clipboard_busy, folder_opened, folder_failed,
-    downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked
+    downloading, update_installed, update_cancelled, update_failed, link_copied
 };
 
 }

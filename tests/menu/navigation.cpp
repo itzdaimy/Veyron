@@ -184,6 +184,7 @@ update::Status sample_update(update::Stage stage)
 {
     update::Status status;
     status.stage = stage;
+    status.installable = true;
     status.latest = {0, 5, 0};
     std::snprintf(status.title.data(), status.title.size(), "Veyron 0.5.0");
     std::snprintf(status.version.data(), status.version.size(), "0.5.0");
@@ -238,6 +239,19 @@ void test_update()
     CHECK(menu.selected().update == UpdateChoice::skip);
     CHECK(menu.handle(Action::select).kind == Command::Kind::none);
     CHECK(menu.page().kind == PageKind::settings && menu.preferences.skip_update == (update::Version{0, 5, 0}));
+
+    Menu failing;
+    auto broken = sample_update(update::Stage::available);
+    broken.problem = update::Problem::failed;
+    failing.set_update(broken);
+    failing.opened();
+    CHECK(failing.handle(Action::select).kind == Command::Kind::update);
+    failing.set_update(broken);
+    CHECK(failing.result == ToolResult::update_failed);
+    broken.installable = false;
+    failing.set_update(broken);
+    CHECK(failing.selected().update == UpdateChoice::copy_link);
+    CHECK(failing.handle(Action::select).kind == Command::Kind::copy_link && failing.rows() == 4);
 
     Menu skipped;
     skipped.preferences.skip_update = {0, 5, 0};

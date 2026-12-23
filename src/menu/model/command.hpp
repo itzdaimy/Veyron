@@ -10,7 +10,7 @@
 namespace veyron {
 
 struct Command {
-    enum class Kind : std::uint8_t { none, close, tool, spawn, money, profile, update, cancel_update };
+    enum class Kind : std::uint8_t { none, close, tool, spawn, money, profile, update, cancel_update, copy_link };
 
     Kind kind = Kind::none;
     Tool tool = Tool::none;

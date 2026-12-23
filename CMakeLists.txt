@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.6.0 LANGUAGES CXX)
+project(Veyron VERSION 0.6.1 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -22,6 +22,12 @@ FetchContent_Declare(vise_sdk
 )
 FetchContent_MakeAvailable(vise_sdk)
 find_package(VISE 0.1.0 EXACT CONFIG REQUIRED PATHS "${vise_sdk_SOURCE_DIR}" NO_DEFAULT_PATH)
+
+FetchContent_Declare(gta6mods
+    GIT_REPOSITORY https://github.com/gta6mods-site/sdk.git
+    GIT_TAG d026c503144fc685e0ebdf5bf5a5bd40dc4600af
+)
+FetchContent_MakeAvailable(gta6mods)
 
 add_library(veyron_common INTERFACE)
 target_include_directories(veyron_common INTERFACE src)
@@ -62,12 +68,10 @@ add_library(veyron_json STATIC src/json/json.cpp)
 target_link_libraries(veyron_json PUBLIC veyron_common)
 
 add_library(veyron_update STATIC
-    src/update/http.cpp
-    src/update/install.cpp
-    src/update/release.cpp
+    src/update/tracker.cpp
     src/update/updater.cpp
 )
-target_link_libraries(veyron_update PUBLIC veyron_common veyron_json PRIVATE winhttp bcrypt)
+target_link_libraries(veyron_update PUBLIC veyron_common gta6mods::sdk)
 
 add_library(veyron_ttpf STATIC src/third_party/ttpf/ttpf.cpp)
 target_link_libraries(veyron_ttpf PUBLIC veyron_common)

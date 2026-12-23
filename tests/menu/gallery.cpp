@@ -58,6 +58,7 @@ Menu sample_menu()
     menu.profiles.profiles[1].rename("Everyday");
     update::Status newer;
     newer.stage = update::Stage::available;
+    newer.installable = true;
     newer.latest = {1, 0, 0};
     std::snprintf(newer.title.data(), newer.title.size(), "Veyron 1.0.0");
     std::snprintf(newer.version.data(), newer.version.size(), "1.0.0");

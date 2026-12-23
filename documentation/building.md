@@ -31,6 +31,17 @@ cmake -S . -B build -A x64 "-DVISE_SDK_ARCHIVE=C:/path/to/VISE-Developer-SDK-0.9
 
 The archive must match the pinned hash.
 
+### GTA 6 Mods SDK
+
+The updater uses the [GTA 6 Mods update SDK](https://github.com/gta6mods-site/sdk). CMake fetches it with Git, pinned to a commit in `CMakeLists.txt`. To build without internet access, point CMake at a copy with `-DFETCHCONTENT_SOURCE_DIR_GTA6MODS=C:/path/to/sdk`.
+
+`update_live` asks the real site what a given version would be offered, without installing anything:
+
+```powershell
+cmake --build build --config Release --target update_live
+build\Release\update_live.exe 0.5.0
+```
+
 ## Tests
 
 All tests run offline, without the game.
@@ -45,6 +56,7 @@ All tests run offline, without the game.
 | `plates` | Number plate text, writing it to a simulated game, plates on spawned cars and the game build check |
 | `last_car` | Bringing your last car, going to it, and what happens when it is gone or taken |
 | `profiles` | Reading, writing and sharing profile files, including broken and hostile ones |
+| `update` | What the menu shows and logs for every answer from the update SDK |
 | `teleport` | Waypoint, landmark, undo and cancel flows, including ground and water probes |
 | `heat` | The heat record search with synthetic memory |
 | `dualsense` | DualSense USB and Bluetooth report parsing |
@@ -92,7 +104,8 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/input/windows` | DualSense HID, SDL3 and XInput readers |
 | `src/settings` | `Veyron.ini` loading and saving |
 | `src/settings/profiles` | Profile files |
-| `src/json` | JSON reader for profiles and updates |
+| `src/json` | JSON reader for profiles |
+| `src/update` | Update check on top of the GTA 6 Mods SDK |
 | `src/platform` | Windows helpers, the clipboard and Explorer |
 | `tests` | Offline tests, organized like `src` |
 | `assets/fonts` | Oswald and Outfit, compiled into `Veyron.asi` |
