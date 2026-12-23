@@ -2,7 +2,7 @@
 
 ## VISE
 
-Veyron is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `Veyron.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE. The money options in `src/gameplay/player/money/` follow the behavior of VISE Menu's version. The vehicle catalog in `src/gameplay/vehicle/catalog/vehicles.cpp` comes from VISE Menu's `vehicle_catalog.hpp`, and the car-to-photo table in `src/preview/store/pictures.hpp` from its `preview_data.hpp`, whose vehicle picture research credits Kerosene and afkarxyz. The weapon list in `src/gameplay/weapons/catalog/weapons.cpp` comes from VISE Menu's weapon list. The lights in `src/gameplay/vehicle/customize/lights.cpp` follow VISE Menu's method.
+Veyron is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `Veyron.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE. The money options in `src/gameplay/player/money/` follow the behavior of VISE Menu's version. The vehicle catalog in `src/gameplay/vehicle/catalog/vehicles.cpp` comes from VISE Menu's `vehicle_catalog.hpp`, and the car-to-photo table in `src/preview/store/pictures.hpp` from its `preview_data.hpp`, whose vehicle picture research credits Kerosene and afkarxyz. The weapon list in `src/gameplay/weapons/catalog/weapons.cpp` comes from VISE Menu's weapon list. The lights in `src/gameplay/vehicle/customize/lights.cpp` and the number plate writing in `src/game/plate/plates.cpp` follow VISE Menu's method.
 
 ```text
 MIT License

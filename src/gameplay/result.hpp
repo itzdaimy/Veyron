@@ -9,7 +9,7 @@ enum class Tool : std::uint8_t {
     heal, set_wanted, add_money, remove_money,
     refill_ammo, set_weather,
     fill_all_ammo, armor, give_weapon, get_loadout, save_loadout, drive,
-    set_dirt, random_plate, switch_light, play_animation, stop_animation,
+    set_dirt, set_plate, random_plate, switch_light, play_animation, stop_animation,
     bring_car, to_my_car, everything_off
 };
 
@@ -26,6 +26,8 @@ enum class ToolResult : std::uint8_t {
     nothing_carried, armor_filled,
     driving, arrived, took_over, drive_stopped, left_seat, not_driving, cars_only, waypoint_gone, stuck,
     plate_changed, performing, animation_stopped, not_performing, on_foot_only,
+    plate_set, plate_saved, plate_removed, plate_refused, plate_missed, no_plate, type_plate_first,
+    typing_needs_keyboard, needs_known_build, plates_off,
     car_brought, car_replaced, no_last_car, car_gone, car_taken, go_there_instead,
     everything_off, profile_loaded, profile_saved, profile_added, profile_deleted, profile_copied, profile_failed,
     profiles_full, confirm_delete, no_profile_copied, clipboard_busy, folder_opened, folder_failed,

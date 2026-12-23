@@ -123,6 +123,15 @@ void test_preferences()
           std::string::npos);
     CHECK(load_preferences() == loaded);
     CHECK(loaded.updates && loaded.skip_update.empty());
+    loaded.plate = clean_plate("LEONIDA");
+    loaded.spawn_options = bit(SpawnOption::custom_plate);
+    CHECK(save_preferences(loaded));
+    CHECK(read_settings().find("plate=LEONIDA\nspawn_options=custom_plate\n") != std::string::npos);
+    CHECK(load_preferences() == loaded);
+    std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nplate= vice-6 \nspawn_options=custom_plate\n";
+    CHECK(load_preferences().plate.view() == "VICE6" && load_preferences().has(SpawnOption::custom_plate));
+    std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nplate=!!\nspawn_options=warp_in,custom_plate\n";
+    CHECK(load_preferences().plate.empty() && load_preferences().spawn_options == bit(SpawnOption::warp_in));
     loaded.updates = false;
     loaded.skip_update = {0, 5, 0};
     CHECK(save_preferences(loaded));

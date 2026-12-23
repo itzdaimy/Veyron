@@ -74,7 +74,8 @@ static constexpr std::pair<std::string_view, SpawnOption> option_names[] = {
     {"warp_in", SpawnOption::warp_in},
     {"delete_previous", SpawnOption::delete_previous},
     {"ready", SpawnOption::ready},
-    {"remove_tracker", SpawnOption::remove_tracker}
+    {"remove_tracker", SpawnOption::remove_tracker},
+    {"custom_plate", SpawnOption::custom_plate}
 };
 
 static std::uint8_t parse_options(std::string_view text)
@@ -195,6 +196,7 @@ Preferences load_preferences() noexcept
         bool drive_speed = false;
         std::array<bool, own_loadouts + 1> loadouts{};
         loadouts[own_loadouts] = true;
+        bool plate = false;
         bool options = false;
         bool favorites = false;
         bool recent = false;
@@ -248,6 +250,9 @@ Preferences load_preferences() noexcept
             } else if (const auto slot = loadout_slot(entry); !loadouts[slot]) {
                 parse_loadout(entry.substr(9), result.loadouts[slot]);
                 loadouts[slot] = true;
+            } else if (entry.starts_with("plate=") && !plate) {
+                result.plate = clean_plate(entry.substr(6));
+                plate = true;
             } else if (entry.starts_with("spawn_options=") && !options) {
                 result.spawn_options = parse_options(entry.substr(14));
                 options = true;
@@ -272,6 +277,8 @@ Preferences load_preferences() noexcept
             }
         }
         if (file.eof() && !file.bad() && scale && opacity) {
+            if (result.plate.empty())
+                result.spawn_options &= static_cast<std::uint8_t>(~bit(SpawnOption::custom_plate));
             if (!result.remember_toggles) {
                 result.toggles = 0;
                 result.run_speed = run_speed::normal;
@@ -315,6 +322,7 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\ntop_speed=" + std::to_string(tuning.top_speed) +
                                  "\r\ndrive_style=" + std::string(style_name(preferences.drive.style)) +
                                  "\r\ndrive_speed=" + std::to_string(preferences.drive.speed) + loadouts +
+                                 "\r\nplate=" + std::string(preferences.plate.view()) +
                                  "\r\nspawn_options=" + option_list(preferences.spawn_options) +
                                  "\r\nfavorites=" + vehicle_list(preferences.favorites) +
                                  "\r\nrecent=" + vehicle_list(preferences.recent) +

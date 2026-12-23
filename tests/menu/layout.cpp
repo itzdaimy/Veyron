@@ -301,6 +301,17 @@ int wmain(int argc, wchar_t** argv)
     menu.dirt = 4;
     menu.handle(Action::down);
     snapshot(1920, 1080, menu, L"customize.png", false);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.preferences.plate = clean_plate("LEONIDA");
+    menu.preferences.spawn_options |= bit(SpawnOption::custom_plate);
+    menu.result = ToolResult::plate_set;
+    snapshot(1920, 1080, menu, L"plate.png", false);
+    menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"plate-typing.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::back);
+    menu.handle(Action::up);
     menu.handle(Action::up);
     menu.handle(Action::select);
     menu.lights = bit(Light::headlights) | bit(Light::hazards);

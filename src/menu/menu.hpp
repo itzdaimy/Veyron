@@ -61,6 +61,8 @@ struct Menu {
     Search animation_search;
     Search menu_search;
     TextInput profile_name;
+    TextInput plate_input;
+    ToolResult plate_problem = ToolResult::none;
     ProfileList profiles;
     update::Status update;
     bool update_offered = false;
@@ -92,7 +94,7 @@ private:
     static bool takes_text(PageKind kind) noexcept
     {
         return kind == PageKind::search || kind == PageKind::animation_search || kind == PageKind::menu_search ||
-               kind == PageKind::profile_name;
+               kind == PageKind::profile_name || kind == PageKind::plate_text;
     }
     template <typename Self>
     static auto& input(Self& menu) noexcept
@@ -102,6 +104,7 @@ private:
         case PageKind::animation_search: return static_cast<Input&>(menu.animation_search);
         case PageKind::menu_search: return static_cast<Input&>(menu.menu_search);
         case PageKind::profile_name: return static_cast<Input&>(menu.profile_name);
+        case PageKind::plate_text: return static_cast<Input&>(menu.plate_input);
         default: return static_cast<Input&>(menu.search);
         }
     }
@@ -112,6 +115,8 @@ private:
     void pin(const Row& entry) noexcept;
     Command choose_tool(const Row& row) noexcept;
     Command change_dirt(int step, bool cycle) noexcept;
+    Command save_plate() noexcept;
+    void switch_option(SpawnOption option) noexcept;
     Command choose_update(const Row& row) noexcept;
     void open_update() noexcept;
     void refresh_search() noexcept;

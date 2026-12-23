@@ -25,6 +25,7 @@ drive_speed=80
 loadout1=
 loadout2=
 loadout3=
+plate=
 spawn_options=warp_in,delete_previous,ready,remove_tracker
 favorites=banshee,akane
 recent=banshee
@@ -50,16 +51,17 @@ skip_update=
 | `drive_style` | `calm` or `fast` | `calm` |
 | `drive_speed` | 40 to 200 km/h in steps of 20 | 80 |
 | `loadout1`, `loadout2`, `loadout3` | Comma-separated weapon hashes, up to 10. Unknown ones are skipped. | empty |
-| `spawn_options` | Comma-separated spawn option names, or empty | all four |
+| `plate` | Your number plate, up to 8 letters, digits and spaces. Other characters are skipped. | empty |
+| `spawn_options` | Comma-separated spawn option names, or empty | all except `custom_plate` |
 | `favorites` | Comma-separated model names, up to 50 | empty |
 | `recent` | Comma-separated model names, newest first, up to 10 | empty |
 | `photos` | `1` or `0`. Any other value keeps photos on. | `1` |
 | `updates` | `1` or `0`. `0` turns the update check off. Any other value keeps it on. | `1` |
 | `skip_update` | The version you chose to skip, such as `0.5.0`, or empty. | empty |
 
-Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `invisible`, `no_ragdoll`, `infinite_focus`, `infinite_breath`, `cops_ignore`, `everyone_ignore`, `super_jump`, `infinite_ammo`, `no_reload`, `drift_mode`, `nitrous`, `bulletproof_tires` and `infinite_fuel`. Any other value for `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power`, `top_speed`, `drive_style` or `drive_speed` means its default. With `remember_toggles=0`, Veyron ignores `toggles`, `run_speed`, `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power` and `top_speed`, and saves them as their defaults. Your loadouts and driving options are always kept. Freeze time, Freeze weather and Slow motion are never saved.
+Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `invisible`, `no_ragdoll`, `infinite_focus`, `infinite_breath`, `cops_ignore`, `everyone_ignore`, `super_jump`, `infinite_ammo`, `no_reload`, `drift_mode`, `nitrous`, `bulletproof_tires` and `infinite_fuel`. Any other value for `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power`, `top_speed`, `drive_style` or `drive_speed` means its default. With `remember_toggles=0`, Veyron ignores `toggles`, `run_speed`, `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power` and `top_speed`, and saves them as their defaults. Your loadouts, driving options and plate are always kept. Freeze time, Freeze weather and Slow motion are never saved.
 
-Spawn option names are `warp_in`, `delete_previous`, `ready` and `remove_tracker`. Favorites and recent use the game's model names, such as `banshee`. Unknown option or model names are skipped, so a list survives a car being renamed or removed.
+Spawn option names are `warp_in`, `delete_previous`, `ready`, `remove_tracker` and `custom_plate`. `custom_plate` only counts when `plate` is set. Favorites and recent use the game's model names, such as `banshee`. Unknown option or model names are skipped, so a list survives a car being renamed or removed.
 
 The first line must be `[Veyron]`, and `scale` and `opacity` are required. The other keys are optional, so files from 0.2.x and later load as they are. If any line is invalid or unknown, Veyron ignores the whole file and starts with the defaults. It does not overwrite the file until you change a setting.
 

@@ -6,7 +6,8 @@ namespace veyron {
 
 enum class PageKind : std::uint8_t {
     home, menu_search, player, movement, abilities, police, money, animations, animation_list, animation_search,
-    vehicle, customize, lights, performance, autopilot, spawn, search, favorites, recent, classes, class_cars, spawn_options,
+    vehicle, customize, lights, plate, plate_text, performance, autopilot,
+    spawn, search, favorites, recent, classes, class_cars, spawn_options,
     weapons, loadouts, weapon_kinds, weapon_list, gear, teleport, world,
     profiles, profile, profile_name, settings, controls, update
 };

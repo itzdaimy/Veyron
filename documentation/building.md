@@ -42,6 +42,7 @@ All tests run offline, without the game.
 | `gameplay` | Repair, wanted level and time of day against a simulated game |
 | `toggles` | Each toggle applying, re-applying and undoing itself |
 | `effects` | Weapon options, weather, world effects and their pause during missions |
+| `plates` | Number plate text, writing it to a simulated game, plates on spawned cars and the game build check |
 | `last_car` | Bringing your last car, going to it, and what happens when it is gone or taken |
 | `profiles` | Reading, writing and sharing profile files, including broken and hostile ones |
 | `teleport` | Waypoint, landmark, undo and cancel flows, including ground and water probes |

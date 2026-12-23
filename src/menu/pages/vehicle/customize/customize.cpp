@@ -32,8 +32,8 @@ Row customize_row(const Menu& menu, int index) noexcept
     case 1:
         return dirt_row(menu);
     default:
-        return {.label = "Random plate", .icon = Icon::plate, .tool = Tool::random_plate,
-                .note = "Gives your vehicle a new number plate."};
+        return {.label = "Plate", .icon = Icon::plate, .kind = RowKind::link, .target = {PageKind::plate},
+                .note = "Type your own number plate."};
     }
 }
 

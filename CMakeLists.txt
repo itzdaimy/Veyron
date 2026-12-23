@@ -102,6 +102,7 @@ add_library(veyron_menu STATIC
     src/menu/pages/vehicle/browse.cpp
     src/menu/pages/vehicle/customize/customize.cpp
     src/menu/pages/vehicle/customize/lights.cpp
+    src/menu/pages/vehicle/customize/plate.cpp
     src/menu/pages/vehicle/garage.cpp
     src/menu/pages/vehicle/options.cpp
     src/menu/pages/vehicle/performance.cpp
@@ -128,6 +129,12 @@ add_library(veyron_menu STATIC
 )
 target_link_libraries(veyron_menu PUBLIC veyron_input veyron_animations veyron_catalog veyron_arsenal veyron_preview vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
 
+add_library(veyron_game STATIC
+    src/game/memory/image.cpp
+    src/game/plate/plates.cpp
+)
+target_link_libraries(veyron_game PUBLIC veyron_common vise::sdk_cpp)
+
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
     src/gameplay/player/animations/performer.cpp
@@ -146,6 +153,7 @@ add_library(veyron_gameplay STATIC
     src/gameplay/vehicle/current.cpp
     src/gameplay/vehicle/customize/appearance.cpp
     src/gameplay/vehicle/customize/lights.cpp
+    src/gameplay/vehicle/customize/plate/plate.cpp
     src/gameplay/vehicle/last/last_car.cpp
     src/gameplay/vehicle/repair.cpp
     src/gameplay/vehicle/spawn/spawner.cpp
@@ -157,7 +165,7 @@ add_library(veyron_gameplay STATIC
     src/gameplay/world/effects.cpp
     src/gameplay/world/weather.cpp
 )
-target_link_libraries(veyron_gameplay PUBLIC veyron_catalog veyron_arsenal vise::sdk_cpp)
+target_link_libraries(veyron_gameplay PUBLIC veyron_game veyron_catalog veyron_arsenal vise::sdk_cpp)
 
 add_library(veyron_settings STATIC
     src/settings/file.cpp
@@ -244,6 +252,10 @@ if(BUILD_TESTING)
     add_executable(customize_tests tests/gameplay/vehicle/customize.cpp)
     target_link_libraries(customize_tests PRIVATE veyron_gameplay)
     add_test(NAME customize COMMAND customize_tests)
+
+    add_executable(plate_tests tests/gameplay/vehicle/plates.cpp)
+    target_link_libraries(plate_tests PRIVATE veyron_gameplay)
+    add_test(NAME plates COMMAND plate_tests)
 
     add_executable(animation_tests tests/gameplay/animations.cpp)
     target_link_libraries(animation_tests PRIVATE veyron_gameplay veyron_animations)

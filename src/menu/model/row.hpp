@@ -20,7 +20,7 @@ enum class Icon : std::uint8_t {
     gun, bullet, flame, cloud, snowflake, pause, wind,
     wrench, hourglass, tiles,
     gauge, wheel, drift, crate, knife, rocket, grenade, vest,
-    brush, bottle, tire, fuel, headlight, beam, hazard, turn_left, turn_right, muted, plate, mud,
+    brush, bottle, tire, fuel, headlight, beam, hazard, turn_left, turn_right, muted, plate, mud, pencil, shuffle,
     music, stop, seat, lean, bed, cup, phone, dumbbell, broom, folder, copy, play, blank
 };
 

@@ -4,7 +4,7 @@
 
 namespace veyron {
 
-enum class SpawnOption : std::uint8_t { none, warp_in, delete_previous, ready, remove_tracker };
+enum class SpawnOption : std::uint8_t { none, warp_in, delete_previous, ready, remove_tracker, custom_plate };
 
 constexpr std::uint8_t bit(SpawnOption option) noexcept
 {

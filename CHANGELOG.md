@@ -2,6 +2,17 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Vehicle → Customize → Plate → Type plate puts your own text on the number plate, up to 8 letters, digits and spaces. Typing needs a keyboard. With a controller it puts your saved plate on the vehicle.
+- Vehicle → Customize → Plate → Use on spawned cars gives every car you spawn your plate. Both are saved in `Veyron.ini`.
+
+### Changed
+
+- Random plate moved to Vehicle → Customize → Plate.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added

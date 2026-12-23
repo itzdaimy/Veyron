@@ -71,6 +71,7 @@ struct World {
     int hazard_calls = 0;
     float dirt = 0.42f;
     int plates = 0;
+    int plate_type = 0;
     std::uint32_t scenario = 0;
     std::uint64_t model = 0x4892BE1F9E76DE37ULL;
     bool passenger = false;
@@ -484,6 +485,9 @@ struct World {
             require(count == 3 && entity == vehicle && dirt >= 0 && dirt <= 1, hash);
             washes += dirt == 0;
             return VISE_OK;
+        case VEHICLE::GET_VEHICLE_PLATE_TYPE:
+            require(count == 2 && known && entity != player, hash);
+            return number(static_cast<std::uint64_t>(plate_type));
         case VEHICLE::_RESET_VEHICLE_NUMBER_PLATE_TEXT:
             require(count == 2 && entity == vehicle, hash);
             ++plates;

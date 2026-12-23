@@ -149,9 +149,19 @@ The game lets you carry two long guns, two handguns and one melee weapon plus ex
 | --- | --- |
 | Lights & sirens | Headlights, High beams, Hazards, Left indicator, Right indicator, Siren and Lights only, which keeps the siren lights on without the sound. Siren and Lights only need a vehicle with a siren. |
 | Dirt | Clean, 10% to 90%, or Filthy. Changes right away. |
-| Random plate | Gives the vehicle a new random number plate. |
+| Plate | Opens Type plate, Use on spawned cars and Random plate, described below. |
 
 These change the vehicle you are in, only in free roam. The light switches show what you last set on that vehicle with Veyron, not what the game or the driver did. To force headlights off that the game turned on, switch them on and off once.
+
+##### Plate
+
+| Option | What it does |
+| --- | --- |
+| Type plate | Type up to 8 letters, digits and spaces. Enter saves the plate and puts it on the vehicle you are in. On foot it is only saved. Enter on an empty field removes your saved plate. With a controller, this puts your saved plate on the vehicle. |
+| Use on spawned cars | Toggle, off by default. Every vehicle you spawn with Veyron gets your saved plate. Traffic keeps its own plates. |
+| Random plate | Gives the vehicle a new random number plate. |
+
+Vehicles without a plate, such as boats, are skipped. Type plate and Use on spawned cars only work on the exact GTA VI 1.0.2.1 game files.
 
 #### Performance
 
@@ -227,7 +237,7 @@ Freeze time, Freeze weather, Wind, Slow motion, Traffic and People pause during 
 
 ### Profiles
 
-A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, favorites, recent cars, spawn options and menu settings are not part of it.
+A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, number plate, favorites, recent cars, spawn options and menu settings are not part of it.
 
 | Option | What it does |
 | --- | --- |
@@ -259,7 +269,7 @@ Freeze time, Freeze weather and Slow motion are part of a profile, but still nev
 | Remember toggles | When on, your toggles, run speed, weapon options, engine power, top speed, wind, traffic and people are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
 | Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
-| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, run speed, weapon, vehicle and world options, loadouts, favorites and recent cars stay as they are. |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all four spawn options on, turns Use on spawned cars off, and forgets a skipped version. Your toggles, run speed, weapon, vehicle and world options, loadouts, saved plate, favorites and recent cars stay as they are. |
 
 While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
 

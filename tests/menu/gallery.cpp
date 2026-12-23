@@ -51,6 +51,7 @@ Menu sample_menu()
         menu.preferences.recent.push_front(catalog::find_model(model));
     }
     menu.preferences.loadouts[0] = presets[0].loadout;
+    menu.preferences.plate = clean_plate("VEYRON");
     menu.profiles.count = 2;
     menu.profiles.profiles[0].rename("Chaos");
     menu.profiles.profiles[0].setup.toggles = bit(Toggle::god_mode);
@@ -113,6 +114,7 @@ std::string_view example(PageKind page)
     case PageKind::menu_search: return "car";
     case PageKind::search: return "gro";
     case PageKind::animation_search: return "phone selfie";
+    case PageKind::plate_text: return "";
     default: return "Chaos";
     }
 }

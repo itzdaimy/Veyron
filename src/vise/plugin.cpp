@@ -9,6 +9,7 @@
 #include "gameplay/vehicle/autopilot/autopilot.hpp"
 #include "gameplay/vehicle/customize/appearance.hpp"
 #include "gameplay/vehicle/customize/lights.hpp"
+#include "gameplay/vehicle/customize/plate/plate.hpp"
 #include "gameplay/vehicle/spawn/spawner.hpp"
 #include "gameplay/vehicle/tuning/tuning.hpp"
 #include "gameplay/weapons/ammo.hpp"
@@ -63,6 +64,8 @@ struct Session {
     veyron::Autopilot autopilot;
     veyron::Armory armory;
     veyron::Lights lights;
+    veyron::Plates plates;
+    veyron::PlateFitter fitter;
     veyron::Performer performer;
     veyron::ProfileLibrary profiles;
     std::uint16_t replacement = veyron::catalog::no_vehicle;
@@ -314,6 +317,12 @@ ToolResult run_tool(const Command& command, std::uint64_t now)
         return session.performer.stop(session.host);
     case veyron::Tool::switch_light:
         return session.lights.flip(session.host, static_cast<veyron::Light>(command.choice), now);
+    case veyron::Tool::random_plate:
+        session.fitter = {};
+        break;
+    case veyron::Tool::set_plate:
+        session.fitter = {};
+        return veyron::set_plate(session.host, session.plates, preferences.plate);
     case veyron::Tool::set_dirt:
         session.dirt_at = now + 500;
         break;
@@ -354,6 +363,7 @@ bool navigate(bool opening)
     else if (controller != Action::none)
         menu.prompts = pad.prompts;
 
+    menu.plate_problem = veyron::plate_problem(session.host, session.plates);
     typed.drain([&](char letter) { menu.type(letter); });
     const auto previous = menu.preferences;
     const auto action = key != Action::none ? key : controller;
@@ -530,6 +540,8 @@ void VISE_CALL on_tick(void*, double)
         if (spawn == ToolResult::spawned) {
             menu.preferences.recent.push_front(session.spawner.vehicle());
             session.save_at = veyron::now_ms() + 350;
+            if (menu.preferences.has(veyron::SpawnOption::custom_plate))
+                session.fitter.begin(session.spawner.last(), menu.preferences.plate, veyron::now_ms());
         }
         menu.spawned = session.spawner.vehicle();
         const bool replaced = spawn == ToolResult::spawned && menu.spawned == session.replacement;
@@ -543,6 +555,10 @@ void VISE_CALL on_tick(void*, double)
     }
     const auto& preferences = session.menu.preferences;
     const auto now = veyron::now_ms();
+    if (const auto fitted = session.fitter.update(session.host, session.plates, now); fitted != ToolResult::none) {
+        session.menu.result = fitted;
+        display = session.menu;
+    }
     session.gameplay.watch(session.host, now);
     update_armory(now);
     const bool steered = player_steered();

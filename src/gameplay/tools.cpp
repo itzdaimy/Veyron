@@ -1,4 +1,5 @@
 #include "tools.hpp"
+#include "game/memory/image.hpp"
 #include "natives.hpp"
 #include "player/health.hpp"
 #include "player/player.hpp"
@@ -172,11 +173,7 @@ ToolResult Gameplay::check_wanted(vise::Host host, std::uint64_t now) noexcept
     }
 
     if (!heat.running()) {
-        vise_target_image_info_v1 target{};
-        if (host.target_image(&target) != VISE_OK || vise::view(target.build) != vise::natives::kBuild ||
-            target.coff_timestamp != 0x6AF783D4 || target.image_size != 184995840)
-            return ToolResult::heat_unavailable;
-        if (!heat.start())
+        if (!memory::known_image(host) || !heat.start())
             return ToolResult::heat_unavailable;
         host.log(VISE_LOG_INFO, "Veyron: checking residual heat");
         return ToolResult::checking;

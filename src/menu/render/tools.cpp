@@ -47,6 +47,9 @@ static bool success(ToolResult result) noexcept
     case ToolResult::took_over:
     case ToolResult::drive_stopped:
     case ToolResult::plate_changed:
+    case ToolResult::plate_set:
+    case ToolResult::plate_saved:
+    case ToolResult::plate_removed:
     case ToolResult::performing:
     case ToolResult::animation_stopped:
     case ToolResult::car_brought:
@@ -153,6 +156,19 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::waypoint_gone: return "Stopped, the waypoint is gone";
     case ToolResult::stuck: return "Stopped, the car got stuck";
     case ToolResult::plate_changed: return "New number plate";
+    case ToolResult::plate_set: {
+        const int length = std::snprintf(buffer, size, "Plate set to %s", menu.preferences.plate.letters.data());
+        return written(buffer, length, size);
+    }
+    case ToolResult::plate_saved: return "Plate saved";
+    case ToolResult::plate_removed: return "Plate removed";
+    case ToolResult::plate_refused: return "The plate didn't take, try again";
+    case ToolResult::plate_missed: return "Spawned, plate didn't take";
+    case ToolResult::no_plate: return "This vehicle has no plate";
+    case ToolResult::type_plate_first: return "Type a plate first";
+    case ToolResult::typing_needs_keyboard: return "Typing needs a keyboard";
+    case ToolResult::needs_known_build: return "Needs GTA VI 1.0.2.1";
+    case ToolResult::plates_off: return "Custom plates are off this session";
     case ToolResult::performing: return "Playing. Walk to stop.";
     case ToolResult::animation_stopped: return "Animation stopped";
     case ToolResult::not_performing: return "No animation is playing";

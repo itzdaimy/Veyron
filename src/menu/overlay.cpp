@@ -159,7 +159,8 @@ std::string_view select_label(const Row& row) noexcept
     case RowKind::link: return "OPEN";
     case RowKind::car: return "SPAWN";
     case RowKind::toggle: return row.on ? "TURN OFF" : "TURN ON";
-    case RowKind::field: return row.profile == ProfileAction::save_new ? "SAVE" : std::string_view{};
+    case RowKind::field:
+        return row.profile == ProfileAction::save_new || row.tool == Tool::set_plate ? "SAVE" : std::string_view{};
     case RowKind::info:
     case RowKind::binding: return {};
     default: break;

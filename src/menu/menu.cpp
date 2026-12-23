@@ -158,7 +158,7 @@ Command Menu::choose(const Row& row) noexcept
         if (row.toggle != Toggle::none)
             preferences.toggles ^= bit(row.toggle);
         else if (row.option != SpawnOption::none)
-            preferences.spawn_options ^= bit(row.option);
+            switch_option(row.option);
         else if (row.setting == Setting::remember)
             preferences.remember_toggles = !preferences.remember_toggles;
         else if (row.setting == Setting::photos)
@@ -177,6 +177,7 @@ Command Menu::choose(const Row& row) noexcept
         auto kept = Preferences{};
         apply(kept, setup_of(preferences));
         kept.loadouts = preferences.loadouts;
+        kept.plate = preferences.plate;
         kept.favorites = preferences.favorites;
         kept.recent = preferences.recent;
         preferences = kept;
@@ -189,15 +190,25 @@ Command Menu::choose(const Row& row) noexcept
     return row.tool == Tool::none ? Command{} : choose_tool(row);
 }
 
+static void fill(TextInput& input, std::string_view text) noexcept
+{
+    input = {};
+    input.length = static_cast<std::uint8_t>(text.copy(input.text.data(), input.text.size() - 1));
+}
+
 Command Menu::open(PageId target) noexcept
 {
+    if (target.kind == PageKind::plate_text && plate_problem != ToolResult::none) {
+        result = plate_problem;
+        return {};
+    }
     const bool typed = takes_text(target.kind);
     if (typed && prompts != Prompts::keyboard) {
         if (target.kind == PageKind::profile_name) {
             profile_name = {};
             return choose_profile(ProfileAction::save_new);
         }
-        result = ToolResult::needs_keyboard;
+        result = target.kind == PageKind::plate_text ? ToolResult::typing_needs_keyboard : ToolResult::needs_keyboard;
         return {};
     }
     result = ToolResult::none;
@@ -209,6 +220,8 @@ Command Menu::open(PageId target) noexcept
         return {};
     if (target.kind == PageKind::profile_name)
         profile_name = {};
+    else if (target.kind == PageKind::plate_text)
+        fill(plate_input, preferences.plate.view());
     else if (typed)
         refresh_search();
     return target.kind == PageKind::profiles ? choose_profile(ProfileAction::refresh) : Command{};
@@ -245,6 +258,32 @@ Command Menu::change_dirt(int step, bool cycle) noexcept
     return command;
 }
 
+void Menu::switch_option(SpawnOption option) noexcept
+{
+    if (option == SpawnOption::custom_plate && !preferences.has(option)) {
+        if (plate_problem != ToolResult::none || preferences.plate.empty()) {
+            result = plate_problem != ToolResult::none ? plate_problem : ToolResult::type_plate_first;
+            return;
+        }
+    }
+    preferences.spawn_options ^= bit(option);
+}
+
+Command Menu::save_plate() noexcept
+{
+    if (page().kind == PageKind::plate_text) {
+        const bool had_plate = !preferences.plate.empty();
+        preferences.plate = clean_plate(plate_input.query());
+        navigator.back();
+        if (preferences.plate.empty()) {
+            preferences.spawn_options &= static_cast<std::uint8_t>(~bit(SpawnOption::custom_plate));
+            result = had_plate ? ToolResult::plate_removed : ToolResult::none;
+            return {};
+        }
+    }
+    return {Command::Kind::tool, Tool::set_plate};
+}
+
 Command Menu::choose_tool(const Row& row) noexcept
 {
     Command command{Command::Kind::tool, row.tool};
@@ -276,6 +315,8 @@ Command Menu::choose_tool(const Row& row) noexcept
         break;
     case Tool::set_dirt:
         return change_dirt(1, true);
+    case Tool::set_plate:
+        return save_plate();
     case Tool::switch_light:
         command.choice = static_cast<int>(row.light);
         break;
@@ -423,10 +464,13 @@ void Menu::type(char letter) noexcept
             return;
         }
         query.text[--query.length] = 0;
-    } else if (query.length < catalog::max_query) {
-        query.text[query.length++] = letter;
     } else {
-        return;
+        const bool plate = page().kind == PageKind::plate_text;
+        if (plate)
+            letter = plate_letter(letter);
+        if (!letter || query.length >= (plate ? PlateText::longest : catalog::max_query))
+            return;
+        query.text[query.length++] = letter;
     }
     refresh_search();
 }

@@ -408,8 +408,9 @@ void test_customize()
     CHECK(command.tool == Tool::set_dirt && command.choice == 10 && menu.selected().shown_value() == "Filthy");
     CHECK(menu.handle(Action::right).choice == 10);
     CHECK(menu.handle(Action::select).choice == 0 && menu.selected().shown_value() == "Clean");
-    menu.handle(Action::down);
-    CHECK(menu.handle(Action::select).tool == Tool::random_plate);
+    go(menu, 2);
+    CHECK(menu.page().kind == PageKind::plate && menu.rows() == 3);
+    menu.handle(Action::back);
     go(menu, 0);
     CHECK(menu.page().kind == PageKind::lights && menu.rows() == 7);
     menu.lights = bit(Light::hazards);
@@ -418,6 +419,61 @@ void test_customize()
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::switch_light && command.choice == static_cast<int>(Light::hazards));
     CHECK(menu.selected().on && !menu.preferences.toggles);
+}
+
+void test_plates()
+{
+    Menu menu;
+    go(menu, 3);
+    go(menu, 1);
+    go(menu, 2);
+    go(menu, 1);
+    CHECK(menu.result == ToolResult::type_plate_first && !menu.selected().on);
+    go(menu, 0);
+    CHECK(menu.page().kind == PageKind::plate_text && menu.typing());
+    for (const char letter : std::string_view("vice-city'86"))
+        menu.type(letter);
+    CHECK(menu.selected().label == "VICECITY" && menu.selected().shown_value() == "8 of 8");
+    auto command = menu.handle(Action::select);
+    CHECK(command.kind == Command::Kind::tool && command.tool == Tool::set_plate);
+    CHECK(menu.page().kind == PageKind::plate && menu.preferences.plate.view() == "VICECITY");
+    CHECK(menu.selected().detail == "VICECITY");
+    go(menu, 1);
+    CHECK(menu.selected().on && menu.preferences.has(SpawnOption::custom_plate));
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).tool == Tool::random_plate);
+
+    const auto plate = menu.page();
+    menu.home();
+    go(menu, 7);
+    go(menu, 5);
+    CHECK(menu.preferences.plate.view() == "VICECITY" && !menu.preferences.has(SpawnOption::custom_plate));
+    menu.home();
+    go(menu, 3);
+    go(menu, 1);
+    go(menu, 2);
+    CHECK(menu.page() == plate);
+
+    menu.prompts = Prompts::playstation;
+    CHECK(menu.handle(Action::select).tool == Tool::set_plate && menu.page() == plate);
+    menu.prompts = Prompts::keyboard;
+    go(menu, 1);
+    go(menu, 0);
+    CHECK(menu.plate_input.query() == "VICECITY");
+    for (int i = 0; i < 8; ++i)
+        menu.type(erase_only);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none && menu.result == ToolResult::plate_removed);
+    CHECK(menu.preferences.plate.empty() && !menu.preferences.has(SpawnOption::custom_plate));
+    menu.prompts = Prompts::xbox;
+    go(menu, 0);
+    CHECK(menu.page() == plate && menu.result == ToolResult::typing_needs_keyboard);
+    menu.prompts = Prompts::keyboard;
+    menu.plate_problem = ToolResult::needs_known_build;
+    go(menu, 0);
+    CHECK(menu.page() == plate && menu.result == ToolResult::needs_known_build);
+    menu.preferences.plate = clean_plate("VICE6");
+    go(menu, 1);
+    CHECK(menu.result == ToolResult::needs_known_build && !menu.selected().on);
 }
 
 void test_animations()
@@ -637,6 +693,7 @@ int main()
     test_arsenal();
     test_driving();
     test_customize();
+    test_plates();
     test_animations();
     test_menu_search();
     test_profiles();

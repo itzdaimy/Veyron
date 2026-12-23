@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/plate/text.hpp"
 #include "gameplay/player/movement/run_speed.hpp"
 #include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/autopilot/options.hpp"
@@ -29,6 +30,7 @@ struct Preferences {
     TuningOptions tuning;
     DriveOptions drive;
     Loadouts loadouts{};
+    PlateText plate;
     std::uint8_t spawn_options = default_spawn_options;
     Favorites favorites;
     Recent recent;

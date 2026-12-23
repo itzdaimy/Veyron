@@ -19,6 +19,8 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::vehicle: return vehicle_view(menu);
     case PageKind::customize: return customize_view(menu);
     case PageKind::lights: return lights_view(menu);
+    case PageKind::plate: return plate_view(menu);
+    case PageKind::plate_text: return plate_text_view(menu);
     case PageKind::performance: return performance_view(menu);
     case PageKind::autopilot: return autopilot_view(menu);
     case PageKind::spawn: return spawn_view(menu);
@@ -63,6 +65,8 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::vehicle: return vehicle_row(menu, index);
     case PageKind::customize: return customize_row(menu, index);
     case PageKind::lights: return lights_row(menu, index);
+    case PageKind::plate: return plate_row(menu, index);
+    case PageKind::plate_text: return plate_text_row(menu, index);
     case PageKind::performance: return performance_row(menu, index);
     case PageKind::autopilot: return autopilot_row(menu, index);
     case PageKind::spawn: return spawn_row(menu, index);

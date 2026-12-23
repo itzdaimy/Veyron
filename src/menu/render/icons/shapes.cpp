@@ -167,6 +167,10 @@ std::string_view row(Icon icon) noexcept
     case Icon::mud:
         return "M8 9 A4.5 4.5 0 0 1 16 8.5 C19 8.5 19.5 12.5 17 13.5 C17.5 17 12.5 18 11 15.5 C7.5 17 4.5 13 8 9 Z "
                "M5 5.5 L5.1 5.5 M19.5 17.5 L19.6 17.5 M6 19.5 L6.1 19.5";
+    case Icon::pencil:
+        return "M4 20 L5 15.5 L16.5 4 L20 7.5 L8.5 19 Z M14 6.5 L17.5 10";
+    case Icon::shuffle:
+        return "M3 7 L7 7 L15.5 17 L21 17 M3 17 L7 17 L9.5 14 M13 10 L15.5 7 L21 7 M18 4 L21 7 L18 10 M18 14 L21 17 L18 20";
     case Icon::folder:
         return "M3 18.5 L3 6.5 A1.5 1.5 0 0 1 4.5 5 L9 5 L11 7.5 L19.5 7.5 A1.5 1.5 0 0 1 21 9 L21 18.5 "
                "A1.5 1.5 0 0 1 19.5 20 L4.5 20 A1.5 1.5 0 0 1 3 18.5 Z";
