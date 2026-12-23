@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace veyron::update {
+namespace veyron {
 
 namespace {
 

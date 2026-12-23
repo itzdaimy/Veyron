@@ -72,6 +72,12 @@ void binding(const Drawing& d, int row, Prompts device, float y, Color color) no
         d.text(device == Prompts::keyboard ? keyboard[row] : gamepad[row], 351, y, 17, color, VISE_TEXT_ALIGN_RIGHT);
 }
 
+float fitting(const Drawing& d, std::string_view text, float size, Face face, float room) noexcept
+{
+    const float needed = d.measure(text, size, face);
+    return needed > room ? size * room / needed : size;
+}
+
 void row_content(const Drawing& d, const Menu& menu, const Row& row, bool selected, float y, float pulse) noexcept
 {
     const auto color = selected ? ink : white;
@@ -88,7 +94,7 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
     if (row.kind == RowKind::field) {
         if (!selected)
             d.frame(16, y - 21, 352, 42, pink.alpha(0.75f));
-        const bool empty = menu.search.query().empty();
+        const bool empty = menu.query().empty();
         row_icon(d, row.icon, 37 + inset, y, selected ? ink : pink);
         d.text(row.label, 61 + inset, y, 19, empty ? (selected ? ink.alpha(0.55f) : muted) : color,
                VISE_TEXT_ALIGN_LEFT, empty ? Face::body : face);
@@ -98,9 +104,15 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
 
     const auto label_color = row.kind == RowKind::info ? (selected ? ink.alpha(0.6f) : muted) : color;
     const bool long_label = row.label.size() > 22;
-    const bool show_detail = !row.detail.empty() && row.label.size() + row.detail.size() <= 30;
     row_icon(d, row.icon, 37 + inset, y, label_color);
-    d.text(row.label, 61 + inset, y, long_label ? 17.f : 20.f, label_color, VISE_TEXT_ALIGN_LEFT, face);
+    const float label_room = row.kind == RowKind::link ? 210.f : 290.f;
+    const float label_size = fitting(d, row.label, long_label ? 17.f : 20.f, face, label_room);
+    d.text(row.label, 61 + inset, y, label_size, label_color, VISE_TEXT_ALIGN_LEFT, face);
+    const auto detail = [&](float right) {
+        const float room = right - 76 - d.measure(row.label, label_size, face);
+        if (!row.detail.empty() && d.measure(row.detail, 14, Face::body) <= room)
+            d.text(row.detail, right, y, 14, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT, Face::body);
+    };
 
     switch (row.kind) {
     case RowKind::link:
@@ -108,29 +120,33 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
         if (!row.shown_value().empty())
             d.text(row.shown_value(), 326, y, 16, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT,
                    Face::body);
+        else
+            detail(326);
         return;
     case RowKind::toggle:
         switch_mark(d, 334, y, row.on, selected);
+        detail(306);
         return;
-    case RowKind::choice:
-        d.text(row.shown_value(), 305, y, row.shown_value().size() > 8 ? 15.5f : 19.f, color,
-               VISE_TEXT_ALIGN_CENTER, face);
+    case RowKind::choice: {
+        const float size = row.shown_value().size() > 8 ? 15.5f : 19.f;
+        const float room = std::max(44.f, d.measure(row.shown_value(), size, face) / 2 + 13);
+        d.text(row.shown_value(), 349 - room, y, size, color, VISE_TEXT_ALIGN_CENTER, face);
         if (selected) {
-            chevron(d, 261, y, -1, color);
+            chevron(d, 349 - 2 * room, y, -1, color);
             chevron(d, 349, y, 1, color);
         }
         return;
+    }
     case RowKind::info:
         if (!row.shown_value().empty())
             d.text(row.shown_value(), 351, y, 15, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT,
                    Face::body);
         return;
     case RowKind::car:
+    case RowKind::action:
         if (row.pinned)
             pin_mark(d, 344, y);
-        if (show_detail)
-            d.text(row.detail, row.pinned ? 326.f : 351.f, y, 14, selected ? ink.alpha(0.7f) : muted,
-                   VISE_TEXT_ALIGN_RIGHT, Face::body);
+        detail(row.pinned ? 326.f : 351.f);
         return;
     default:
         return;
@@ -143,7 +159,7 @@ std::string_view select_label(const Row& row) noexcept
     case RowKind::link: return "OPEN";
     case RowKind::car: return "SPAWN";
     case RowKind::toggle: return row.on ? "TURN OFF" : "TURN ON";
-    case RowKind::field:
+    case RowKind::field: return row.profile == ProfileAction::save_new ? "SAVE" : std::string_view{};
     case RowKind::info:
     case RowKind::binding: return {};
     default: break;
@@ -152,6 +168,16 @@ std::string_view select_label(const Row& row) noexcept
     case UpdateChoice::install: return "UPDATE";
     case UpdateChoice::later:
     case UpdateChoice::skip: return "SELECT";
+    default: break;
+    }
+    switch (row.profile) {
+    case ProfileAction::load: return "LOAD";
+    case ProfileAction::overwrite: return "SAVE";
+    case ProfileAction::add_copied: return "ADD";
+    case ProfileAction::open_folder:
+    case ProfileAction::show_file: return "OPEN";
+    case ProfileAction::copy_text: return "COPY";
+    case ProfileAction::remove: return "DELETE";
     default: break;
     }
     switch (row.setting) {
@@ -165,6 +191,11 @@ std::string_view select_label(const Row& row) noexcept
     case Setting::slow_motion:
     case Setting::traffic:
     case Setting::people:
+    case Setting::engine_power:
+    case Setting::top_speed:
+    case Setting::drive_style:
+    case Setting::drive_speed:
+    case Setting::loadout:
     case Setting::account:
     case Setting::amount: return "ADJUST";
     default: break;
@@ -173,12 +204,25 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::none: return "SELECT";
     case Tool::set_time: return "SET TIME";
     case Tool::waypoint:
+    case Tool::to_my_car:
     case Tool::location: return "TELEPORT";
+    case Tool::bring_car: return "BRING";
+    case Tool::everything_off: return "TURN OFF";
     case Tool::undo_teleport: return "UNDO";
     case Tool::heal: return "HEAL";
     case Tool::set_wanted:
     case Tool::set_weather: return "SET";
-    case Tool::refill_ammo: return "REFILL";
+    case Tool::set_dirt: return "ADJUST";
+    case Tool::random_plate: return "CHANGE";
+    case Tool::play_animation: return "PLAY";
+    case Tool::stop_animation: return "STOP";
+    case Tool::refill_ammo:
+    case Tool::fill_all_ammo:
+    case Tool::armor: return "REFILL";
+    case Tool::give_weapon:
+    case Tool::get_loadout: return "GET";
+    case Tool::save_loadout: return "SAVE";
+    case Tool::drive: return "SELECT";
     case Tool::add_money: return "ADD";
     case Tool::remove_money: return "REMOVE";
     default: return "APPLY";
@@ -204,7 +248,7 @@ void footer(const Drawing& d, const Menu& menu, const Row& row, float y) noexcep
     const bool home = menu.page().kind == PageKind::home;
     const bool checking = menu.result == ToolResult::checking || menu.downloading();
     const bool pinning = row.kind == RowKind::car && !menu.typing();
-    const bool erasing = menu.typing() && keys && !menu.search.query().empty();
+    const bool erasing = menu.typing() && keys && !menu.query().empty();
     const auto back = home ? "CLOSE" : checking ? "CANCEL" : erasing ? "ERASE" : "BACK";
     prompt(d, back, device, Button::back, "Backspace", 90, keys ? 320.f : 354.f, y);
 
@@ -305,7 +349,8 @@ void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) no
         d.text(trail.view(), 18, 99, 12, muted.alpha(0.85f), VISE_TEXT_ALIGN_LEFT, Face::body);
     Caption title;
     title.add(pages::view(menu, menu.page()).title);
-    d.text(title.view(), 18, title_y, 24, pink, VISE_TEXT_ALIGN_LEFT, Face::display);
+    d.text(title.view(), 18, title_y, fitting(d, title.view(), 24, Face::display, 280), pink, VISE_TEXT_ALIGN_LEFT,
+           Face::display);
     char position[16];
     std::snprintf(position, sizeof(position), "%d  /  %d", menu.row() + 1, menu.rows());
     d.text(menu.save_failed ? "Save failed" : position, 364, title_y, 16, menu.save_failed ? pink : muted,

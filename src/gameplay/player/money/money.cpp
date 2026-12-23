@@ -57,7 +57,7 @@ ToolResult Money::change(vise::Host host, Account account, std::int64_t dollars)
     if (const auto result = check_player(host, ped); result != ToolResult::none)
         return result;
     if (!resolve(host))
-        return ToolResult::money_unavailable;
+        return ToolResult::needs_newer_vise;
     const auto held = balance(host, account);
     if (held == money::unknown)
         return ToolResult::unavailable;

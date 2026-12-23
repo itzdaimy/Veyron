@@ -15,6 +15,7 @@ struct Gamepad {
     bool select = false;
     bool back = false;
     bool pin = false;
+    bool steering = false;
 };
 
 class Navigation {

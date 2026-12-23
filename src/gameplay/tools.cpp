@@ -2,12 +2,16 @@
 #include "natives.hpp"
 #include "player/health.hpp"
 #include "player/player.hpp"
+#include "vehicle/current.hpp"
+#include "vehicle/customize/appearance.hpp"
 #include "vehicle/repair.hpp"
+#include "weapons/ammo.hpp"
 #include "weapons/weapons.hpp"
 
 #include <vise_game.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace veyron {
@@ -16,19 +20,6 @@ using vise::game::NativeInvoker;
 using vise::game::Vehicle;
 using vise::NativeHandle;
 using namespace vise::natives;
-
-static ToolResult current_vehicle(NativeInvoker game, NativeHandle ped, NativeHandle& vehicle) noexcept
-{
-    const auto handle = game.try_call<NativeHandle>(PED::GET_VEHICLE_PED_IS_USING, ped, false);
-    if (!handle)
-        return ToolResult::unavailable;
-    if (!handle->valid())
-        return ToolResult::no_vehicle;
-    if (!available(game, *handle))
-        return ToolResult::unavailable;
-    vehicle = *handle;
-    return ToolResult::none;
-}
 
 static ToolResult wash(NativeInvoker game, NativeHandle ped) noexcept
 {
@@ -83,13 +74,33 @@ static ToolResult set_wanted(NativeInvoker game, NativeHandle ped, int stars) no
         ? ToolResult::wanted_set : ToolResult::unconfirmed;
 }
 
+ToolResult Gameplay::go_to_car(vise::Host host, NativeHandle ped, std::uint64_t now) noexcept
+{
+    constexpr float door_distance = 2.5f;
+    const NativeInvoker game(host);
+    NativeHandle found;
+    if (const auto result = car.find(game, ped, found); result != ToolResult::none)
+        return result;
+    const auto position = read_vec3(game, ENTITY::GET_ENTITY_COORDS, found, true);
+    const auto heading = read_float(game, ENTITY::GET_ENTITY_HEADING, found);
+    if (!position || !heading)
+        return ToolResult::unavailable;
+    return travel.to_spot(host, ped, {position->x - std::cos(*heading) * door_distance,
+                                      position->y - std::sin(*heading) * door_distance, position->z + 1.f},
+                          *heading, now);
+}
+
+static bool works_in_missions(Tool tool) noexcept
+{
+    return tool == Tool::heal || tool == Tool::armor || tool == Tool::refill_ammo || tool == Tool::fill_all_ammo;
+}
+
 ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept
 {
     if (pending())
         return ToolResult::checking;
     NativeHandle ped;
-    if (auto result = check_player(host, ped, tool == Tool::heal || tool == Tool::refill_ammo);
-        result != ToolResult::none)
+    if (auto result = check_player(host, ped, works_in_missions(tool)); result != ToolResult::none)
         return result;
     const NativeInvoker game(host);
     switch (tool) {
@@ -101,10 +112,16 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);
     case Tool::location: return travel.to_landmark(host, ped, choice, now);
     case Tool::undo_teleport: return travel.undo(host, ped, now);
+    case Tool::to_my_car: return go_to_car(host, ped, now);
+    case Tool::bring_car: return car.bring(host, ped, now);
     case Tool::heal: return heal(game, ped);
     case Tool::set_wanted: return set_wanted(game, ped, choice);
+    case Tool::armor: return refill_armor(game, ped) ? ToolResult::armor_filled : ToolResult::unavailable;
     case Tool::refill_ammo: return refill_ammo(game, ped);
+    case Tool::fill_all_ammo: return fill_all_ammo(game, ped);
     case Tool::set_weather: return weather.begin(host, choice, now);
+    case Tool::set_dirt: return set_dirt(game, ped, choice);
+    case Tool::random_plate: return randomize_plate(game, ped);
     default: break;
     }
     return ToolResult::unavailable;
@@ -116,6 +133,8 @@ ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
         return travel.update(host, now);
     if (weather.pending())
         return weather.update(host, now);
+    if (car.pending())
+        return car.update(host, now);
     if (!player.valid())
         return ToolResult::none;
     if (now - started >= 6000) {

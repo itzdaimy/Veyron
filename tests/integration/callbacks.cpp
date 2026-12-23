@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -50,6 +51,9 @@ bool pad_blocked = false;
 std::set<int> blocked_keys;
 std::set<int> extra_keys;
 std::uint32_t expected_flags = VH_BLOCK_PAD_NAV;
+bool watching_pad = false;
+std::string clipboard;
+std::filesystem::path shown;
 
 vise_host_api_v1 make_host()
 {
@@ -156,7 +160,8 @@ void step(bool visible)
     in_tick = true;
     tick(nullptr, 1.0 / 60.0);
     in_tick = false;
-    const bool captured = bridge_available && polls != previous_polls;
+    const bool navigated = polls != previous_polls && !watching_pad;
+    const bool captured = bridge_available && navigated;
     CHECK(pad_blocked == captured);
     if (captured) {
         std::set<int> menu_keys{VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
@@ -165,7 +170,7 @@ void step(bool visible)
     } else {
         CHECK(blocked_keys.empty());
     }
-    if (polls == previous_polls) {
+    if (!navigated) {
         CHECK(!visible && disabled[0].empty() && disabled[2].empty());
     } else if (fail_controls) {
         CHECK(disabled[0].size() == 1 && disabled[2].empty());
@@ -199,13 +204,19 @@ void press(unsigned vk)
 
 void test_tools()
 {
+    step(false);
+    world.calls = 0;
     toggle();
     step(true);
     CHECK(screen.find("Player") != std::string::npos && world.calls == 0);
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_RETURN);
-    CHECK(screen.find("Repair vehicle") != std::string::npos && world.calls == 0);
+    CHECK(screen.find("Customize") != std::string::npos && world.calls == 0);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("Enter a vehicle") != std::string::npos && !world.repairs);
@@ -220,11 +231,12 @@ void test_tools()
     step(true);
     CHECK(world.repairs == 1 && world.tyres == 255 && world.health == 3);
     press(VK_BACK);
-    CHECK(screen.find("3  /  8") != std::string::npos);
+    CHECK(screen.find("4  /  10") != std::string::npos);
     press(VK_UP);
     press(VK_UP);
     press(VK_RETURN);
     CHECK(screen.find("Vehicle repaired") == std::string::npos);
+    press(VK_UP);
     press(VK_UP);
     press(VK_UP);
     press(VK_RETURN);
@@ -249,10 +261,9 @@ void test_tools()
     press(VK_RETURN);
     CHECK(screen.find("Checking heat") != std::string::npos && world.clears == 1);
     press(VK_BACK);
-    const int calls = world.calls;
     clock_ms += 500;
     step(true);
-    CHECK(world.calls == calls);
+    CHECK(world.clears == 1 && screen.find("Heat clear") == std::string::npos);
     press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("Balance") != std::string::npos && screen.find("$250") != std::string::npos);
@@ -290,7 +301,7 @@ void test_tools()
     CHECK(screen.find("Could not confirm") != std::string::npos);
     world.apply = true;
     press(VK_BACK);
-    CHECK(screen.find("5  /  8") != std::string::npos);
+    CHECK(screen.find("6  /  10") != std::string::npos);
     press(VK_UP);
     press(VK_UP);
     press(VK_UP);
@@ -387,6 +398,259 @@ void test_spawning()
     CHECK(saved.find("favorites=emerus\nrecent=banshee,emerus\n") != std::string::npos);
 }
 
+void test_arsenal()
+{
+    world = {};
+    world.carried = {0x5DD5E66D, 0x5875B5DC};
+    toggle();
+    step(true);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(screen.find("Mine 1") != std::string::npos);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("This loadout is empty") != std::string::npos);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Loadout saved") != std::string::npos);
+    world.carried.clear();
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("Getting weapons") != std::string::npos);
+    wait_for("Loadout ready");
+    CHECK(world.carried.size() == 2 && world.armor[0] == 80);
+    press(VK_BACK);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(screen.find("Duke 1922") != std::string::npos);
+    press(VK_RETURN);
+    wait_for("Got Duke 1922");
+    CHECK(world.in_hand == 0x63701876);
+    toggle();
+    step(false);
+    CHECK(read_settings().find("drive_speed=80\nloadout1=5875B5DC,5DD5E66D\nloadout2=\nloadout3=\n") != std::string::npos);
+}
+
+void test_driving()
+{
+    using Task = test::World::Task;
+    world = {};
+    world.in_vehicle = true;
+    world.waypoint = true;
+    world.waypoint_at = {10, 2000, 0};
+    world.speed = 10;
+    toggle();
+    step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(screen.find("On the way") != std::string::npos && screen.find("Stop driving") != std::string::npos);
+    CHECK(world.task == Task::route);
+    press(VK_RETURN);
+    CHECK(screen.find("Stopped driving") != std::string::npos && world.task == Task::none);
+    press(VK_RETURN);
+    toggle();
+    watching_pad = true;
+    step(false);
+    clock_ms += 1500;
+    step(false);
+    CHECK(world.task == Task::route && reading_controller);
+    pad = {1, veyron::Prompts::xbox};
+    pad.steering = true;
+    step(false);
+    CHECK(world.task == Task::none);
+    step(false);
+    CHECK(!reading_controller);
+    watching_pad = false;
+    pad = {};
+    toggle();
+    step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(world.task == Task::route);
+    clock_ms += 400;
+    step(true);
+    clock_ms += 400;
+    step(true);
+    clock_ms += 400;
+    press('W');
+    CHECK(screen.find("driving again") != std::string::npos && world.task == Task::none);
+    toggle();
+    step(false);
+}
+
+void test_animation()
+{
+    world = {};
+    toggle();
+    step(true);
+    press(VK_RETURN);
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("Stop animation") != std::string::npos);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(world.scenario && screen.find("Playing") != std::string::npos);
+    clock_ms += 400;
+    press('W');
+    CHECK(world.scenario);
+    toggle();
+    watching_pad = true;
+    clock_ms += 800;
+    step(false);
+    CHECK(world.scenario && reading_controller);
+    key(nullptr, 'W', 1, 0);
+    step(false);
+    CHECK(!world.scenario);
+    step(false);
+    CHECK(!reading_controller);
+    watching_pad = false;
+}
+
+void type(std::string_view text)
+{
+    for (const char letter : text)
+        key(nullptr, static_cast<unsigned char>(letter), 1, 0);
+    step(true);
+}
+
+void expect_typing(bool on)
+{
+    expected_flags = on ? VH_BLOCK_PAD_NAV | VH_BLOCK_KEYBOARD : VH_BLOCK_PAD_NAV;
+    extra_keys.clear();
+    if (!on)
+        return;
+    for (int vk = '0'; vk <= 'Z'; ++vk) {
+        if (vk <= '9' || vk >= 'A')
+            extra_keys.insert(vk);
+    }
+    extra_keys.insert({VK_SPACE, VK_OEM_7, VK_OEM_MINUS});
+}
+
+void test_menu_search()
+{
+    world = {};
+    toggle();
+    step(true);
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("Search the whole menu") != std::string::npos);
+    expect_typing(true);
+    type("GOD");
+    CHECK(screen.find("God mode") != std::string::npos && screen.find("Vehicle god mode") != std::string::npos);
+    press(VK_RETURN);
+    CHECK(world.invincible.contains(world.player.lo) && screen.find("TURN OFF") != std::string::npos);
+    toggle();
+    step(false);
+    expect_typing(false);
+}
+
+void test_profiles()
+{
+    const auto folder = preferences.parent_path() / "Veyron" / "profiles";
+    toggle();
+    step(true);
+    for (int i = 0; i < 5; ++i)
+        press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Everything off") != std::string::npos && screen.find("1  /  4") != std::string::npos);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    expect_typing(true);
+    type("CHAOS");
+    press(VK_RETURN);
+    expect_typing(false);
+    CHECK(screen.find("Profile saved") != std::string::npos && screen.find("5  /  5") != std::string::npos);
+    CHECK(std::filesystem::exists(folder / "chaos.json") && screen.find("Active") != std::string::npos);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Everything is back to normal") != std::string::npos);
+    clock_ms += 300;
+    step(true);
+    CHECK(world.invincible.empty());
+    press(VK_UP);
+    CHECK(screen.find("Active") == std::string::npos);
+    press(VK_RETURN);
+    press(VK_RETURN);
+    CHECK(screen.find("Profile loaded") != std::string::npos);
+    clock_ms += 300;
+    step(true);
+    CHECK(world.invincible.contains(world.player.lo));
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(shown == folder / "chaos.json");
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(clipboard.find("\"god_mode\"") != std::string::npos);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    CHECK(screen.find("Press again") != std::string::npos && std::filesystem::exists(folder / "chaos.json"));
+    press(VK_RETURN);
+    CHECK(screen.find("Profile deleted") != std::string::npos && std::filesystem::is_empty(folder));
+    press(VK_RETURN);
+    CHECK(shown == folder);
+    clipboard = "look at this ```json\n" + clipboard + "```";
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("Profile added") != std::string::npos && std::filesystem::exists(folder / "chaos.json"));
+    clipboard = "hello";
+    press(VK_UP);
+    press(VK_UP);
+    press(VK_RETURN);
+    CHECK(screen.find("no profile on the clipboard") != std::string::npos);
+    press(VK_UP);
+    press(VK_UP);
+    press(VK_RETURN);
+    toggle();
+    step(false);
+    CHECK(read_settings().find("toggles=\n") != std::string::npos);
+    std::filesystem::remove_all(folder.parent_path());
+}
+
+void test_last_car()
+{
+    world = {};
+    world.cars = {92};
+    world.model = veyron::catalog::vehicle(veyron::catalog::find_model("banshee"))->hash;
+    world.in_vehicle = true;
+    clock_ms += 1000;
+    step(false);
+    world.in_vehicle = false;
+    toggle();
+    step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_RETURN);
+    for (int i = 0; i < 4; ++i)
+        press(VK_DOWN);
+    press(VK_RETURN);
+    wait_for("Here's your car");
+    CHECK(world.moves == 1 && !world.creates);
+    world.exists = false;
+    press(VK_RETURN);
+    CHECK(screen.find("Spawning") != std::string::npos);
+    wait_for("Your car was gone");
+    CHECK(world.creates && world.requested == world.model);
+    toggle();
+    step(false);
+}
+
 }
 
 namespace veyron {
@@ -405,6 +669,22 @@ MenuButtons menu_buttons() noexcept
 std::filesystem::path settings_path() { return preferences; }
 bool focused() noexcept { return foreground; }
 std::uint64_t now_ms() noexcept { return clock_ms; }
+std::optional<std::string> clipboard_text() { return clipboard; }
+bool copy_text(std::string_view text)
+{
+    clipboard = text;
+    return true;
+}
+bool open_folder(const std::filesystem::path& folder)
+{
+    shown = folder;
+    return true;
+}
+bool show_file(const std::filesystem::path& file)
+{
+    shown = file;
+    return true;
+}
 Gamepad read_gamepad() noexcept
 {
     CHECK(in_tick);
@@ -471,12 +751,12 @@ int main()
     step(true);
     pad.y = -32767;
     step(true);
-    CHECK(screen.find("8  /  8") != std::string::npos);
+    CHECK(screen.find("1  /  10") != std::string::npos);
     step(true);
     pad = {};
     fail_controls = true;
     press(VK_DOWN);
-    CHECK(screen.find("1  /  8") != std::string::npos);
+    CHECK(screen.find("2  /  10") != std::string::npos);
     fail_controls = false;
     step(true);
     toggle();
@@ -524,12 +804,12 @@ int main()
     pad = {1, veyron::Prompts::xbox, 0, 0, true};
     toggle();
     step(true);
-    CHECK(screen.find("Teleport") != std::string::npos && screen.find("Vehicle") != std::string::npos);
+    CHECK(screen.find("Weapons") != std::string::npos && screen.find("Vehicle") != std::string::npos);
     CHECK(screen.find("A\n") != std::string::npos);
     step(true);
-    CHECK(screen.find("Teleport") != std::string::npos);
+    CHECK(screen.find("Weapons") != std::string::npos);
     pad.select = false;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -602,9 +882,12 @@ int main()
     toggle();
     step(true);
     CHECK(screen.find("B\n") != std::string::npos);
-    pad.y = -32767;
-    step(true);
-    pad.y = 0;
+    for (int i = 0; i < 2; ++i) {
+        pad.y = -32767;
+        step(true);
+        pad.y = 0;
+        step(true);
+    }
     pad.select = true;
     step(false);
     step(false);
@@ -614,10 +897,10 @@ int main()
     step(true);
     clock_ms += 400;
     step(true);
-    CHECK(screen.find("1  /  8") != std::string::npos);
+    CHECK(screen.find("2  /  10") != std::string::npos);
     pad.y = 0;
     step(true);
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -639,8 +922,15 @@ int main()
     pad = {};
     test_tools();
     test_spawning();
+    test_arsenal();
+    test_driving();
+    test_animation();
+    test_menu_search();
+    test_profiles();
+    test_last_car();
     toggle();
     step(true);
+    press(VK_UP);
     press(VK_UP);
     press(VK_UP);
     press(VK_RETURN);
@@ -669,11 +959,8 @@ int main()
     step(false);
     toggle();
     step(true);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
+    for (int i = 0; i < 6; ++i)
+        press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("105%") != std::string::npos && screen.find("90%") != std::string::npos);
     press(VK_UP);
@@ -690,11 +977,8 @@ int main()
     step(false);
     toggle();
     step(true);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
+    for (int i = 0; i < 6; ++i)
+        press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("100%") != std::string::npos && screen.find("95%") != std::string::npos);
     const auto locked = CreateFileW(preferences.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -716,11 +1000,8 @@ int main()
     step(false);
     toggle();
     step(true);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
-    press(VK_DOWN);
+    for (int i = 0; i < 6; ++i)
+        press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("110%") != std::string::npos);
     vise_plugin_shutdown(&host);
@@ -736,7 +1017,7 @@ int main()
     CHECK(world.traffic == 3 && world.people == 0);
     toggle();
     step(true);
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 6; ++i)
         press(VK_DOWN);
     press(VK_RETURN);
     press(VK_DOWN);

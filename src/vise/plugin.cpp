@@ -1,9 +1,18 @@
 #include "controls.hpp"
+#include "profiles.hpp"
+#include "gameplay/player/animations/performer.hpp"
 #include "gameplay/player/money/money.hpp"
+#include "gameplay/player/player.hpp"
 #include "gameplay/player/movement/movement.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
+#include "gameplay/vehicle/autopilot/autopilot.hpp"
+#include "gameplay/vehicle/customize/appearance.hpp"
+#include "gameplay/vehicle/customize/lights.hpp"
 #include "gameplay/vehicle/spawn/spawner.hpp"
+#include "gameplay/vehicle/tuning/tuning.hpp"
+#include "gameplay/weapons/ammo.hpp"
+#include "gameplay/weapons/armory.hpp"
 #include "gameplay/weapons/weapons.hpp"
 #include "gameplay/world/effects.hpp"
 #include "input/dualsense.hpp"
@@ -50,11 +59,21 @@ struct Session {
     veyron::money::Account shown_account = veyron::money::Account::wallet;
     std::uint64_t balance_at = 0;
     veyron::Spawner spawner;
+    veyron::Tuning tuning;
+    veyron::Autopilot autopilot;
+    veyron::Armory armory;
+    veyron::Lights lights;
+    veyron::Performer performer;
+    veyron::ProfileLibrary profiles;
+    std::uint16_t replacement = veyron::catalog::no_vehicle;
+    std::uint64_t dirt_at = 0;
     veyron::Navigation navigation;
     veyron::MenuButtons buttons;
     bool warned_controls = false;
     std::uint64_t pad_id = 0;
+    bool pad_steering = false;
     bool polling = false;
+    bool navigating = false;
     std::uint64_t save_at = 0;
     std::unique_ptr<veyron::update::Updater> updater;
 };
@@ -98,6 +117,7 @@ private:
 Session session;
 TypedLetters typed;
 std::atomic<bool> typing{false};
+std::atomic<bool> steering{false};
 std::atomic<Panel> panel{Panel::closed};
 std::atomic<veyron::Menu> display{};
 veyron::Overlay overlay;
@@ -105,6 +125,11 @@ std::atomic<Action> keyboard{Action::none};
 std::atomic<std::uint64_t> last_frame{0};
 std::atomic<std::uint64_t> last_tick{0};
 constexpr std::uint64_t frame_timeout_ms = 500;
+
+bool steers(std::uint32_t key) noexcept
+{
+    return key == 'W' || key == 'A' || key == 'S' || key == 'D' || key == VK_SPACE;
+}
 
 char letter_for(std::uint32_t key, std::uint32_t modifiers) noexcept
 {
@@ -130,6 +155,8 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     if (!down || (modifiers & VISE_KEY_MOD_ALT))
         return;
 
+    if (steers(key) && !typing)
+        steering = true;
     const bool repeat = (modifiers & VISE_KEY_MOD_REPEAT) != 0;
     if (key == VK_F3 && !repeat) {
         Panel expected = Panel::closed;
@@ -199,7 +226,7 @@ void change_money(const Command& command, std::uint64_t now)
 void refresh_balance(std::uint64_t now)
 {
     auto& menu = session.menu;
-    if (menu.page().kind != veyron::PageKind::money) {
+    if (menu.source().kind != veyron::PageKind::money) {
         session.balance_at = 0;
         return;
     }
@@ -210,10 +237,98 @@ void refresh_balance(std::uint64_t now)
     menu.balance = session.money.balance(session.host, menu.account);
 }
 
+void refresh_vehicle(std::uint64_t now)
+{
+    auto& menu = session.menu;
+    menu.lights = session.lights.shown();
+    if (menu.source().kind != veyron::PageKind::customize) {
+        session.dirt_at = 0;
+        return;
+    }
+    if (now < session.dirt_at)
+        return;
+    session.dirt_at = now + 500;
+    menu.dirt = veyron::dirt_level(session.host);
+}
+
+ToolResult save_loadout(int slot)
+{
+    vise::NativeHandle ped;
+    if (const auto result = veyron::check_player(session.host, ped, true); result != ToolResult::none)
+        return result;
+    const auto carried = veyron::carried_weapons(vise::game::NativeInvoker(session.host), ped);
+    if (carried.empty())
+        return ToolResult::nothing_carried;
+    session.menu.preferences.loadouts[slot] = carried;
+    return ToolResult::loadout_saved;
+}
+
+ToolResult spawn(std::uint16_t vehicle, std::uint64_t now)
+{
+    auto& menu = session.menu;
+    menu.spawned = vehicle;
+    return session.spawner.request(session.host, vehicle, menu.preferences.spawn_options, now);
+}
+
+ToolResult bring_car(std::uint64_t now)
+{
+    const auto result = session.gameplay.run(session.host, veyron::Tool::bring_car, 0, now);
+    const auto vehicle = session.gameplay.last_vehicle();
+    if (result != ToolResult::car_gone || !veyron::catalog::vehicle(vehicle))
+        return result;
+    session.replacement = vehicle;
+    return spawn(vehicle, now);
+}
+
+ToolResult run_tool(const Command& command, std::uint64_t now)
+{
+    const auto& preferences = session.menu.preferences;
+    switch (command.tool) {
+    case veyron::Tool::give_weapon:
+        return session.armory.give(session.host, command.weapon, now);
+    case veyron::Tool::get_loadout:
+        return session.armory.equip(session.host, veyron::loadout(preferences.loadouts, command.choice), now);
+    case veyron::Tool::save_loadout:
+        return save_loadout(command.choice);
+    case veyron::Tool::drive:
+        if (!session.autopilot.active())
+            return session.autopilot.start(session.host, preferences.drive, now);
+        session.autopilot.stop(session.host);
+        return ToolResult::drive_stopped;
+    case veyron::Tool::waypoint:
+    case veyron::Tool::location:
+    case veyron::Tool::undo_teleport:
+    case veyron::Tool::to_my_car:
+        session.autopilot.stop(session.host);
+        session.performer.stop(session.host);
+        break;
+    case veyron::Tool::bring_car:
+        return bring_car(now);
+    case veyron::Tool::everything_off:
+        session.autopilot.stop(session.host);
+        session.performer.stop(session.host);
+        return ToolResult::everything_off;
+    case veyron::Tool::play_animation:
+        return session.performer.play(session.host, command.animation, now);
+    case veyron::Tool::stop_animation:
+        return session.performer.stop(session.host);
+    case veyron::Tool::switch_light:
+        return session.lights.flip(session.host, static_cast<veyron::Light>(command.choice), now);
+    case veyron::Tool::set_dirt:
+        session.dirt_at = now + 500;
+        break;
+    default:
+        break;
+    }
+    return session.gameplay.run(session.host, command.tool, command.choice, now);
+}
+
 bool navigate(bool opening)
 {
     session.polling = true;
+    session.navigating = true;
     const auto pad = veyron::read_gamepad();
+    session.pad_steering = pad.steering;
     auto& menu = session.menu;
     if (opening) {
         session.navigation = {};
@@ -257,12 +372,15 @@ bool navigate(bool opening)
         keep_open = false;
         break;
     case Command::Kind::tool:
-        if (!pending)
-            menu.result = session.gameplay.run(session.host, command.tool, command.choice, now);
+        if (!pending || command.tool == veyron::Tool::everything_off)
+            menu.result = run_tool(command, now);
         break;
     case Command::Kind::spawn:
-        menu.spawned = command.vehicle;
-        menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
+        session.replacement = veyron::catalog::no_vehicle;
+        menu.result = spawn(command.vehicle, now);
+        break;
+    case Command::Kind::profile:
+        veyron::run_profile_command(session.host, session.profiles, menu, command);
         break;
     case Command::Kind::money:
         if (!pending)
@@ -279,11 +397,14 @@ bool navigate(bool opening)
     }
     if (menu.result == ToolResult::spawning)
         menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
+    else if (menu.result == ToolResult::fetching)
+        menu.progress = static_cast<std::uint8_t>(session.armory.progress());
     else if (menu.result == ToolResult::downloading)
         menu.progress = menu.update.progress;
     else
         menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
     refresh_balance(now);
+    refresh_vehicle(now);
     typing = menu.typing();
     if (menu.preferences != previous)
         session.save_at = now + 350;
@@ -331,6 +452,58 @@ void save_changes()
     display = session.menu;
 }
 
+void update_armory(std::uint64_t now)
+{
+    if (!session.armory.busy())
+        return;
+    auto& menu = session.menu;
+    const auto result = session.armory.update(session.host, now);
+    if (result != ToolResult::none) {
+        menu.result = result;
+        menu.weapon = session.armory.weapon();
+        menu.arrived = static_cast<std::uint8_t>(session.armory.arrived());
+        menu.expected = static_cast<std::uint8_t>(session.armory.expected());
+        menu.progress = 0;
+        display = menu;
+    } else if (menu.result == ToolResult::fetching) {
+        menu.progress = static_cast<std::uint8_t>(session.armory.progress());
+        display = menu;
+    }
+}
+
+bool watching_controls()
+{
+    return session.autopilot.active() || session.performer.active();
+}
+
+bool player_steered()
+{
+    const bool pressed = steering.exchange(false);
+    if (!watching_controls())
+        return false;
+    if (panel == Panel::closed) {
+        session.polling = true;
+        session.pad_steering = veyron::read_gamepad().steering;
+    }
+    return pressed || session.pad_steering;
+}
+
+void update_autopilot(bool steered, std::uint64_t now)
+{
+    auto& menu = session.menu;
+    if (session.autopilot.active()) {
+        const auto result = session.autopilot.update(session.host, menu.preferences.drive, steered, now);
+        if (result != ToolResult::none) {
+            menu.result = result;
+            display = menu;
+        }
+    }
+    if (menu.driving != session.autopilot.active()) {
+        menu.driving = session.autopilot.active();
+        display = menu;
+    }
+}
+
 void VISE_CALL on_tick(void*, double)
 {
     if (session.offline) {
@@ -342,12 +515,15 @@ void VISE_CALL on_tick(void*, double)
     }
     if (panel != Panel::closed)
         update_panel();
-    if (panel == Panel::closed && session.polling) {
+    if (panel == Panel::closed && session.navigating) {
         session.gameplay.cancel(session.host);
-        veyron::release_gamepad();
-        session.polling = false;
+        session.navigating = false;
         typing = false;
         typed.clear();
+    }
+    if (panel == Panel::closed && session.polling && !watching_controls()) {
+        veyron::release_gamepad();
+        session.polling = false;
     }
     if (const auto spawn = session.spawner.update(session.host, veyron::now_ms()); spawn != ToolResult::none) {
         auto& menu = session.menu;
@@ -356,7 +532,9 @@ void VISE_CALL on_tick(void*, double)
             session.save_at = veyron::now_ms() + 350;
         }
         menu.spawned = session.spawner.vehicle();
-        menu.result = spawn;
+        const bool replaced = spawn == ToolResult::spawned && menu.spawned == session.replacement;
+        menu.result = replaced ? ToolResult::car_replaced : spawn;
+        session.replacement = veyron::catalog::no_vehicle;
         menu.progress = 0;
         display = menu;
     } else if (session.menu.result == ToolResult::spawning) {
@@ -365,6 +543,13 @@ void VISE_CALL on_tick(void*, double)
     }
     const auto& preferences = session.menu.preferences;
     const auto now = veyron::now_ms();
+    session.gameplay.watch(session.host, now);
+    update_armory(now);
+    const bool steered = player_steered();
+    update_autopilot(steered, now);
+    session.performer.update(session.host, steered, now);
+    session.lights.update(session.host, now);
+    session.tuning.update(session.host, preferences.tuning, preferences.toggles, now);
     session.world.update(session.host, preferences.world, preferences.toggles, now);
     session.weapons.update(session.host, preferences.weapons, now);
     session.movement.update(session.host, preferences.run_speed, preferences.toggles, now, session.world.time_scale());
@@ -453,8 +638,10 @@ vise_status_t start(vise::Host host)
         std::filesystem::path folder;
         try {
             folder = veyron::settings_path().parent_path();
-            if (!folder.empty())
+            if (!folder.empty()) {
                 banner = folder / L"Veyron" / L"banner.png";
+                session.profiles = veyron::ProfileLibrary(folder / L"Veyron" / L"profiles");
+            }
         } catch (...) {
             host.log(VISE_LOG_WARN, "Veyron: could not locate banner.png");
         }

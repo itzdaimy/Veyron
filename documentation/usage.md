@@ -25,9 +25,15 @@ Veyron reads DualSense and DualSense Edge controllers directly over USB or Bluet
 
 ## Pages
 
-Home lists Player, Weapons, Vehicle and Teleport. Scroll down for World, Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
+Home opens on Player, with Weapons and Vehicle below it and Search one press Up. Scroll down for Teleport, World, Profiles, Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
 
 Most gameplay actions only work in free roam. During a mission they show “Free roam only”.
+
+### Search
+
+Search on Home looks through the whole menu. Every word you type has to be in the name of an option, its page or its description, so “tires” finds both Bulletproof tires and Repair vehicle. Options and pages come first, then weapons, animations and cars, up to 50 results.
+
+The results are the real options. Select flips a toggle, runs an action or opens a page, and Left and Right change a value. The page an option comes from is shown next to it, or below the list for options with a value. Backspace erases a letter, and on an empty search it goes back. Search needs a keyboard.
 
 ### Player
 
@@ -40,6 +46,7 @@ Most gameplay actions only work in free roam. During a mission they show “Free
 | Abilities | Opens Infinite stamina, Infinite Focus and Infinite breath. |
 | Wanted & police | Opens the wanted level and police options. |
 | Money | Opens your wallet, bank and stash. |
+| Animations | Opens the animations, described below. |
 
 #### Movement
 
@@ -79,27 +86,95 @@ Most gameplay actions only work in free roam. During a mission they show “Free
 
 Money changes are saved with your story, so back up your save first. If VISE is too old for this, the page says “Needs a newer VISE”.
 
-### Weapons
-
-Everything here also works during missions.
+#### Animations
 
 | Option | What it does |
 | --- | --- |
+| Stop animation | Ends the animation. |
+| Search | Type words from the name or group, such as “sit phone”. It shows up to 50 matches. Search needs a keyboard. |
+| Groups | Dance, Sit, Lean, Lie down, Stand, Smoke & drink, Phone & camera, Workout and Work & chores, 640 animations in total. Left and Right jump four at a time. |
+
+An animation plays on the spot until you walk or choose Stop animation, also with the menu closed. Animations for sitting, leaning and lying down play without furniture, so stand in front of a chair, wall or bed for the best result. They only work on foot in free roam.
+
+### Weapons
+
+Give weapon, Loadouts and explosives only work in free roam. Everything else here also works during missions.
+
+| Option | What it does |
+| --- | --- |
+| Loadouts | Opens your saved and ready-made loadouts, described below. |
+| Give weapon | Pistols, Revolvers, SMGs, Shotguns, Rifles, Snipers, Heavy & launchers and Melee. Pick one to get it with full ammo. If you are already full, it replaces one of the same kind. |
+| Explosives & gear | Opens explosives, body armor and ammo, described below. |
 | Infinite ammo | Toggle. None of your weapons run out of ammo. |
 | No reload | Toggle. You keep shooting without reloading. |
 | Refill ammo | Fills the weapon you are holding. Without one that uses ammo it says “Nothing to refill”. |
 | Damage | 1x, 2x, 5x, 10x, 50x or 100x. Counts for guns, melee and explosives. |
 | Special ammo | Off, Explosive or Fire. Explosive ammo can hurt you up close, so turn on God mode first. |
 
+#### Loadouts
+
+| Option | What it does |
+| --- | --- |
+| Loadout | Mine 1 to 3 are your own slots. Assault, Close quarters, Marksman and Heavy are ready-made. The weapons in it are listed at the bottom of the page. |
+| Get loadout | Gives you the weapons in it with full ammo and body armor. Long guns, handguns or melee weapons that are not in the loadout are removed if the loadout has its own of that kind. Weapons of other kinds stay. |
+| Save what I carry | Overwrites the selected slot with the weapons you carry now. Only for your own slots. Attachments and skins are not saved. |
+
+The game lets you carry two long guns, two handguns and one melee weapon plus explosives. If it refuses a weapon, the page says how many you got.
+
+#### Explosives & gear
+
+| Option | What it does |
+| --- | --- |
+| Flash Grenade, Frag Grenade, Molotov, Sticky Bomb | Gives you as many as you can carry. |
+| Body armor | Fills your body armor. Also works during missions. |
+| Fill all ammo | Fills every weapon and explosive you carry. Also works during missions. |
+
 ### Vehicle
 
 | Option | What it does |
 | --- | --- |
 | Spawn vehicle | Opens the spawner, described below. |
+| Customize | Opens the lights, dirt and number plate, described below. |
+| Performance | Opens Engine power, Top speed, Drift mode, Nitrous, Bulletproof tires and Infinite fuel, described below. |
+| Drive to waypoint | Opens self-driving, described below. |
+| Bring my car | Puts the last car or bike you were in on the ground in front of you. You have to be on foot, and nobody else can be driving it. If the game already removed it, you get a new one of the same model with your spawn options, without its old paint and parts. Boats, aircraft, trains and trailers stay where they are, use Teleport → To my car for those. |
 | Repair vehicle | Fixes the body, engine and tires of the vehicle you are in. On foot it says “Enter a vehicle first”. |
 | Wash vehicle | Removes all dirt from the vehicle you are in. |
 | Vehicle god mode | Repairs your current vehicle when enabled or when you get in, applies damage protection, and repairs cosmetic and mechanical damage that gets through. Protection ends when you exit or turn it off. |
 | Auto flip | Toggle. When your car is tilted past about 60° and has nearly stopped for a second, Veyron sets it back on its wheels. Cars that are still rolling are left alone. |
+
+#### Customize
+
+| Option | What it does |
+| --- | --- |
+| Lights & sirens | Headlights, High beams, Hazards, Left indicator, Right indicator, Siren and Lights only, which keeps the siren lights on without the sound. Siren and Lights only need a vehicle with a siren. |
+| Dirt | Clean, 10% to 90%, or Filthy. Changes right away. |
+| Random plate | Gives the vehicle a new random number plate. |
+
+These change the vehicle you are in, only in free roam. The light switches show what you last set on that vehicle with Veyron, not what the game or the driver did. To force headlights off that the game turned on, switch them on and off once.
+
+#### Performance
+
+| Option | What it does |
+| --- | --- |
+| Engine power | 1x, 1.5x, 2x, 3x, 5x or 10x. High power makes a car hard to control. |
+| Top speed | Normal, +25%, +50%, +75% or +100%. |
+| Drift mode | Toggle. Less grip, so you slide through corners. |
+| Nitrous | Toggle. Gives your vehicle nitrous if it has none and keeps it full. Use it while accelerating with L3 or the horn key. |
+| Bulletproof tires | Toggle. Your tires can't pop. |
+| Infinite fuel | Toggle. Keeps the tank full. |
+
+These apply to the vehicle you are in, also during missions. It goes back to normal when you get out, switch cars or turn them off.
+
+#### Drive to waypoint
+
+| Option | What it does |
+| --- | --- |
+| Start driving | Your car follows the GPS route to your waypoint. It becomes Stop driving on the way. |
+| Style | Calm follows traffic. Fast overtakes and ignores red lights. |
+| Speed | 40 to 200 km/h in steps of 20. It slows down near the end. |
+
+Set a waypoint and sit in the driver's seat of a car or bike first. You can close the menu while it drives. Steer, brake or accelerate to take over. It also stops when you arrive, leave the seat, remove the waypoint, teleport or start a mission. It only works in free roam and always starts off.
 
 #### Spawn vehicle
 
@@ -128,6 +203,7 @@ When a car is selected, a card next to the menu shows the game's photo of it wit
 | --- | --- |
 | To waypoint | Teleports to your map waypoint. Without one it says “Set a map waypoint first”. |
 | Location | Use Left and Right to pick one of 18 places, then Select to go there. |
+| To my car | Teleports you next to the last vehicle you were in. You have to be on foot. If the game already removed it, it says “Your car is gone”. |
 | Undo teleport | Returns you to where you were before the last teleport, facing the same way. Use it again to go back. |
 
 Veyron loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or F3 while “Teleporting” shows to cancel.
@@ -149,16 +225,41 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 
 Freeze time, Freeze weather, Wind, Slow motion, Traffic and People pause during missions and come back afterwards. Freeze time, Freeze weather and Slow motion always start off when you launch the game.
 
+### Profiles
+
+A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, favorites, recent cars, spawn options and menu settings are not part of it.
+
+| Option | What it does |
+| --- | --- |
+| Everything off | Turns off every toggle and puts run speed, damage, special ammo, wind, slow motion, traffic, people, engine power and top speed back to normal. It also stops Drive to waypoint and the animation that is playing. Money, weapons, your wanted level, the time and your car's looks stay as they are. |
+| Save as new | Type a name and press Enter to save your current setup. Without a name, or with a controller, it becomes Profile 1, Profile 2 and so on. |
+| Add from clipboard | Adds a profile someone shared as text. Copy the text first. Adding a profile never loads it. |
+| Open folder | Opens the folder with your profiles. |
+
+Your profiles are listed below that, up to 20. The one that matches your current setup shows “Active”.
+
+| Option | What it does |
+| --- | --- |
+| Load | Replaces your whole setup. What the profile doesn't turn on goes off. |
+| Save over it | Replaces the profile with your current setup. |
+| Show file | Opens the folder with the profile's file selected, so you can send it to someone. |
+| Copy as text | Copies the profile, so you can paste it in a chat. |
+| Delete | Deletes the profile and its file. It asks you to press again first. |
+
+To add a file you got from someone, put the `.json` in the folder and open Profiles again. A profile can only change the options listed above. See [the file format](configuration.md#profiles).
+
+Freeze time, Freeze weather and Slow motion are part of a profile, but still never turn on by themselves when the game starts.
+
 ### Settings
 
 | Option | What it does |
 | --- | --- |
 | UI scale | 80% to 125% in steps of 5. Left and Right stop at the limits. Select steps up and wraps around. |
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
-| Remember toggles | When on, your toggles, run speed, weapon options, wind, traffic and people are saved and turn back on the next time the game starts. |
+| Remember toggles | When on, your toggles, run speed, weapon options, engine power, top speed, wind, traffic and people are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
 | Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
-| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, run speed, weapon and world options, favorites and recent cars stay as they are. |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, run speed, weapon, vehicle and world options, loadouts, favorites and recent cars stay as they are. |
 
 While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
 

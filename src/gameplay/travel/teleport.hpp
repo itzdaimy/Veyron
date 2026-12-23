@@ -12,6 +12,8 @@ class Teleport {
 public:
     ToolResult to_waypoint(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
     ToolResult to_landmark(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
+    ToolResult to_spot(vise::Host host, vise::NativeHandle ped, vise::Vec3 position, float heading,
+                       std::uint64_t now) noexcept;
     ToolResult undo(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
     void cancel(vise::Host host) noexcept;

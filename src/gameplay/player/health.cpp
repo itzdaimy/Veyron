@@ -8,8 +8,9 @@ namespace veyron {
 using vise::game::Ped;
 using namespace vise::natives;
 
-static bool refill_armor(vise::game::NativeInvoker game, const Ped& ped, vise::NativeHandle handle) noexcept
+bool refill_armor(vise::game::NativeInvoker game, vise::NativeHandle handle) noexcept
 {
+    const Ped ped(game, handle);
     bool limited = false;
     bool complete = true;
     for (std::int32_t zone = 0; zone < Ped::kArmourZoneCount; ++zone) {
@@ -29,7 +30,7 @@ ToolResult heal(vise::game::NativeInvoker game, vise::NativeHandle handle) noexc
     const auto maximum = read_int(game, PED::GET_PED_MAX_HEALTH, handle);
     if (!maximum || !ped.set_health(std::max(*maximum, least_health)))
         return ToolResult::unavailable;
-    return refill_armor(game, ped, handle) ? ToolResult::healed : ToolResult::unconfirmed;
+    return refill_armor(game, handle) ? ToolResult::healed : ToolResult::unconfirmed;
 }
 
 }

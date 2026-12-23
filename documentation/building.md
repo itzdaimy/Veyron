@@ -42,12 +42,21 @@ All tests run offline, without the game.
 | `gameplay` | Repair, wanted level and time of day against a simulated game |
 | `toggles` | Each toggle applying, re-applying and undoing itself |
 | `effects` | Weapon options, weather, world effects and their pause during missions |
+| `last_car` | Bringing your last car, going to it, and what happens when it is gone or taken |
+| `profiles` | Reading, writing and sharing profile files, including broken and hostile ones |
 | `teleport` | Waypoint, landmark, undo and cancel flows, including ground and water probes |
 | `heat` | The heat record search with synthetic memory |
 | `dualsense` | DualSense USB and Bluetooth report parsing |
 | `layout` | Menu layout at 720p, 1080p, 1440p and ultrawide |
+| `menu_gallery` | Every page of the menu opens and draws inside the panel |
 
 The `layout` test also renders preview images such as `home.png`, `player.png` and `teleport.png` into the build folder. Shapes are approximated with GDI+, while text uses the same Oswald and Outfit rendering as the game. CI uploads them as the `menu-previews` artifact on every run.
+
+### Menu images
+
+The `menu_gallery` test opens every page of the menu by itself and saves it to `menu-images` in the build folder, with the same tree as the menu: `home-1.png`, `vehicle/vehicle-1.png`, `vehicle/spawn/spawn-1.png` and so on. Pages with more than four rows get several images. New pages show up without extra work, as long as another page links to them.
+
+On every push to `main` that changes code, CI replaces the [`menu-images` branch](https://github.com/itzdaimy/Veyron/tree/menu-images) with the new images. That branch always holds a single commit, so don't build on it. Pull requests only get the `menu-images` artifact. After changing only fonts or the banner in `assets`, start the CI workflow by hand to refresh it.
 
 With a DualSense plugged in, an optional hardware check opens and releases the controller three times:
 
@@ -72,6 +81,7 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | --- | --- |
 | `src/vise` | Plugin entry, VISE callbacks and menu input reservation |
 | `src/menu` | Menu state, pages and the HUD overlay |
+| `src/menu/search` | The index behind Search, built by walking the menu |
 | `src/menu/render` | Drawing helpers, wordmark, icons and the header image |
 | `src/menu/render/text` | Embedded fonts, text rendering and the label cache |
 | `src/gameplay` | Toggles and one-time actions |
@@ -80,7 +90,9 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/input` | Menu navigation and DualSense parsing |
 | `src/input/windows` | DualSense HID, SDL3 and XInput readers |
 | `src/settings` | `Veyron.ini` loading and saving |
-| `src/platform` | Windows helpers |
+| `src/settings/profiles` | Profile files |
+| `src/json` | JSON reader for profiles and updates |
+| `src/platform` | Windows helpers, the clipboard and Explorer |
 | `tests` | Offline tests, organized like `src` |
 | `assets/fonts` | Oswald and Outfit, compiled into `Veyron.asi` |
 | `assets/branding` | Logo and banner. `banner-header.jpg` is the built-in header, a 960×220 crop of `banner.png` compiled into `Veyron.asi` |

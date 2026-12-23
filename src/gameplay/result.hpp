@@ -7,7 +7,10 @@ namespace veyron {
 enum class Tool : std::uint8_t {
     none, repair, wash, clear_wanted, set_time, waypoint, location, undo_teleport,
     heal, set_wanted, add_money, remove_money,
-    refill_ammo, set_weather
+    refill_ammo, set_weather,
+    fill_all_ammo, armor, give_weapon, get_loadout, save_loadout, drive,
+    set_dirt, random_plate, switch_light, play_animation, stop_animation,
+    bring_car, to_my_car, everything_off
 };
 
 enum class ToolResult : std::uint8_t {
@@ -17,8 +20,15 @@ enum class ToolResult : std::uint8_t {
     spawning, spawned, model_timeout, spawn_failed, lost_track, spawn_unavailable,
     needs_keyboard, pinned, unpinned, favorites_full,
     healed, wanted_set, wanted_blocked,
-    money_changed, money_full, money_empty, money_busy, money_unavailable,
+    money_changed, money_full, money_empty, money_busy, needs_newer_vise,
     ammo_refilled, no_ammo, weather_set, weather_refused,
+    fetching, weapon_ready, weapon_refused, loadout_ready, loadout_partial, loadout_empty, loadout_saved,
+    nothing_carried, armor_filled,
+    driving, arrived, took_over, drive_stopped, left_seat, not_driving, cars_only, waypoint_gone, stuck,
+    plate_changed, performing, animation_stopped, not_performing, on_foot_only,
+    car_brought, car_replaced, no_last_car, car_gone, car_taken, go_there_instead,
+    everything_off, profile_loaded, profile_saved, profile_added, profile_deleted, profile_copied, profile_failed,
+    profiles_full, confirm_delete, no_profile_copied, clipboard_busy, folder_opened, folder_failed,
     downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked
 };
 

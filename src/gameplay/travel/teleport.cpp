@@ -39,6 +39,12 @@ ToolResult Teleport::to_landmark(vise::Host host, NativeHandle ped, int index, s
     return start(host, ped, {place.x, place.y, probe_height}, place.fallback_z, std::nullopt, true, now);
 }
 
+ToolResult Teleport::to_spot(vise::Host host, NativeHandle ped, Vec3 position, float heading,
+                             std::uint64_t now) noexcept
+{
+    return start(host, ped, position, std::nullopt, heading, false, now);
+}
+
 ToolResult Teleport::undo(vise::Host host, NativeHandle ped, std::uint64_t now) noexcept
 {
     if (!back)

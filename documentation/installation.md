@@ -42,6 +42,7 @@ The hash must match the one in the release.
 | --- | --- |
 | `plugins/Veyron.asi` | The plugin |
 | `plugins/Veyron.ini` | Your settings and saved toggles, written after your first change |
+| `plugins/Veyron/profiles` | Your profiles, see [configuration](https://github.com/itzdaimy/Veyron/blob/main/documentation/configuration.md#profiles) |
 | `plugins/Veyron/banner.png` | Optional header image, see [configuration](https://github.com/itzdaimy/Veyron/blob/main/documentation/configuration.md#header-image) |
 | `plugins/Veyron/backup/` | The previous `Veyron.asi`, kept by the updater |
 | `plugins/Veyron/update/` | A download in progress, removed when it finishes |

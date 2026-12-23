@@ -140,6 +140,19 @@ void test_preferences()
     loaded = load_preferences();
     CHECK(loaded.favorites.count == Favorites::capacity && loaded.photos);
     CHECK(save_preferences(loaded) && load_preferences() == loaded);
+
+    std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=drift_mode,nitrous,infinite_fuel\nengine_power=300\n"
+                               "top_speed=75\ndrive_style=fast\ndrive_speed=140\nloadout1=\nloadout2=5DD5E66D,5875B5DC,1,oops\n";
+    loaded = load_preferences();
+    CHECK((loaded.tuning == veyron::TuningOptions{300, 75}) && loaded.toggles == (bit(veyron::Toggle::drift_mode) |
+          bit(veyron::Toggle::nitrous) | bit(veyron::Toggle::infinite_fuel)));
+    CHECK((loaded.drive == veyron::DriveOptions{veyron::DriveStyle::fast, 140}));
+    CHECK(loaded.loadouts[0].empty() && (loaded.loadouts[1] == veyron::Loadout{0x5DD5E66D, 0x5875B5DC}));
+    CHECK(save_preferences(loaded) && load_preferences() == loaded);
+    loaded.remember_toggles = false;
+    CHECK(save_preferences(loaded));
+    loaded = load_preferences();
+    CHECK(loaded.tuning == veyron::TuningOptions{} && loaded.drive.speed == 140 && loaded.loadouts[1].count == 2);
 }
 
 }

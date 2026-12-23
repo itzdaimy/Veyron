@@ -24,11 +24,13 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 
 ## Features
 
-- **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, cops and everyone ignore you, money
-- **Weapons**: infinite ammo, no reload, refill ammo, damage up to 100x, explosive or fire ammo
-- **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
-- **Teleport**: to your waypoint, to 18 landmarks, and undo
+- **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, cops and everyone ignore you, money, 640 of the game's own animations with search
+- **Weapons**: give any of 84 weapons, three loadouts of your own and four ready-made ones, explosives, body armor, infinite ammo, no reload, refill ammo, damage up to 100x, explosive or fire ammo
+- **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; engine power up to 10x, top speed, drift mode, nitrous, bulletproof tires, infinite fuel, self-driving to your waypoint; lights and sirens, dirt, random plate; bring your last car to you, repair, wash, Vehicle god mode, Auto flip
+- **Teleport**: to your waypoint, to 18 landmarks, to your last vehicle, and undo
 - **World**: time of day, weather, freeze time and weather, wind, slow motion, traffic and people from empty to 3x
+- **Search**: find any option, weapon, animation or car from Home and use it right there
+- **Profiles**: save up to 20 setups, switch with one press, share them as `.json`, or turn everything off at once
 - **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using

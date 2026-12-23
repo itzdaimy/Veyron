@@ -372,4 +372,26 @@ std::span<const VehicleClass> classes() noexcept
     return class_table;
 }
 
+std::uint16_t find_hash(std::uint64_t hash) noexcept
+{
+    for (std::size_t i = 0; i < std::size(vehicle_table); ++i) {
+        if (vehicle_table[i].hash == hash)
+            return static_cast<std::uint16_t>(i);
+    }
+    return no_vehicle;
+}
+
+bool drives_on_roads(std::uint64_t hash) noexcept
+{
+    const auto* known = vehicle(find_hash(hash));
+    if (!known)
+        return true;
+    const auto label = class_table[known->type].label;
+    for (const std::string_view other : {"Boats & Watercraft", "Helicopters", "Planes", "Trailers", "Trains"}) {
+        if (label == other)
+            return false;
+    }
+    return true;
+}
+
 }

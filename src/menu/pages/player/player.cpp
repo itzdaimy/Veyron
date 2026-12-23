@@ -17,7 +17,9 @@ static constexpr Row player_rows[] = {
     {.label = "Wanted & police", .icon = Icon::siren, .kind = RowKind::link, .target = {PageKind::police},
      .note = "Stars, heat and who notices you."},
     {.label = "Money", .icon = Icon::cash, .kind = RowKind::link, .target = {PageKind::money},
-     .note = "Wallet, bank and stash."}
+     .note = "Wallet, bank and stash."},
+    {.label = "Animations", .icon = Icon::music, .kind = RowKind::link, .target = {PageKind::animations},
+     .note = "Dance, sit, smoke and 600 more."}
 };
 
 PageView player_view(const Menu&) noexcept

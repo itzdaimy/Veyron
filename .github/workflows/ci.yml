@@ -59,3 +59,50 @@ jobs:
           path: build/*.png
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Upload menu images
+        uses: actions/upload-artifact@v7
+        with:
+          name: menu-images
+          path: build/menu-images
+          if-no-files-found: error
+          retention-days: 14
+
+  menu-images:
+    name: Publish menu images
+    needs: build
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Get the images
+        uses: actions/download-artifact@v8
+        with:
+          name: menu-images
+          path: menu-images
+
+      - name: Make them smaller
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pngquant
+          find menu-images -name '*.png' -exec pngquant --force --ext .png --speed 1 -- {} +
+
+      - name: Update the menu-images branch
+        working-directory: menu-images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git init --quiet --initial-branch menu-images
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git add --all
+          if git fetch --quiet --depth 1 origin menu-images && git diff --cached --quiet FETCH_HEAD; then
+            echo 'The menu looks the same, nothing to update.'
+            exit 0
+          fi
+          git commit --quiet --message "Menu images from ${GITHUB_SHA::7}"
+          git push --force origin menu-images

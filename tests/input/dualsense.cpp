@@ -48,6 +48,8 @@ int main()
     usb[2] = 0;
     usb[8] = 8;
     CHECK(nav.poll(decode_dualsense(usb), 550) == Action::none);
+    CHECK(decode_dualsense(usb).steering && !centered.steering);
+    CHECK(decode_dualsense(bluetooth).steering && decode_dualsense(basic).steering);
     bluetooth.fill(0);
     std::copy(basic.begin(), basic.end(), bluetooth.begin());
     CHECK(decode_dualsense(bluetooth).select);

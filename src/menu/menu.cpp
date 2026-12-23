@@ -1,5 +1,7 @@
 #include "menu.hpp"
 #include "pages/pages.hpp"
+#include "search/index.hpp"
+#include "gameplay/player/animations/catalog/animations.hpp"
 #include "gameplay/travel/landmarks.hpp"
 #include "gameplay/world/weather.hpp"
 
@@ -22,6 +24,13 @@ bool Menu::has_note() const noexcept
     return result != ToolResult::none || !selected().note.empty();
 }
 
+PageId Menu::source() const noexcept
+{
+    if (page().kind != PageKind::menu_search || row() == 0 || row() > menu_search.count)
+        return page();
+    return finder::entries()[menu_search.results[static_cast<std::size_t>(row() - 1)]].page;
+}
+
 bool Menu::car_list() const noexcept
 {
     switch (page().kind) {
@@ -37,6 +46,7 @@ bool Menu::car_list() const noexcept
 void Menu::home() noexcept
 {
     navigator.reset();
+    navigator.select(1, rows());
     result = ToolResult::none;
 }
 
@@ -86,6 +96,18 @@ void Menu::set_update(const update::Status& status) noexcept
     navigator.select(row(), rows());
 }
 
+void Menu::set_profiles(const ProfileList& list, ToolResult outcome, int saved) noexcept
+{
+    profiles = list;
+    result = outcome;
+    const bool finished = (page().kind == PageKind::profile_name && outcome == ToolResult::profile_saved) ||
+                          (page().kind == PageKind::profile && outcome == ToolResult::profile_deleted);
+    if (finished)
+        navigator.back();
+    if (page().kind == PageKind::profiles)
+        navigator.select(saved >= 0 ? first_profile_row + saved : row(), rows());
+}
+
 Command Menu::handle(Action action) noexcept
 {
     const auto current = selected();
@@ -108,6 +130,8 @@ Command Menu::handle(Action action) noexcept
         return {};
     case Action::left:
     case Action::right:
+        if (current.tool == Tool::set_dirt)
+            return change_dirt(action == Action::left ? -1 : 1, false);
         adjust(current, action == Action::left ? -1 : 1, false);
         return {};
     case Action::pin:
@@ -125,21 +149,12 @@ Command Menu::choose(const Row& row) noexcept
     case RowKind::close:
         return {Command::Kind::close};
     case RowKind::link:
-        if (row.target.kind == PageKind::search && prompts != Prompts::keyboard) {
-            result = ToolResult::needs_keyboard;
-            return {};
-        }
-        result = ToolResult::none;
-        if (row.target.kind == PageKind::update) {
-            open_update();
-            return {};
-        }
-        if (navigator.open(row.target) && row.target.kind == PageKind::search)
-            refresh_search();
-        return {};
+        return open(row.target);
     case RowKind::car:
         return {Command::Kind::spawn, Tool::none, 0, row.vehicle};
     case RowKind::toggle:
+        if (row.tool != Tool::none)
+            return choose_tool(row);
         if (row.toggle != Toggle::none)
             preferences.toggles ^= bit(row.toggle);
         else if (row.option != SpawnOption::none)
@@ -156,12 +171,12 @@ Command Menu::choose(const Row& row) noexcept
     }
     if (row.update != UpdateChoice::none)
         return choose_update(row);
+    if (row.profile != ProfileAction::none)
+        return choose_profile(row.profile);
     if (row.setting == Setting::reset) {
         auto kept = Preferences{};
-        kept.toggles = preferences.toggles;
-        kept.run_speed = preferences.run_speed;
-        kept.weapons = preferences.weapons;
-        kept.world = preferences.world;
+        apply(kept, setup_of(preferences));
+        kept.loadouts = preferences.loadouts;
         kept.favorites = preferences.favorites;
         kept.recent = preferences.recent;
         preferences = kept;
@@ -171,13 +186,69 @@ Command Menu::choose(const Row& row) noexcept
         adjust(row, 1, true);
         return {};
     }
-    return row.tool == Tool::none ? Command{} : choose_tool(row.tool);
+    return row.tool == Tool::none ? Command{} : choose_tool(row);
 }
 
-Command Menu::choose_tool(Tool tool) noexcept
+Command Menu::open(PageId target) noexcept
 {
-    Command command{Command::Kind::tool, tool};
-    switch (tool) {
+    const bool typed = takes_text(target.kind);
+    if (typed && prompts != Prompts::keyboard) {
+        if (target.kind == PageKind::profile_name) {
+            profile_name = {};
+            return choose_profile(ProfileAction::save_new);
+        }
+        result = ToolResult::needs_keyboard;
+        return {};
+    }
+    result = ToolResult::none;
+    if (target.kind == PageKind::update) {
+        open_update();
+        return {};
+    }
+    if (!navigator.open(target))
+        return {};
+    if (target.kind == PageKind::profile_name)
+        profile_name = {};
+    else if (typed)
+        refresh_search();
+    return target.kind == PageKind::profiles ? choose_profile(ProfileAction::refresh) : Command{};
+}
+
+Command Menu::choose_profile(ProfileAction action) noexcept
+{
+    const int chosen = page().kind == PageKind::profile ? page().argument : -1;
+    if (action == ProfileAction::load) {
+        if (const auto* profile = profiles.at(chosen)) {
+            apply(preferences, profile->setup);
+            result = ToolResult::profile_loaded;
+        }
+        return {};
+    }
+    if (action == ProfileAction::remove && result != ToolResult::confirm_delete) {
+        result = ToolResult::confirm_delete;
+        return {};
+    }
+    Command command{Command::Kind::profile};
+    command.profile = action;
+    command.choice = chosen;
+    return command;
+}
+
+Command Menu::change_dirt(int step, bool cycle) noexcept
+{
+    Command command{Command::Kind::tool, Tool::set_dirt};
+    if (dirt != unknown_dirt) {
+        const int next = dirt + step;
+        dirt = static_cast<std::uint8_t>(cycle && next > dirtiest ? 0 : std::clamp(next, 0, int{dirtiest}));
+        command.choice = dirt;
+    }
+    return command;
+}
+
+Command Menu::choose_tool(const Row& row) noexcept
+{
+    Command command{Command::Kind::tool, row.tool};
+    switch (row.tool) {
     case Tool::set_time:
         command.choice = hour;
         break;
@@ -194,11 +265,32 @@ Command Menu::choose_tool(Tool tool) noexcept
         }
         command.choice = stars;
         break;
+    case Tool::everything_off: {
+        Setup normal;
+        normal.drive = preferences.drive;
+        apply(preferences, normal);
+        break;
+    }
+    case Tool::give_weapon:
+        command.weapon = row.weapon;
+        break;
+    case Tool::set_dirt:
+        return change_dirt(1, true);
+    case Tool::switch_light:
+        command.choice = static_cast<int>(row.light);
+        break;
+    case Tool::play_animation:
+        command.animation = row.animation;
+        break;
+    case Tool::get_loadout:
+    case Tool::save_loadout:
+        command.choice = loadout;
+        break;
     case Tool::add_money:
     case Tool::remove_money:
         command.kind = Command::Kind::money;
         command.account = account;
-        command.dollars = tool == Tool::add_money ? money::amounts[amount] : -money::amounts[amount];
+        command.dollars = row.tool == Tool::add_money ? money::amounts[amount] : -money::amounts[amount];
         break;
     default:
         break;
@@ -258,6 +350,17 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
         preferences.world.traffic = next_level(density_levels, preferences.world.traffic, step, cycle);
     } else if (row.setting == Setting::people) {
         preferences.world.people = next_level(density_levels, preferences.world.people, step, cycle);
+    } else if (row.setting == Setting::engine_power) {
+        preferences.tuning.power = next_level(power_levels, preferences.tuning.power, step, cycle);
+    } else if (row.setting == Setting::top_speed) {
+        preferences.tuning.top_speed = next_level(top_speed_levels, preferences.tuning.top_speed, step, cycle);
+    } else if (row.setting == Setting::drive_style) {
+        preferences.drive.style = next_level(drive_styles, preferences.drive.style, step, cycle);
+    } else if (row.setting == Setting::drive_speed) {
+        preferences.drive.speed = next_level(drive_speeds, preferences.drive.speed, step, cycle);
+    } else if (row.setting == Setting::loadout) {
+        loadout = static_cast<std::uint8_t>(turn(loadout, step, loadout_choices));
+        result = ToolResult::none;
     } else if (row.setting == Setting::account) {
         account = static_cast<money::Account>(turn(static_cast<int>(account), step, money::accounts.size()));
         balance = money::unknown;
@@ -265,7 +368,7 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
     } else if (row.setting == Setting::amount) {
         amount = static_cast<std::uint8_t>(turn(amount, step, money::amounts.size()));
         result = ToolResult::none;
-    } else if (car_list() || (typing() && row.kind == RowKind::car)) {
+    } else if (car_list() || page().kind == PageKind::animation_list || (typing() && row.kind != RowKind::field)) {
         result = ToolResult::none;
         navigator.move(step * Navigator::window, rows(), false);
     }
@@ -310,7 +413,7 @@ void Menu::type(char letter) noexcept
 {
     if (!typing())
         return;
-    auto& query = search;
+    auto& query = input(*this);
     if (letter == '\b' || letter == erase_only) {
         if (!query.length) {
             if (letter == '\b') {
@@ -330,9 +433,15 @@ void Menu::type(char letter) noexcept
 
 void Menu::refresh_search() noexcept
 {
-    search.count = static_cast<std::uint8_t>(catalog::search(search.query(), search.results));
+    if (page().kind == PageKind::menu_search)
+        menu_search.count = static_cast<std::uint8_t>(finder::search(menu_search.query(), menu_search.results));
+    else if (page().kind == PageKind::animation_search)
+        animation_search.count = static_cast<std::uint8_t>(
+            animations::search(animation_search.query(), animation_search.results));
+    else if (page().kind == PageKind::search)
+        search.count = static_cast<std::uint8_t>(catalog::search(search.query(), search.results));
     result = ToolResult::none;
-    navigator.select(search.count ? 1 : 0, rows());
+    navigator.select(rows() > 1 ? 1 : 0, rows());
 }
 
 }

@@ -6,6 +6,7 @@
 #include <Xinput.h>
 
 #include <bit>
+#include <cstdlib>
 #include <string_view>
 
 namespace veyron {
@@ -21,8 +22,16 @@ void apply_dpad(Gamepad& pad, bool up, bool down, bool left, bool right) noexcep
     }
 }
 
+bool steers(int stick_x, int stick_y, int left_trigger, int right_trigger, int trigger_limit) noexcept
+{
+    constexpr int stick_limit = 16000;
+    return std::abs(stick_x) > stick_limit || std::abs(stick_y) > stick_limit ||
+           left_trigger > trigger_limit || right_trigger > trigger_limit;
+}
+
 struct SDL_Gamepad;
 enum Button { south = 0, east = 1, west = 2, dpad_up = 11, dpad_down, dpad_left, dpad_right };
+enum Axis { left_x = 0, left_y = 1, left_trigger = 4, right_trigger = 5 };
 enum Label { label_b = 2, label_cross = 5 };
 
 struct SdlApi {
@@ -41,6 +50,7 @@ struct SdlApi {
     SDL_Gamepad* (*find)(std::uint32_t) = resolve<decltype(find)>("SDL_GetGamepadFromID");
     const char* (*name)(std::uint32_t) = resolve<decltype(name)>("SDL_GetJoystickNameForID");
     bool (*button)(SDL_Gamepad*, int) = resolve<decltype(button)>("SDL_GetGamepadButton");
+    std::int16_t (*axis)(SDL_Gamepad*, int) = resolve<decltype(axis)>("SDL_GetGamepadAxis");
     int (*label)(SDL_Gamepad*, int) = resolve<decltype(label)>("SDL_GetGamepadButtonLabel");
 
     std::uint32_t active = 0;
@@ -77,6 +87,9 @@ struct SdlApi {
             pad.pin = button(device, west);
             apply_dpad(pad, button(device, dpad_up), button(device, dpad_down),
                        button(device, dpad_left), button(device, dpad_right));
+            if (axis)
+                pad.steering = steers(axis(device, left_x), axis(device, left_y), axis(device, left_trigger),
+                                      axis(device, right_trigger), 10000);
             if (label) {
                 switch (label(device, south)) {
                 case label_cross: pad.prompts = Prompts::playstation; break;
@@ -109,6 +122,7 @@ Gamepad read_xinput() noexcept
         pad.select = (input.wButtons & XINPUT_GAMEPAD_A) != 0;
         pad.back = (input.wButtons & XINPUT_GAMEPAD_B) != 0;
         pad.pin = (input.wButtons & XINPUT_GAMEPAD_X) != 0;
+        pad.steering = steers(input.sThumbLX, input.sThumbLY, input.bLeftTrigger, input.bRightTrigger, 80);
         apply_dpad(pad, input.wButtons & XINPUT_GAMEPAD_DPAD_UP, input.wButtons & XINPUT_GAMEPAD_DPAD_DOWN,
                    input.wButtons & XINPUT_GAMEPAD_DPAD_LEFT, input.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT);
         return pad;

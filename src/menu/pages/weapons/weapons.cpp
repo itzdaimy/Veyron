@@ -1,9 +1,15 @@
-#include "pages.hpp"
+#include "menu/pages/pages.hpp"
 #include "menu/menu.hpp"
 
 namespace veyron::pages {
 
 static constexpr Row weapon_rows[] = {
+    {.label = "Loadouts", .icon = Icon::crate, .kind = RowKind::link, .target = {PageKind::loadouts},
+     .note = "Save your weapons and get them back."},
+    {.label = "Give weapon", .icon = Icon::gun, .kind = RowKind::link, .target = {PageKind::weapon_kinds},
+     .note = "Pick any weapon, with full ammo."},
+    {.label = "Explosives & gear", .icon = Icon::grenade, .kind = RowKind::link, .target = {PageKind::gear},
+     .note = "Grenades, body armor and ammo."},
     {.label = "Infinite ammo", .icon = Icon::bullet, .kind = RowKind::toggle, .toggle = Toggle::infinite_ammo,
      .note = "No weapon runs out of ammo."},
     {.label = "No reload", .icon = Icon::flip, .kind = RowKind::toggle, .toggle = Toggle::no_reload,

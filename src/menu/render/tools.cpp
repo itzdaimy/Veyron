@@ -8,13 +8,16 @@ namespace veyron::ui {
 
 static bool teleporting(Tool tool) noexcept
 {
-    return tool == Tool::waypoint || tool == Tool::location || tool == Tool::undo_teleport;
+    return tool == Tool::waypoint || tool == Tool::location || tool == Tool::undo_teleport ||
+           tool == Tool::to_my_car;
 }
 
 static std::string_view waiting_for(Tool tool) noexcept
 {
     if (tool == Tool::set_weather)
         return "Changing weather";
+    if (tool == Tool::bring_car)
+        return "Moving your car";
     return teleporting(tool) ? "Teleporting" : "Checking heat";
 }
 
@@ -35,6 +38,26 @@ static bool success(ToolResult result) noexcept
     case ToolResult::money_changed:
     case ToolResult::ammo_refilled:
     case ToolResult::weather_set:
+    case ToolResult::weapon_ready:
+    case ToolResult::loadout_ready:
+    case ToolResult::loadout_saved:
+    case ToolResult::armor_filled:
+    case ToolResult::driving:
+    case ToolResult::arrived:
+    case ToolResult::took_over:
+    case ToolResult::drive_stopped:
+    case ToolResult::plate_changed:
+    case ToolResult::performing:
+    case ToolResult::animation_stopped:
+    case ToolResult::car_brought:
+    case ToolResult::car_replaced:
+    case ToolResult::everything_off:
+    case ToolResult::profile_loaded:
+    case ToolResult::profile_saved:
+    case ToolResult::profile_added:
+    case ToolResult::profile_deleted:
+    case ToolResult::profile_copied:
+    case ToolResult::folder_opened:
     case ToolResult::update_installed:
         return true;
     default:
@@ -99,11 +122,60 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::money_full: return "That account is full";
     case ToolResult::money_empty: return "That account is empty";
     case ToolResult::money_busy: return "Still processing, try again";
-    case ToolResult::money_unavailable: return "Needs a newer VISE";
+    case ToolResult::needs_newer_vise: return "Needs a newer VISE";
     case ToolResult::ammo_refilled: return "Ammo refilled";
     case ToolResult::no_ammo: return "Nothing to refill";
     case ToolResult::weather_set: return "Weather set";
     case ToolResult::weather_refused: return "The game refused that weather";
+    case ToolResult::fetching: return "Getting weapons";
+    case ToolResult::weapon_ready:
+        if (const auto* weapon = arsenal::find(menu.weapon)) {
+            const int length = std::snprintf(buffer, size, "Got %.*s", static_cast<int>(weapon->name.size()),
+                                             weapon->name.data());
+            return written(buffer, length, size);
+        }
+        return "Got it";
+    case ToolResult::weapon_refused: return "The game didn't accept that";
+    case ToolResult::loadout_ready: return "Loadout ready";
+    case ToolResult::loadout_partial:
+        return written(buffer, std::snprintf(buffer, size, "Got %d of %d weapons", menu.arrived, menu.expected), size);
+    case ToolResult::loadout_empty: return "This loadout is empty";
+    case ToolResult::loadout_saved: return "Loadout saved";
+    case ToolResult::nothing_carried: return "You're not carrying any weapons";
+    case ToolResult::armor_filled: return "Body armor filled";
+    case ToolResult::driving: return "On the way. Steer to take over.";
+    case ToolResult::arrived: return "You've arrived";
+    case ToolResult::took_over: return "You're driving again";
+    case ToolResult::drive_stopped: return "Stopped driving";
+    case ToolResult::left_seat: return "Stopped, you left the driver's seat";
+    case ToolResult::not_driving: return "Get in the driver's seat first";
+    case ToolResult::cars_only: return "Cars and bikes only";
+    case ToolResult::waypoint_gone: return "Stopped, the waypoint is gone";
+    case ToolResult::stuck: return "Stopped, the car got stuck";
+    case ToolResult::plate_changed: return "New number plate";
+    case ToolResult::performing: return "Playing. Walk to stop.";
+    case ToolResult::animation_stopped: return "Animation stopped";
+    case ToolResult::not_performing: return "No animation is playing";
+    case ToolResult::on_foot_only: return "Get out of the vehicle first";
+    case ToolResult::car_brought: return "Here's your car";
+    case ToolResult::car_replaced: return "Your car was gone. Here's a new one.";
+    case ToolResult::no_last_car: return "You haven't been in a vehicle yet";
+    case ToolResult::car_gone: return "Your car is gone";
+    case ToolResult::car_taken: return "Someone else is driving it";
+    case ToolResult::go_there_instead: return "Use Teleport \xE2\x80\xBA To my car";
+    case ToolResult::everything_off: return "Everything is back to normal";
+    case ToolResult::profile_loaded: return "Profile loaded";
+    case ToolResult::profile_saved: return "Profile saved";
+    case ToolResult::profile_added: return "Profile added";
+    case ToolResult::profile_deleted: return "Profile deleted";
+    case ToolResult::profile_copied: return "Copied. Paste it anywhere.";
+    case ToolResult::profile_failed: return "Couldn't change the profile file";
+    case ToolResult::profiles_full: return "You can keep up to 20 profiles";
+    case ToolResult::confirm_delete: return "Press again to delete it";
+    case ToolResult::no_profile_copied: return "There's no profile on the clipboard";
+    case ToolResult::clipboard_busy: return "The clipboard is busy, try again";
+    case ToolResult::folder_opened: return "Opened the folder";
+    case ToolResult::folder_failed: return "Couldn't open the folder";
     case ToolResult::downloading: return "Downloading";
     case ToolResult::update_installed: return "Installed. Restart the game to use it.";
     case ToolResult::update_cancelled: return "Download cancelled";
@@ -120,7 +192,7 @@ void tool_note(const Drawing& d, const Menu& menu, const Row& row, float y) noex
     char buffer[64];
     const auto text = message(menu, row, buffer, sizeof(buffer));
     const bool waiting = menu.result == ToolResult::checking || menu.result == ToolResult::spawning ||
-                         menu.result == ToolResult::downloading;
+                         menu.result == ToolResult::fetching || menu.result == ToolResult::downloading;
     if (menu.result == ToolResult::none || waiting) {
         d.text(text, 22, y, 16, muted, VISE_TEXT_ALIGN_LEFT, Face::body);
         if (waiting) {

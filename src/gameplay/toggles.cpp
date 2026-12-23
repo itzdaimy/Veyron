@@ -12,7 +12,9 @@ static constexpr ToggleSet vehicle_toggles = bit(Toggle::vehicle_god_mode) | bit
 
 void Toggles::update(vise::Host host, ToggleSet wanted, std::uint64_t now) noexcept
 {
-    wanted &= ~(bit(Toggle::super_jump) | bit(Toggle::freeze_time) | bit(Toggle::freeze_weather));
+    wanted &= ~(bit(Toggle::super_jump) | bit(Toggle::freeze_time) | bit(Toggle::freeze_weather) |
+                bit(Toggle::drift_mode) | bit(Toggle::nitrous) | bit(Toggle::bulletproof_tires) |
+                bit(Toggle::infinite_fuel));
     if (!wanted && !applied() && !protected_vehicle.valid()) {
         requested = 0;
         rolling = false;
@@ -42,8 +44,7 @@ static bool shield(NativeInvoker game, NativeHandle car, bool on) noexcept
     const bool visible = game.invoke_void(VEHICLE::SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED, car, !on);
     const bool rigid = game.invoke_void(VEHICLE::_SET_VEHICLE_DEFORMATION_DISABLED, car, on);
     const bool proofs = game.invoke_void(VEHICLE::_SHIELD_VEHICLE_PROOFS, car, !on);
-    const bool tyres = game.invoke_void(VEHICLE::SET_VEHICLE_TYRES_CAN_BURST, car, !on);
-    return invincible && strong && visible && rigid && proofs && tyres;
+    return invincible && strong && visible && rigid && proofs;
 }
 
 static bool vehicle_damaged(NativeInvoker game, NativeHandle car) noexcept

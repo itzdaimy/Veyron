@@ -23,6 +23,8 @@ struct VehicleClass {
 
 std::span<const Vehicle> vehicles() noexcept;
 std::span<const VehicleClass> classes() noexcept;
+std::uint16_t find_hash(std::uint64_t hash) noexcept;
+bool drives_on_roads(std::uint64_t hash) noexcept;
 
 inline const Vehicle* vehicle(std::uint16_t index) noexcept
 {

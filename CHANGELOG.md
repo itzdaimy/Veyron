@@ -2,14 +2,29 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-23
 
 ### Added
 
+- Search on Home finds every option, page, weapon, animation and car, and you can use the results right there. It needs a keyboard.
+- Profiles save your whole setup under a name, up to 20. Each one is a `.json` file you can share: send the file, or copy it as text and let someone else add it from their clipboard.
+- Profiles → Everything off turns off every toggle and puts speeds, damage, weather and traffic back to normal.
+- Vehicle → Bring my car puts the last car or bike you were in in front of you. If the game already removed it, you get a new one of the same model.
+- Teleport → To my car takes you to the last vehicle you were in.
+- Vehicle → Performance with Engine power from 1x to 10x, Top speed up to +100% and Drift mode. The car goes back to normal when you get out or turn them off.
+- Vehicle → Drive to waypoint lets your car follow the GPS route by itself, calm or fast, from 40 to 200 km/h. Steer, brake or accelerate to take over.
+- Vehicle → Performance has Nitrous that stays full, Bulletproof tires and Infinite fuel. They also work during missions and end when you get out.
+- Vehicle → Customize → Lights & sirens switches the headlights, high beams, hazards, indicators and siren, and can keep the siren lights on without the sound.
+- Vehicle → Customize has Dirt in ten steps from clean to filthy, and Random plate.
+- Player → Animations with 640 of the game's own animations in nine groups, from dancing to smoking and working out, with search. Walk or choose Stop animation to end one.
+- Weapons → Give weapon with 84 weapons in eight groups, each with full ammo.
+- Weapons → Loadouts saves the weapons you carry in three slots and gets them back. There are four ready-made loadouts too.
+- Weapons → Explosives & gear with grenades, Molotovs, sticky bombs, body armor and Fill all ammo.
 - Weapons page with Infinite ammo, No reload, Refill ammo, Damage from 1x to 100x and Special ammo, which makes your bullets explosive or sets things on fire. It also works during missions.
 - World → Weather with 12 types, and Freeze weather to keep the current one.
 - World → Freeze time, Wind, Slow motion down to 10%, and Traffic and People from none to 3x. These and Freeze weather pause during missions and come back afterwards.
 - Damage, Special ammo, Wind, Traffic and People are saved in `Veyron.ini` with your toggles. Freeze time, Freeze weather and Slow motion always start off.
+- Engine power, Top speed, Drift mode, Nitrous, Bulletproof tires, Infinite fuel, your loadouts and the driving style and speed are saved in `Veyron.ini` too.
 
 ### Changed
 
@@ -19,6 +34,7 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 ### Fixed
 
 - Icons, arrows and controller buttons no longer look bumpy. They were put together from short lines and are now drawn as smooth shapes, like the menu text.
+- Long values no longer touch the arrows next to them.
 
 ## [0.5.0] - 2026-12-22
 

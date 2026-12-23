@@ -134,11 +134,11 @@ int main()
     world.vehicle_health = 1.f;
     const auto protected_car = [&] {
         const auto car = world.vehicle.lo;
-        return world.invincible.contains(car) && world.burst_proof.contains(car) && world.strong.contains(car) &&
+        return world.invincible.contains(car) && world.strong.contains(car) &&
                world.dent_proof.contains(car) && world.rigid.contains(car) && world.shielded.contains(car);
     };
     const auto bare_car = [&] {
-        return world.invincible.empty() && world.burst_proof.empty() && world.strong.empty() &&
+        return world.invincible.empty() && world.strong.empty() &&
                world.dent_proof.empty() && world.rigid.empty() && world.shielded.empty();
     };
     toggles.update(host, car_god, 250);

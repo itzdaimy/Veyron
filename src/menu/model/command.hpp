@@ -1,5 +1,6 @@
 #pragma once
 
+#include "row.hpp"
 #include "gameplay/player/money/accounts.hpp"
 #include "gameplay/result.hpp"
 #include "gameplay/vehicle/catalog/vehicles.hpp"
@@ -9,7 +10,7 @@
 namespace veyron {
 
 struct Command {
-    enum class Kind : std::uint8_t { none, close, tool, spawn, money, update, cancel_update };
+    enum class Kind : std::uint8_t { none, close, tool, spawn, money, profile, update, cancel_update };
 
     Kind kind = Kind::none;
     Tool tool = Tool::none;
@@ -17,6 +18,9 @@ struct Command {
     std::uint16_t vehicle = catalog::no_vehicle;
     money::Account account = money::Account::wallet;
     std::int64_t dollars = 0;
+    std::uint32_t weapon = 0;
+    std::uint32_t animation = 0;
+    ProfileAction profile = ProfileAction::none;
 };
 
 }

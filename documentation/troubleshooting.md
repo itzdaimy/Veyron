@@ -12,6 +12,7 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 | `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature Veyron needs. | Enable the VISE overlay and use a full VISE install. |
 | `startup failed (…)` | Veyron could not register with VISE. | Check the Veyron message just before it. If there is none, report it. |
 | `could not save Veyron.ini, keeping changes for this session` | The settings file could not be written. | Make sure the `plugins` folder is writable and `Veyron.ini` is not read-only. |
+| `skipped profile …` | A file in `plugins/Veyron/profiles` is not a Veyron profile, or there are already 20. | Fix or remove the file, then open Profiles again. |
 | `could not locate banner.png` | The plugin folder could not be resolved for a custom header image. | The built-in header is used instead. |
 | `vehicle photos from …` | Car photos are read from that file. | Nothing. |
 | `vehicle photos are off, ttdb_ui.ttpf was not found next to the game` | Veyron could not find the game's picture store. | Set the `VISE_GAME_DIR` environment variable to the game folder and restart. |

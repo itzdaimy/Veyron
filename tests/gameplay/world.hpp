@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gameplay/weapons/catalog/weapons.hpp"
+
 #include <vise_game.hpp>
 #include <vise_story.hpp>
 
@@ -10,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <vector>
 
 namespace test {
 
@@ -51,6 +54,33 @@ struct World {
     float traffic = 1, road_traffic = 1, traffic_cap = 1;
     float people = 1, standing_people = 1, walking_people = 1;
     int densities = 0;
+    std::uint64_t give_item = 0x617E17E401ULL;
+    std::vector<std::uint32_t> carried;
+    std::set<std::uint32_t> refused;
+    std::map<std::uint32_t, int> ammo;
+    std::uint32_t in_hand = 0;
+    int gives = 0, swaps = 0;
+    float power = 1, top_speed = 0;
+    bool drifting = false;
+    float lowest_fuel = 0, nitrous = 0, tank = 0;
+    std::uint32_t boost_part = 0;
+    bool parts_fit = true;
+    int headlights = 0;
+    bool full_beam = false, left_indicator = false, right_indicator = false, siren = false, muted_siren = false;
+    std::set<std::uint32_t> light_groups;
+    int hazard_calls = 0;
+    float dirt = 0.42f;
+    int plates = 0;
+    std::uint32_t scenario = 0;
+    std::uint64_t model = 0x4892BE1F9E76DE37ULL;
+    bool passenger = false;
+    vise::NativeHandle driver{}, last{};
+    std::optional<vise::Vec3> road;
+    enum class Task { none, route, road } task = Task::none;
+    std::uint32_t driving_flags = 0;
+    float cruise = 0;
+    int tasks = 0;
+    bool traffic_ahead = false;
     bool upside_down = false;
     float speed = 0;
     float vehicle_health = 0.4f;
@@ -103,13 +133,36 @@ struct World {
         for (const auto& [known, value] : {std::pair{"VISE::_CREATE_VEHICLE", create_native},
                                            std::pair{"VISE::_ADD_CASH", add_cash},
                                            std::pair{"VISE::_BANK_CREDIT", bank_credit},
-                                           std::pair{"VISE::_BANK_DEBIT", bank_debit}}) {
+                                           std::pair{"VISE::_BANK_DEBIT", bank_debit},
+                                           std::pair{"VISE::_GIVE_ITEM_TO_PED", give_item}}) {
             if (name == known) {
                 hash = value;
                 return VISE_OK;
             }
         }
         return VISE_ERR_NOT_FOUND;
+    }
+
+    static veyron::arsenal::Place place(std::uint32_t weapon)
+    {
+        const auto* known = veyron::arsenal::find(weapon);
+        require(known, weapon);
+        return veyron::arsenal::place_of(known->kind);
+    }
+
+    bool has_room(std::uint32_t weapon) const
+    {
+        using veyron::arsenal::Place;
+        const auto used = std::count_if(carried.begin(), carried.end(),
+                                        [&](auto held) { return place(held) == place(weapon); });
+        return used < (place(weapon) == Place::melee ? 1 : place(weapon) == Place::thrown ? 4 : 2);
+    }
+
+    void drop_first(veyron::arsenal::Place from)
+    {
+        const auto found = std::find_if(carried.begin(), carried.end(), [&](auto held) { return place(held) == from; });
+        if (found != carried.end())
+            carried.erase(found);
     }
 
     vise_status_t invoke(std::uint64_t hash, vise_native_ctx_v1& call)
@@ -170,6 +223,21 @@ struct World {
                 cars.insert(spawned.lo);
             }
             return number(static_cast<std::uint32_t>(create_result));
+        }
+        if (hash == give_item) {
+            const auto weapon = static_cast<std::uint32_t>(args[2]);
+            require(count == 5 && entity == player && args[3] == 1 && (args[4] == 0 || args[4] == 2), hash);
+            ++gives;
+            if (refused.contains(weapon))
+                return number(0);
+            if (!has_room(weapon)) {
+                if (args[4] != 2)
+                    return number(1);
+                ++swaps;
+                drop_first(place(weapon));
+            }
+            carried.push_back(weapon);
+            return number(1);
         }
         if (hash == add_cash) {
             require(count == 2, hash);
@@ -319,6 +387,158 @@ struct World {
             require(count == 2 && !args[0], hash);
             breath = std::bit_cast<float>(static_cast<unsigned>(args[1]));
             return VISE_OK;
+        case WEAPON::IS_PED_CARRYING_WEAPON:
+            require(count == 3 && entity == player, hash);
+            return number(std::find(carried.begin(), carried.end(), static_cast<std::uint32_t>(args[2])) != carried.end());
+        case WEAPON::_REMOVE_PED_WEAPONS_OF_TYPE: {
+            require(count == 4 && entity == player && args[2] >= 1 && args[2] <= 3 && !args[3], hash);
+            using veyron::arsenal::Place;
+            drop_first(args[2] == 1 ? Place::melee : args[2] == 2 ? Place::handgun : Place::long_gun);
+            return VISE_OK;
+        }
+        case WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON:
+            require(count == 3 && entity == player, hash);
+            return number(args[2] ^ 0xFF);
+        case WEAPON::GET_MAX_AMMO:
+            require(count == 4 && entity == player && args[2], hash);
+            *reinterpret_cast<std::int32_t*>(args[2]) = 120;
+            return number(1);
+        case WEAPON::SET_PED_AMMO_BY_TYPE:
+            require(count == 5 && entity == player && !args[4], hash);
+            ammo[static_cast<std::uint32_t>(args[2] ^ 0xFF)] = static_cast<int>(args[3]);
+            return VISE_OK;
+        case WEAPON::SET_CURRENT_PED_WEAPON:
+            require(count == 8 && entity == player, hash);
+            in_hand = static_cast<std::uint32_t>(args[2]);
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE:
+            require(count == 3 && known && entity != player, hash);
+            power = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case VEHICLE::MODIFY_VEHICLE_TOP_SPEED:
+            require(count == 3 && known && entity != player, hash);
+            top_speed = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_REDUCE_GRIP:
+            require(count == 3 && known && entity != player, hash);
+            drifting = args[2] != 0;
+            return VISE_OK;
+        case VEHICLE::_SET_MIN_PETROL_LEVEL_FRACTION:
+            require(count == 3 && known && entity != player, hash);
+            lowest_fuel = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case VEHICLE::_HAS_NITROUS:
+            require(count == 2 && known && entity != player, hash);
+            return number(boost_part == 0x587B20F4 || tank > 0);
+        case VEHICLE::_SET_NITROUS_LEVEL:
+            require(count == 3 && known && entity != player, hash);
+            nitrous = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case VEHICLE::_OVERRIDE_NITROUS_CAPACITY:
+            require(count == 3 && known && entity != player, hash);
+            tank = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE:
+            require(count == 4 && known && args[2] == 0x587B20F4 && !args[3] && !boost_part, hash);
+            if (parts_fit)
+                boost_part = static_cast<std::uint32_t>(args[2]);
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_LIGHTS:
+            require(count == 3 && entity == vehicle && (args[2] == 1 || args[2] == 2), hash);
+            headlights = static_cast<int>(args[2]);
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_FULLBEAM:
+            require(count == 3 && entity == vehicle, hash);
+            full_beam = args[2] != 0;
+            return VISE_OK;
+        case VEHICLE::_SET_VEHICLE_ALL_LIGHTS_ON:
+            require(count == 3 && entity == vehicle, hash);
+            ++hazard_calls;
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_INDICATOR_LIGHTS:
+            require(count == 4 && entity == vehicle && args[2] <= 1, hash);
+            (args[2] ? left_indicator : right_indicator) = args[3] != 0;
+            return VISE_OK;
+        case VEHICLE::_SET_LIGHTS_STATE:
+            require(count == 6 && entity == vehicle && !args[4] && !args[5], hash);
+            if (args[3])
+                light_groups.insert(static_cast<std::uint32_t>(args[2]));
+            return VISE_OK;
+        case VEHICLE::_SET_LIGHTS_TO_CONTROL_INPUT_STATE:
+            require(count == 6 && entity == vehicle && !args[3] && !args[4] && !args[5], hash);
+            light_groups.erase(static_cast<std::uint32_t>(args[2]));
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_SIREN:
+            require(count == 3 && entity == vehicle, hash);
+            siren = args[2] != 0;
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS:
+            require(count == 3 && entity == vehicle, hash);
+            muted_siren = args[2] != 0;
+            return VISE_OK;
+        case VEHICLE::GET_VEHICLE_DIRT_LEVEL:
+            require(count == 2 && entity == vehicle, hash);
+            return number(real(dirt));
+        case VEHICLE::SET_VEHICLE_DIRT_LEVEL:
+            dirt = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            require(count == 3 && entity == vehicle && dirt >= 0 && dirt <= 1, hash);
+            washes += dirt == 0;
+            return VISE_OK;
+        case VEHICLE::_RESET_VEHICLE_NUMBER_PLATE_TEXT:
+            require(count == 2 && entity == vehicle, hash);
+            ++plates;
+            return VISE_OK;
+        case TASK::TASK_START_SCENARIO_IN_PLACE_HASH:
+            require(count == 8 && entity == player && args[2] && static_cast<std::int32_t>(args[3]) == -1 && args[4] &&
+                    !args[5] && std::bit_cast<float>(static_cast<unsigned>(args[6])) == -1.f && !args[7], hash);
+            scenario = static_cast<std::uint32_t>(args[2]);
+            return VISE_OK;
+        case VEHICLE::GET_PED_IN_VEHICLE_SEAT:
+            require(count == 3 && entity == vehicle && static_cast<std::int32_t>(args[2]) == -1, hash);
+            return handle(!in_vehicle ? driver : passenger ? vise::NativeHandle{} : player);
+        case PLAYER::GET_PLAYERS_LAST_VEHICLE:
+            require(!count, hash);
+            return handle(last);
+        case ENTITY::GET_ENTITY_MODEL:
+            require(count == 2 && known, hash);
+            return number(entity == vehicle ? model : requested);
+        case PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING:
+            require(count == 5 && args[2] && args[2] % 16 == 0 && args[3] && args[4] == 1, hash);
+            if (road)
+                std::copy_n(&road->x, 3, reinterpret_cast<float*>(args[2]));
+            return number(road.has_value());
+        case PED::SET_DRIVER_ABILITY:
+        case PED::SET_DRIVER_AGGRESSIVENESS:
+            require(count == 3 && entity == player, hash);
+            return VISE_OK;
+        case TASK::TASK_VEHICLE_DRIVE_WANDER:
+            require(count == 7 && entity == player && args[2] == vehicle.lo && args[6] == 1, hash);
+            task = Task::route;
+            driving_flags = static_cast<std::uint32_t>(args[5]);
+            ++tasks;
+            return VISE_OK;
+        case TASK::TASK_VEHICLE_DRIVE_TO_COORD:
+            require(count == 12 && entity == player && args[2] == vehicle.lo && args[7] == 1 && !args[8], hash);
+            task = Task::road;
+            driving_flags = static_cast<std::uint32_t>(args[9]);
+            ++tasks;
+            return VISE_OK;
+        case TASK::SET_DRIVE_TASK_DRIVING_STYLE:
+            require(count == 3 && entity == player && args[2] == driving_flags, hash);
+            return VISE_OK;
+        case TASK::SET_DRIVE_TASK_CRUISE_SPEED:
+            require(count == 3 && entity == player, hash);
+            cruise = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case TASK::CLEAR_PED_TASKS:
+            require(count == 3 && known && entity != vehicle, hash);
+            task = Task::none;
+            scenario = 0;
+            return VISE_OK;
+        case VEHICLE::SET_VEHICLE_FORWARD_SPEED:
+            require(count == 4 && entity == vehicle && !args[3], hash);
+            speed = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
         case PED::IS_PED_ON_FOOT:
             require(count == 2 && entity == player, hash);
             return number(!in_vehicle);
@@ -344,7 +564,7 @@ struct World {
             require(count == 2 && entity == player, hash);
             return number(0);
         case ENTITY::GET_ENTITY_FORWARD_VECTOR:
-            require(count == 2 && entity == player, hash);
+            require(count == 2 && (entity == player || entity == vehicle), hash);
             return vector(forward);
         case ENTITY::APPLY_FORCE_TO_ENTITY:
             require(count == 13 && entity == player && args[2] == 1 && !args[7] && args[9] && args[10] && !args[11] &&
@@ -403,7 +623,7 @@ struct World {
             max_wanted = static_cast<int>(args[0]);
             return VISE_OK;
         case VEHICLE::SET_VEHICLE_TYRES_CAN_BURST:
-            require(count == 3 && entity == vehicle, hash);
+            require(count == 3 && known && entity != player, hash);
             mark(burst_proof, !args[2]);
             return VISE_OK;
         case ENTITY::GET_ENTITY_ROTATION:
@@ -512,6 +732,8 @@ struct World {
             released = args[0];
             return VISE_OK;
         case VEHICLE::GET_CLOSEST_VEHICLE:
+            if (!args[3])
+                return handle(traffic_ahead && decode(0).y > position.y ? spawned : vise::NativeHandle{});
             require(count == 5 && args[3] == requested && args[4] == 71 &&
                     std::bit_cast<float>(static_cast<unsigned>(args[2])) > 0, hash);
             if (created && find_polls-- <= 0)
@@ -522,11 +744,11 @@ struct World {
             missions.insert(entity.lo);
             return VISE_OK;
         case VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE:
-            require(count == 3 && cars.contains(entity.lo) && args[2] == 0x8C570222, hash);
-            return number(tracker);
+            require(count == 3 && known && (args[2] == 0x8C570222 || args[2] == 0xCF237743), hash);
+            return number(args[2] == 0xCF237743 ? boost_part : tracker);
         case VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE:
-            require(count == 3 && cars.contains(entity.lo) && args[2] == tracker && tracker, hash);
-            tracker = 0;
+            require(count == 3 && known && args[2] && (args[2] == tracker || args[2] == boost_part), hash);
+            (args[2] == tracker ? tracker : boost_part) = 0;
             return VISE_OK;
         case VEHICLE::SET_VEHICLE_DOORS_LOCKED:
             require(count == 3 && cars.contains(entity.lo) && args[2] == 1, hash);
@@ -550,10 +772,6 @@ struct World {
         case ENTITY::_DELETE_ENTITY_DEFERRED:
             require(count == 2 && cars.contains(entity.lo), hash);
             deleted.insert(entity.lo);
-            return VISE_OK;
-        case VEHICLE::SET_VEHICLE_DIRT_LEVEL:
-            require(count == 3 && entity == vehicle && args[2] == 0, hash);
-            ++washes;
             return VISE_OK;
         case WEAPON::_SET_PED_INFINITE_AMMO_ALL:
             require(count == 3 && known, hash);

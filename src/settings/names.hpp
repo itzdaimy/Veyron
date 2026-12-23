@@ -1,0 +1,59 @@
+#pragma once
+
+#include "gameplay/toggle.hpp"
+#include "gameplay/vehicle/autopilot/options.hpp"
+#include "gameplay/weapons/options.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace veyron {
+
+inline constexpr std::pair<std::string_view, Toggle> toggle_names[] = {
+    {"god_mode", Toggle::god_mode},
+    {"never_wanted", Toggle::never_wanted},
+    {"infinite_stamina", Toggle::infinite_stamina},
+    {"vehicle_god_mode", Toggle::vehicle_god_mode},
+    {"auto_flip", Toggle::auto_flip},
+    {"invisible", Toggle::invisible},
+    {"no_ragdoll", Toggle::no_ragdoll},
+    {"infinite_focus", Toggle::infinite_focus},
+    {"infinite_breath", Toggle::infinite_breath},
+    {"cops_ignore", Toggle::cops_ignore},
+    {"everyone_ignore", Toggle::everyone_ignore},
+    {"super_jump", Toggle::super_jump},
+    {"infinite_ammo", Toggle::infinite_ammo},
+    {"no_reload", Toggle::no_reload},
+    {"drift_mode", Toggle::drift_mode},
+    {"nitrous", Toggle::nitrous},
+    {"bulletproof_tires", Toggle::bulletproof_tires},
+    {"infinite_fuel", Toggle::infinite_fuel},
+    {"freeze_time", Toggle::freeze_time},
+    {"freeze_weather", Toggle::freeze_weather}
+};
+
+inline constexpr ToggleSet session_toggles = bit(Toggle::freeze_time) | bit(Toggle::freeze_weather);
+
+Toggle find_toggle(std::string_view name) noexcept;
+std::string_view ammo_name(SpecialAmmo ammo) noexcept;
+void read_ammo(std::string_view text, SpecialAmmo& ammo) noexcept;
+std::string_view style_name(DriveStyle style) noexcept;
+DriveStyle find_style(std::string_view name) noexcept;
+void read_run_speed(std::string_view text, std::uint16_t& speed) noexcept;
+
+template <typename Value, std::size_t Size>
+void read_level(std::string_view text, const std::array<Value, Size>& levels, Value& value) noexcept
+{
+    Value level{};
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, level);
+    if (result.ec == std::errc{} && result.ptr == end && std::find(levels.begin(), levels.end(), level) != levels.end())
+        value = level;
+}
+
+}

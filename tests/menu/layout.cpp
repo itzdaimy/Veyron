@@ -1,376 +1,19 @@
-#include "menu/overlay.hpp"
-#include "menu/render/card.hpp"
+#include "screens/screen.hpp"
+
+#include "gameplay/player/animations/catalog/animations.hpp"
 #include "menu/render/symbols.hpp"
 #include "preview/store/locate.hpp"
-#include "preview/store/pictures.hpp"
-#include "preview/store/store.hpp"
-
-#include <windows.h>
-#include <objidl.h>
-#include <gdiplus.h>
 
 #include <array>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
-#include <functional>
-#include <map>
-#include <optional>
 #include <string>
 #include <thread>
-#include <vector>
 
 namespace {
 
-using namespace Gdiplus;
-using namespace veyron;
-
-constexpr CLSID png{0x557cf406, 0x1a04, 0x11d3, {0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
-std::filesystem::path banner_path;
-bool real_photos = false;
-
-void check(bool valid, const char* message)
-{
-    if (!valid) {
-        std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
-    }
-}
-
-Color rgba(float r, float g, float b, float a)
-{
-    const auto byte = [](float v) { return static_cast<BYTE>(std::lround(255 * v)); };
-    return Color(byte(a), byte(r), byte(g), byte(b));
-}
-
-constexpr std::size_t live_canvas_limit = 16;
-
-struct Canvas {
-    unsigned width = 0, height = 0;
-    std::vector<BYTE> pixels;
-};
-
-struct Frame {
-    Graphics& graphics;
-    float width, height;
-    int clips = 0;
-    int labels = 0;
-    int fallback_labels = 0;
-    int primitives = 0;
-    std::map<unsigned, Canvas> canvases;
-    unsigned next_canvas = 1;
-    unsigned banner = 0;
-    unsigned photo = 0;
-    int created = 0;
-    int uploads = 0, draws = 0;
-    int photo_draws = 0;
-    bool reject_upload = false;
-    float right = 0.34f;
-    std::size_t peak = 0;
-    std::size_t others = 0;
-    std::vector<RectF> clip_stack;
-    std::vector<std::pair<std::optional<RectF>, std::function<void()>>> commands;
-
-    void bounds(float x, float y, float w = 0, float h = 0)
-    {
-        ++primitives;
-        check(x >= 0 && y > height * 0.11f && x + w < width * right && y + h < height * 0.63f,
-              "Drawing outside panel safe area");
-    }
-
-    void record(std::function<void()> paint)
-    {
-        commands.emplace_back(clip_stack.empty() ? std::nullopt : std::optional<RectF>(clip_stack.back()),
-                              std::move(paint));
-    }
-
-    void present(bool paint_frame = true)
-    {
-        check(clip_stack.empty(), "Clip rects left open at the end of the frame");
-        for (auto& [clip, paint] : commands) {
-            if (!paint_frame)
-                break;
-            if (clip)
-                graphics.SetClip(*clip);
-            else
-                graphics.ResetClip();
-            paint();
-        }
-        graphics.ResetClip();
-        commands.clear();
-    }
-};
-
-vise_draw_api_v1 renderer(Frame& frame)
-{
-    vise_draw_api_v1 api{};
-    api.ctx = &frame;
-    api.size = sizeof(api);
-    api.viewport_width = frame.width;
-    api.viewport_height = frame.height;
-    api.create_canvas = [](void* ctx, unsigned w, unsigned h) {
-        auto& f = *static_cast<Frame*>(ctx);
-        check(w && h && w <= 1024 && h <= 1024, "Invalid canvas size");
-        if (f.canvases.size() + f.others >= live_canvas_limit)
-            return 0u;
-        const unsigned id = f.next_canvas++;
-        f.canvases[id] = {w, h};
-        f.peak = std::max(f.peak, f.canvases.size());
-        ++f.created;
-        if (w >= 384 && w * 88 == h * 384) {
-            check(!f.banner, "Second banner canvas");
-            f.banner = id;
-        }
-        if (w == preview::Frame::width && h == preview::Frame::height) {
-            check(!f.photo, "Second photo canvas");
-            f.photo = id;
-        }
-        return id;
-    };
-    api.update_canvas = [](void* ctx, unsigned id, const BYTE* data, size_t length, unsigned stride) {
-        auto& f = *static_cast<Frame*>(ctx);
-        check(f.canvases.count(id) == 1, "Upload to unknown canvas");
-        auto& canvas = f.canvases[id];
-        check(stride == canvas.width * 4 && length == stride * canvas.height, "Invalid RGBA upload");
-        if (id == f.banner)
-            ++f.uploads;
-        if (f.reject_upload)
-            return 0;
-        canvas.pixels.assign(data, data + length);
-        for (size_t i = 0; i < length; i += 4)
-            std::swap(canvas.pixels[i], canvas.pixels[i + 2]);
-        return 1;
-    };
-    api.draw_canvas = [](void* ctx, unsigned id, float x, float y, float w, float h, float r, float g, float b,
-                         float a) {
-        auto& f = *static_cast<Frame*>(ctx);
-        check(f.canvases.count(id) == 1, "Drawing an unknown canvas");
-        RectF shown(x, y, w, h);
-        if (!f.clip_stack.empty() && !RectF::Intersect(shown, shown, f.clip_stack.back()))
-            shown = {};
-        if (shown.Width > 0 && shown.Height > 0)
-            f.bounds(shown.X, shown.Y, shown.Width, shown.Height);
-        const bool picture = id == f.banner || id == f.photo;
-        if (picture) {
-            ++(id == f.banner ? f.draws : f.photo_draws);
-        } else {
-            const auto& canvas = f.canvases[id];
-            check(x == std::round(x) && y == std::round(y) && w == canvas.width && h == canvas.height,
-                  "Text is not pixel aligned");
-            ++f.labels;
-        }
-        f.record([&f, id, x, y, w, h, r, g, b, a, picture] {
-            const auto found = f.canvases.find(id);
-            if (found == f.canvases.end())
-                return;
-            auto& canvas = found->second;
-            check(!canvas.pixels.empty(), "Missing canvas upload");
-            Bitmap bitmap(canvas.width, canvas.height, canvas.width * 4, PixelFormat32bppARGB, canvas.pixels.data());
-            if (picture) {
-                check(f.graphics.DrawImage(&bitmap, x, y, w, h) == Ok, "Canvas drawing failed");
-                return;
-            }
-            ColorMatrix tint{{{r, 0, 0, 0, 0}, {0, g, 0, 0, 0}, {0, 0, b, 0, 0}, {0, 0, 0, a, 0}, {0, 0, 0, 0, 1}}};
-            ImageAttributes attributes;
-            attributes.SetColorMatrix(&tint);
-            const auto mode = f.graphics.GetPixelOffsetMode();
-            const auto sampling = f.graphics.GetInterpolationMode();
-            f.graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
-            f.graphics.SetInterpolationMode(InterpolationModeNearestNeighbor);
-            const Rect area(static_cast<INT>(x), static_cast<INT>(y), static_cast<INT>(w), static_cast<INT>(h));
-            check(f.graphics.DrawImage(&bitmap, area, 0, 0, area.Width, area.Height, UnitPixel, &attributes) == Ok,
-                  "Text drawing failed");
-            f.graphics.SetPixelOffsetMode(mode);
-            f.graphics.SetInterpolationMode(sampling);
-        });
-        return 1;
-    };
-    api.destroy_canvas = [](void* ctx, unsigned id) {
-        auto& f = *static_cast<Frame*>(ctx);
-        check(f.canvases.erase(id) == 1, "Double canvas release");
-        if (id == f.banner)
-            f.banner = 0;
-        if (id == f.photo)
-            f.photo = 0;
-    };
-    api.draw_rect = [](void* ctx, float x, float y, float w, float h, float r, float g, float b, float a, float radius) {
-        auto& f = *static_cast<Frame*>(ctx);
-        f.bounds(x, y, w, h);
-        f.record([&f, x, y, w, h, r, g, b, a, radius] {
-            SolidBrush brush(rgba(r, g, b, a));
-            const float corner = std::min(radius, std::min(w, h) / 2);
-            if (corner <= 0) {
-                f.graphics.FillRectangle(&brush, x, y, w, h);
-                return;
-            }
-            const float d = 2 * corner;
-            GraphicsPath shape;
-            shape.AddArc(x, y, d, d, 180, 90);
-            shape.AddArc(x + w - d, y, d, d, 270, 90);
-            shape.AddArc(x + w - d, y + h - d, d, d, 0, 90);
-            shape.AddArc(x, y + h - d, d, d, 90, 90);
-            shape.CloseFigure();
-            f.graphics.FillPath(&brush, &shape);
-        });
-    };
-    api.draw_line = [](void* ctx, float x, float y, float u, float v, float r, float g, float b, float a, float thickness) {
-        auto& f = *static_cast<Frame*>(ctx);
-        f.bounds(x, y);
-        f.bounds(u, v);
-        --f.primitives;
-        f.record([&f, x, y, u, v, r, g, b, a, thickness] {
-            Pen pen(rgba(r, g, b, a), thickness);
-            f.graphics.DrawLine(&pen, x, y, u, v);
-        });
-    };
-    api.draw_rect_gradient = [](void* ctx, float x, float y, float w, float h, float r, float g, float b, float a,
-                                float r2, float g2, float b2, float a2, int direction) {
-        auto& f = *static_cast<Frame*>(ctx);
-        f.bounds(x, y, w, h);
-        f.record([&f, x, y, w, h, r, g, b, a, r2, g2, b2, a2, direction] {
-            LinearGradientBrush brush(RectF(x, y, w, h), rgba(r,g,b,a), rgba(r2,g2,b2,a2),
-                                      direction ? LinearGradientModeVertical : LinearGradientModeHorizontal);
-            brush.SetWrapMode(WrapModeTileFlipXY);
-            f.graphics.FillRectangle(&brush, x, y, w, h);
-        });
-    };
-    api.draw_text_px = [](void* ctx, float x, float y, vise_str_view_t text, float size, int weight,
-                          float r, float g, float b, float a, int align) {
-        auto& f = *static_cast<Frame*>(ctx);
-        std::wstring label(text.data, text.data + text.len);
-        const bool bold = weight == VISE_TEXT_WEIGHT_BOLD;
-        const auto placement = align == VISE_TEXT_ALIGN_LEFT     ? StringAlignmentNear
-                               : align == VISE_TEXT_ALIGN_CENTER ? StringAlignmentCenter
-                                                                 : StringAlignmentFar;
-        const PointF anchor(x, y + size / 2);
-        {
-            Font font(bold ? L"Segoe UI" : L"Segoe UI Semibold", size * 0.88f, bold ? FontStyleBold : FontStyleRegular,
-                      UnitPixel);
-            StringFormat format(StringFormat::GenericTypographic());
-            format.SetLineAlignment(StringAlignmentCenter);
-            format.SetAlignment(placement);
-            RectF bounds;
-            f.graphics.MeasureString(label.c_str(), -1, &font, anchor, &format, &bounds);
-            f.bounds(bounds.X, bounds.Y, bounds.Width, bounds.Height);
-        }
-        f.record([&f, label, bold, size, anchor, placement, r, g, b, a] {
-            Font font(bold ? L"Segoe UI" : L"Segoe UI Semibold", size * 0.88f, bold ? FontStyleBold : FontStyleRegular,
-                      UnitPixel);
-            SolidBrush brush(rgba(r, g, b, a));
-            StringFormat format(StringFormat::GenericTypographic());
-            format.SetLineAlignment(StringAlignmentCenter);
-            format.SetAlignment(placement);
-            f.graphics.DrawString(label.c_str(), -1, &font, anchor, &format, &brush);
-        });
-        ++f.labels;
-        ++f.fallback_labels;
-    };
-    api.push_clip_rect = [](void* ctx, float x, float y, float w, float h) {
-        auto& f = *static_cast<Frame*>(ctx);
-        RectF clip(x, y, w, h);
-        if (!f.clip_stack.empty() && !RectF::Intersect(clip, clip, f.clip_stack.back()))
-            clip = {};
-        f.clip_stack.push_back(clip);
-        ++f.clips;
-    };
-    api.pop_clip_rect = [](void* ctx) {
-        auto& f = *static_cast<Frame*>(ctx);
-        check(!f.clip_stack.empty(), "Clip rect popped twice");
-        f.clip_stack.pop_back();
-        --f.clips;
-    };
-    return api;
-}
-
-void render(Overlay& overlay, const vise_draw_api_v1& api, Frame& frame, const Menu& menu, std::uint64_t now)
-{
-    overlay.draw(api, menu, now);
-    frame.present();
-}
-
-preview::Source photo_source()
-{
-    if (real_photos)
-        return preview::game_store({});
-    preview::Source source;
-    source.open = [](std::string& found) {
-        found = "synthetic photos";
-        return true;
-    };
-    source.load = [](std::uint64_t key, preview::Frame& frame) {
-        frame.rgba.resize(std::size_t{preview::Frame::width} * preview::Frame::height * 4);
-        for (unsigned y = 0; y < preview::Frame::height; ++y) {
-            for (unsigned x = 0; x < preview::Frame::width; ++x) {
-                auto* pixel = &frame.rgba[(std::size_t{y} * preview::Frame::width + x) * 4];
-                const bool body = y > 120 && y < 200 && x > 90 && x < 420 && (y > 150 || (x > 170 && x < 350));
-                pixel[0] = static_cast<BYTE>(body ? 40 + key % 160 : 30 + y / 4);
-                pixel[1] = static_cast<BYTE>(body ? 30 : 34 + y / 5);
-                pixel[2] = static_cast<BYTE>(body ? 70 : 60 + y / 3);
-                pixel[3] = 255;
-            }
-        }
-        return true;
-    };
-    return source;
-}
-
-bool shows_card(const Menu& menu)
-{
-    const auto row = menu.selected();
-    const auto* car = row.kind == RowKind::car ? catalog::vehicle(row.vehicle) : nullptr;
-    return car && menu.preferences.photos && preview::car_picture(car->hash);
-}
-
-void snapshot(float width, float height, Menu menu, const wchar_t* name, bool bright)
-{
-    const auto scale = std::min(width / 1600.f, height / 1080.f) * menu.preferences.scale / 100.f;
-    const bool card = shows_card(menu);
-    const auto w = static_cast<int>(std::ceil((card ? 2 * 384 + ui::card_gap : 384) * scale)) + 48;
-    const auto note = menu.has_note() ? ui::tool_note_height : 0;
-    const auto h = static_cast<int>(std::ceil((192 + 48 * menu.visible_rows() + note) * scale)) + 48;
-    Bitmap image(w, h);
-    Graphics graphics(&image);
-    graphics.SetSmoothingMode(SmoothingModeAntiAlias);
-    graphics.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
-    LinearGradientBrush scene(Rect(0, 0, w, h), bright ? Color(218, 228, 236) : Color(10, 14, 30),
-                              bright ? Color(255, 215, 164) : Color(58, 46, 78), 60.f);
-    Frame frame{graphics, width, height};
-    frame.right = card ? 0.62f : 0.34f;
-    auto api = renderer(frame);
-    const float left = 24 - std::round(width * 0.025f);
-    const float top = 24 - std::round(height * 0.13f);
-    graphics.TranslateTransform(left, top);
-    Overlay overlay(banner_path, photo_source());
-    render(overlay, api, frame, menu, 10);
-    check(frame.clips == 0 && frame.labels >= 4, "Invalid opening frame");
-    check(!frame.photo_draws, "Photo shown before it settled");
-    int opening_draws = 1;
-    for (int i = 0; card && !frame.photo_draws && i < 400; ++i, ++opening_draws) {
-        render(overlay, api, frame, menu, 150 + i);
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
-    check(card == (frame.photo_draws > 0), card ? "Photo card never appeared" : "Photo card on a page without cars");
-    graphics.ResetTransform();
-    graphics.FillRectangle(&scene, 0, 0, w, h);
-    graphics.TranslateTransform(left, top);
-    frame.labels = 0;
-    frame.fallback_labels = 0;
-    frame.primitives = 0;
-    const int created = frame.created;
-    render(overlay, api, frame, menu, 1000);
-    std::printf("%ls: %d HUD draw calls\n", name, frame.primitives);
-    check(frame.clips == 0 && frame.labels >= 4, "Invalid settled frame");
-    check(!frame.fallback_labels, "Text fell back to the default font");
-    check(frame.created == created, "Labels were not cached between frames");
-    check(frame.peak <= 4, "Veyron used more than four canvases");
-
-    if (!banner_path.empty())
-        check(frame.uploads == 1 && frame.draws == opening_draws + 1, "Banner should be uploaded once per opening");
-    overlay.hide(api);
-    check(frame.canvases.empty(), "Canvases were not released");
-    check(image.Save(name, &png) == Ok, "Preview save failed");
-}
+using namespace screens;
 
 void icon_sheet()
 {
@@ -382,7 +25,7 @@ void icon_sheet()
     Graphics graphics(&image);
     SolidBrush background(Color(255, 44, 34, 60));
     graphics.FillRectangle(&background, 0, 0, static_cast<INT>(image.GetWidth()), static_cast<INT>(image.GetHeight()));
-    Frame frame{graphics, 9500, 2000};
+    Frame frame{graphics, 9500, 3000};
     auto api = renderer(frame);
     graphics.TranslateTransform(0, -400);
     ui::Typesetter type;
@@ -395,6 +38,10 @@ void icon_sheet()
             ui::row_icon(d, static_cast<Icon>(i), x / scale, y / scale, ui::white);
         }
     }
+    const ui::Drawing d{api, 0, 0, 1, &type};
+    for (const auto& animation : animations::all())
+        check(d.measure(animation.name, animation.name.size() > 22 ? 17.f : 20.f, ui::Face::strong) <= 290,
+              "An animation name is too long");
     type.flush(api);
     frame.present();
     check(frame.labels == 3 * count, "An icon could not be drawn");
@@ -433,7 +80,7 @@ void test_long_session()
         check(!shows_card(menu) || frame.photo_draws, "Photo card missing in a long session");
     };
 
-    for (int page = 0; page < 7; ++page) {
+    for (int page = 0; page < 8; ++page) {
         menu.handle(Action::select);
         frames(3);
         settled();
@@ -567,17 +214,125 @@ int wmain(int argc, wchar_t** argv)
     menu.result = ToolResult::money_changed;
     snapshot(1920, 1080, menu, L"money-added.png", true);
     menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"animations.png", false);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"dances.png", true);
+    menu.result = ToolResult::performing;
+    snapshot(1920, 1080, menu, L"dancing.png", false);
+    menu.handle(Action::back);
+    for (int i = 0; i < 5; ++i)
+        menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"animation-kinds.png", false);
+    menu.handle(Action::up);
+    menu.handle(Action::up);
+    menu.handle(Action::up);
+    menu.handle(Action::up);
+    menu.handle(Action::up);
+    menu.handle(Action::up);
+    menu.handle(Action::select);
+    for (const char letter : std::string_view("phone selfie"))
+        menu.type(letter);
+    snapshot(1920, 1080, menu, L"animation-search.png", true);
+    menu.handle(Action::back);
+    menu.handle(Action::back);
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
     menu.preferences.toggles |= bit(Toggle::infinite_ammo);
     menu.preferences.weapons = {10, SpecialAmmo::explosive};
     snapshot(1920, 1080, menu, L"weapons.png", false);
+    menu.handle(Action::select);
+    menu.preferences.loadouts[0] = presets[0].loadout;
+    snapshot(1920, 1080, menu, L"loadout.png", true);
+    for (int i = 0; i < 5; ++i)
+        menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"loadout-weapons.png", false);
+    menu.loadout = 4;
+    menu.handle(Action::back);
+    menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"loadout-preset.png", false);
+    menu.handle(Action::down);
+    menu.result = ToolResult::fetching;
+    menu.progress = 45;
+    snapshot(1920, 1080, menu, L"fetching.png", false);
+    menu.result = ToolResult::loadout_partial;
+    menu.arrived = 5;
+    menu.expected = 6;
+    snapshot(1920, 1080, menu, L"loadout-partial.png", true);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    for (int i = 0; i < 6; ++i)
+        menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"weapon-kinds.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::select);
+    for (int i = 0; i < 3; ++i)
+        menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"shotguns.png", true);
+    menu.result = ToolResult::weapon_ready;
+    menu.weapon = menu.selected().weapon;
+    snapshot(1920, 1080, menu, L"weapon-ready.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"gear.png", false);
+    menu.handle(Action::up);
+    snapshot(1920, 1080, menu, L"gear-armor.png", true);
+    menu.handle(Action::back);
+    menu.handle(Action::up);
+    menu.handle(Action::up);
     menu.handle(Action::up);
     snapshot(1920, 1080, menu, L"weapons-ammo.png", true);
     menu.handle(Action::back);
     menu.handle(Action::down);
     menu.handle(Action::select);
+    snapshot(1920, 1080, menu, L"vehicle.png", false);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.dirt = 4;
+    menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"customize.png", false);
+    menu.handle(Action::up);
+    menu.handle(Action::select);
+    menu.lights = bit(Light::headlights) | bit(Light::hazards);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"lights.png", true);
+    for (int i = 0; i < 4; ++i)
+        menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"sirens.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.preferences.tuning = {1000, 100};
+    snapshot(1920, 1080, menu, L"performance.png", true);
+    menu.preferences.toggles |= bit(Toggle::nitrous);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    menu.handle(Action::down);
+    snapshot(1920, 1080, menu, L"performance-extras.png", false);
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    menu.preferences.drive = {DriveStyle::fast, 120};
+    menu.handle(Action::up);
+    snapshot(1920, 1080, menu, L"autopilot.png", false);
+    menu.handle(Action::down);
+    menu.driving = true;
+    menu.result = ToolResult::driving;
+    snapshot(1920, 1080, menu, L"driving.png", true);
+    menu.driving = false;
+    menu.handle(Action::back);
     menu.handle(Action::down);
     menu.result = ToolResult::no_vehicle;
     snapshot(1280, 720, menu, L"on-foot.png", true);
@@ -679,6 +434,38 @@ int wmain(int argc, wchar_t** argv)
     garage.handle(Action::select);
     garage.prompts = Prompts::xbox;
     snapshot(1280, 720, garage, L"options.png", true);
+
+    Menu finding;
+    finding.handle(Action::up);
+    finding.handle(Action::select);
+    snapshot(1920, 1080, finding, L"menu-search-empty.png", false);
+    for (const char letter : std::string_view("car"))
+        finding.type(letter);
+    snapshot(1920, 1080, finding, L"menu-search.png", true);
+    finding.handle(Action::down);
+    finding.result = ToolResult::car_replaced;
+    snapshot(1920, 1080, finding, L"car-replaced.png", false);
+    finding.result = ToolResult::go_there_instead;
+    snapshot(1920, 1080, finding, L"car-elsewhere.png", true);
+    finding.menu_search = {};
+    for (const char letter : std::string_view("traffic"))
+        finding.type(letter);
+    snapshot(1920, 1080, finding, L"menu-search-value.png", false);
+
+    Menu profiles;
+    profiles.profiles.count = 1;
+    profiles.profiles.profiles[0].rename("WWWWWWWWWWWWWWWWWWWWWWWW");
+    for (int i = 0; i < 5; ++i)
+        profiles.handle(Action::down);
+    profiles.handle(Action::select);
+    profiles.result = ToolResult::no_profile_copied;
+    snapshot(1920, 1080, profiles, L"profiles.png", false);
+    profiles.handle(Action::up);
+    snapshot(1920, 1080, profiles, L"profiles-longest.png", true);
+    profiles.handle(Action::select);
+    profiles.handle(Action::up);
+    profiles.handle(Action::select);
+    snapshot(1920, 1080, profiles, L"profile-delete.png", false);
 
     Menu updating;
     update::Status status;

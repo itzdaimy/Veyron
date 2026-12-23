@@ -1,6 +1,6 @@
+#include "json/json.hpp"
 #include "update/http.hpp"
 #include "update/install.hpp"
-#include "update/json.hpp"
 #include "update/release.hpp"
 #include "update/updater.hpp"
 
@@ -23,6 +23,7 @@
 
 namespace {
 
+using namespace veyron;
 using namespace veyron::update;
 using namespace std::chrono_literals;
 namespace fs = std::filesystem;

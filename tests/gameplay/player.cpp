@@ -136,7 +136,7 @@ static void test_money(vise::Host host)
     {
         Money old;
         outdated = true;
-        CHECK(old.change(host, Account::wallet, 1000) == ToolResult::money_unavailable);
+        CHECK(old.change(host, Account::wallet, 1000) == ToolResult::needs_newer_vise);
         CHECK(old.balance(host, Account::wallet) == money::unknown);
         outdated = false;
     }

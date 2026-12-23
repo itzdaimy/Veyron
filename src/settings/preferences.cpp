@@ -1,13 +1,12 @@
 #include "preferences.hpp"
+#include "file.hpp"
+#include "names.hpp"
 #include "platform/platform.hpp"
-#include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/catalog/vehicles.hpp"
 
-#include <windows.h>
-
-#include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdio>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -27,34 +26,16 @@ static bool parse_value(std::string_view text, int minimum, int maximum, std::ui
     return true;
 }
 
-static constexpr std::pair<std::string_view, Toggle> toggle_names[] = {
-    {"god_mode", Toggle::god_mode},
-    {"never_wanted", Toggle::never_wanted},
-    {"infinite_stamina", Toggle::infinite_stamina},
-    {"vehicle_god_mode", Toggle::vehicle_god_mode},
-    {"auto_flip", Toggle::auto_flip},
-    {"invisible", Toggle::invisible},
-    {"no_ragdoll", Toggle::no_ragdoll},
-    {"infinite_focus", Toggle::infinite_focus},
-    {"infinite_breath", Toggle::infinite_breath},
-    {"cops_ignore", Toggle::cops_ignore},
-    {"everyone_ignore", Toggle::everyone_ignore},
-    {"super_jump", Toggle::super_jump},
-    {"infinite_ammo", Toggle::infinite_ammo},
-    {"no_reload", Toggle::no_reload}
-};
-
 static bool parse_toggles(std::string_view text, ToggleSet& toggles)
 {
     toggles = 0;
     while (!text.empty()) {
         const auto comma = text.find(',');
         const auto name = text.substr(0, comma);
-        const auto match = std::find_if(std::begin(toggle_names), std::end(toggle_names),
-                                        [&](const auto& entry) { return entry.first == name; });
-        if (match == std::end(toggle_names) || (toggles & bit(match->second)))
+        const auto toggle = bit(find_toggle(name));
+        if (!toggle || ((toggles | session_toggles) & toggle))
             return false;
-        toggles |= bit(match->second);
+        toggles |= toggle;
         if (comma == std::string_view::npos)
             break;
         text.remove_prefix(comma + 1);
@@ -68,7 +49,7 @@ static std::string toggle_list(ToggleSet toggles)
 {
     std::string list;
     for (const auto& [name, toggle] : toggle_names) {
-        if (!(toggles & bit(toggle)))
+        if (!(toggles & ~session_toggles & bit(toggle)))
             continue;
         if (!list.empty())
             list += ',';
@@ -160,46 +141,36 @@ static bool parse_switch(std::string_view text, bool& value)
     return true;
 }
 
-static void parse_run_speed(std::string_view text, std::uint16_t& speed)
+static void parse_loadout(std::string_view text, Loadout& loadout)
 {
-    int percent = 0;
-    const auto end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, percent);
-    if (result.ec == std::errc{} && result.ptr == end && run_speed::valid(percent))
-        speed = static_cast<std::uint16_t>(percent);
+    each_name(text, [&](std::string_view entry) {
+        std::uint32_t weapon = 0;
+        const auto end = entry.data() + entry.size();
+        const auto result = std::from_chars(entry.data(), end, weapon, 16);
+        if (result.ec == std::errc{} && result.ptr == end)
+            loadout.add(weapon);
+    });
 }
 
-template <typename Value, std::size_t Size>
-static void parse_level(std::string_view text, const std::array<Value, Size>& levels, Value& value)
+static std::string weapon_list(const Loadout& loadout)
 {
-    Value level{};
-    const auto end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, level);
-    if (result.ec == std::errc{} && result.ptr == end && std::find(levels.begin(), levels.end(), level) != levels.end())
-        value = level;
-}
-
-static constexpr std::pair<std::string_view, SpecialAmmo> ammo_names[] = {
-    {"off", SpecialAmmo::off},
-    {"explosive", SpecialAmmo::explosive},
-    {"fire", SpecialAmmo::fire}
-};
-
-static void parse_ammo(std::string_view text, SpecialAmmo& ammo)
-{
-    for (const auto& [name, known] : ammo_names) {
-        if (name == text)
-            ammo = known;
+    std::string text;
+    for (const auto weapon : loadout) {
+        char hash[9];
+        std::snprintf(hash, sizeof(hash), "%08X", weapon);
+        if (!text.empty())
+            text += ',';
+        text += hash;
     }
+    return text;
 }
 
-static std::string ammo_name(SpecialAmmo ammo)
+static std::size_t loadout_slot(std::string_view entry) noexcept
 {
-    for (const auto& [name, known] : ammo_names) {
-        if (known == ammo)
-            return std::string(name);
-    }
-    return "off";
+    if (!entry.starts_with("loadout") || entry.size() < 9 || entry[8] != '=')
+        return own_loadouts;
+    const auto slot = static_cast<std::size_t>(entry[7] - '1');
+    return std::min(slot, own_loadouts);
 }
 
 Preferences load_preferences() noexcept
@@ -218,6 +189,12 @@ Preferences load_preferences() noexcept
         bool wind = false;
         bool traffic = false;
         bool people = false;
+        bool power = false;
+        bool top_speed = false;
+        bool drive_style = false;
+        bool drive_speed = false;
+        std::array<bool, own_loadouts + 1> loadouts{};
+        loadouts[own_loadouts] = true;
         bool options = false;
         bool favorites = false;
         bool recent = false;
@@ -239,23 +216,38 @@ Preferences load_preferences() noexcept
             else if (entry.starts_with("toggles=") && !toggles && parse_toggles(entry.substr(8), result.toggles))
                 toggles = true;
             else if (entry.starts_with("run_speed=") && !speed) {
-                parse_run_speed(entry.substr(10), result.run_speed);
+                read_run_speed(entry.substr(10), result.run_speed);
                 speed = true;
             } else if (entry.starts_with("damage=") && !damage) {
-                parse_level(entry.substr(7), damage_levels, result.weapons.damage);
+                read_level(entry.substr(7), damage_levels, result.weapons.damage);
                 damage = true;
             } else if (entry.starts_with("special_ammo=") && !ammo) {
-                parse_ammo(entry.substr(13), result.weapons.ammo);
+                read_ammo(entry.substr(13), result.weapons.ammo);
                 ammo = true;
             } else if (entry.starts_with("wind=") && !wind) {
-                parse_level(entry.substr(5), wind_levels, result.world.wind);
+                read_level(entry.substr(5), wind_levels, result.world.wind);
                 wind = true;
             } else if (entry.starts_with("traffic=") && !traffic) {
-                parse_level(entry.substr(8), density_levels, result.world.traffic);
+                read_level(entry.substr(8), density_levels, result.world.traffic);
                 traffic = true;
             } else if (entry.starts_with("people=") && !people) {
-                parse_level(entry.substr(7), density_levels, result.world.people);
+                read_level(entry.substr(7), density_levels, result.world.people);
                 people = true;
+            } else if (entry.starts_with("engine_power=") && !power) {
+                read_level(entry.substr(13), power_levels, result.tuning.power);
+                power = true;
+            } else if (entry.starts_with("top_speed=") && !top_speed) {
+                read_level(entry.substr(10), top_speed_levels, result.tuning.top_speed);
+                top_speed = true;
+            } else if (entry.starts_with("drive_style=") && !drive_style) {
+                result.drive.style = find_style(entry.substr(12));
+                drive_style = true;
+            } else if (entry.starts_with("drive_speed=") && !drive_speed) {
+                read_level(entry.substr(12), drive_speeds, result.drive.speed);
+                drive_speed = true;
+            } else if (const auto slot = loadout_slot(entry); !loadouts[slot]) {
+                parse_loadout(entry.substr(9), result.loadouts[slot]);
+                loadouts[slot] = true;
             } else if (entry.starts_with("spawn_options=") && !options) {
                 result.spawn_options = parse_options(entry.substr(14));
                 options = true;
@@ -285,6 +277,7 @@ Preferences load_preferences() noexcept
                 result.run_speed = run_speed::normal;
                 result.weapons = {};
                 result.world = {};
+                result.tuning = {};
             }
             return result;
         }
@@ -300,42 +293,38 @@ bool save_preferences(const Preferences& preferences) noexcept
         const auto path = settings_path();
         if (path.empty())
             return false;
-        auto temp = path;
-        temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         const auto saved = toggle_list(preferences.remember_toggles ? preferences.toggles : ToggleSet{0});
         const int speed = preferences.remember_toggles ? preferences.run_speed : run_speed::normal;
         const auto weapons = preferences.remember_toggles ? preferences.weapons : WeaponOptions{};
         const auto world = preferences.remember_toggles ? preferences.world : WorldOptions{};
+        const auto tuning = preferences.remember_toggles ? preferences.tuning : TuningOptions{};
+        std::string loadouts;
+        for (std::size_t i = 0; i < own_loadouts; ++i)
+            loadouts += "\r\nloadout" + std::to_string(i + 1) + "=" + weapon_list(preferences.loadouts[i]);
         const std::string text = "[Veyron]\r\nscale=" + std::to_string(preferences.scale) +
                                  "\r\nopacity=" + std::to_string(preferences.opacity) +
                                  "\r\nremember_toggles=" + (preferences.remember_toggles ? "1" : "0") +
                                  "\r\ntoggles=" + saved +
                                  "\r\nrun_speed=" + std::to_string(speed) +
                                  "\r\ndamage=" + std::to_string(weapons.damage) +
-                                 "\r\nspecial_ammo=" + ammo_name(weapons.ammo) +
+                                 "\r\nspecial_ammo=" + std::string(ammo_name(weapons.ammo)) +
                                  "\r\nwind=" + std::to_string(world.wind) +
                                  "\r\ntraffic=" + std::to_string(world.traffic) +
                                  "\r\npeople=" + std::to_string(world.people) +
+                                 "\r\nengine_power=" + std::to_string(tuning.power) +
+                                 "\r\ntop_speed=" + std::to_string(tuning.top_speed) +
+                                 "\r\ndrive_style=" + std::string(style_name(preferences.drive.style)) +
+                                 "\r\ndrive_speed=" + std::to_string(preferences.drive.speed) + loadouts +
                                  "\r\nspawn_options=" + option_list(preferences.spawn_options) +
                                  "\r\nfavorites=" + vehicle_list(preferences.favorites) +
                                  "\r\nrecent=" + vehicle_list(preferences.recent) +
                                  "\r\nphotos=" + (preferences.photos ? "1" : "0") +
                                  "\r\nupdates=" + (preferences.updates ? "1" : "0") +
                                  "\r\nskip_update=" + skipped_version(preferences.skip_update) + "\r\n";
-        const auto length = static_cast<DWORD>(text.size());
-        HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (file == INVALID_HANDLE_VALUE)
-            return false;
-        DWORD written = 0;
-        const bool complete = WriteFile(file, text.data(), length, &written, nullptr) && written == length;
-        const bool closed = CloseHandle(file) != 0;
-        if (complete && closed && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
-            return true;
-        DeleteFileW(temp.c_str());
+        return write_file(path, text, Existing::replace);
     } catch (...) {
         return false;
     }
-    return false;
 }
 
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "menu/model/row.hpp"
+#include "gameplay/weapons/catalog/weapons.hpp"
 
 #include <cstdio>
 #include <string_view>
@@ -8,6 +9,7 @@
 namespace veyron {
 
 struct Menu;
+struct Search;
 
 struct PageView {
     std::string_view title;
@@ -21,6 +23,8 @@ Row row(const Menu& menu, PageId page, int index) noexcept;
 
 PageView home_view(const Menu& menu) noexcept;
 Row home_row(const Menu& menu, int index) noexcept;
+PageView menu_search_view(const Menu& menu) noexcept;
+Row menu_search_row(const Menu& menu, int index) noexcept;
 PageView player_view(const Menu& menu) noexcept;
 Row player_row(const Menu& menu, int index) noexcept;
 PageView movement_view(const Menu& menu) noexcept;
@@ -31,8 +35,22 @@ PageView police_view(const Menu& menu) noexcept;
 Row police_row(const Menu& menu, int index) noexcept;
 PageView money_view(const Menu& menu) noexcept;
 Row money_row(const Menu& menu, int index) noexcept;
+PageView animations_view(const Menu& menu) noexcept;
+Row animations_row(const Menu& menu, int index) noexcept;
+PageView animation_list_view(const Menu& menu, int kind) noexcept;
+Row animation_list_row(const Menu& menu, int kind, int index) noexcept;
+PageView animation_search_view(const Menu& menu) noexcept;
+Row animation_search_row(const Menu& menu, int index) noexcept;
 PageView vehicle_view(const Menu& menu) noexcept;
 Row vehicle_row(const Menu& menu, int index) noexcept;
+PageView customize_view(const Menu& menu) noexcept;
+Row customize_row(const Menu& menu, int index) noexcept;
+PageView lights_view(const Menu& menu) noexcept;
+Row lights_row(const Menu& menu, int index) noexcept;
+PageView performance_view(const Menu& menu) noexcept;
+Row performance_row(const Menu& menu, int index) noexcept;
+PageView autopilot_view(const Menu& menu) noexcept;
+Row autopilot_row(const Menu& menu, int index) noexcept;
 PageView spawn_view(const Menu& menu) noexcept;
 Row spawn_row(const Menu& menu, int index) noexcept;
 PageView search_view(const Menu& menu) noexcept;
@@ -49,10 +67,24 @@ PageView spawn_options_view(const Menu& menu) noexcept;
 Row spawn_options_row(const Menu& menu, int index) noexcept;
 PageView weapons_view(const Menu& menu) noexcept;
 Row weapons_row(const Menu& menu, int index) noexcept;
+PageView loadouts_view(const Menu& menu) noexcept;
+Row loadouts_row(const Menu& menu, int index) noexcept;
+PageView weapon_kinds_view(const Menu& menu) noexcept;
+Row weapon_kinds_row(const Menu& menu, int index) noexcept;
+PageView weapon_list_view(const Menu& menu, int kind) noexcept;
+Row weapon_list_row(const Menu& menu, int kind, int index) noexcept;
+PageView gear_view(const Menu& menu) noexcept;
+Row gear_row(const Menu& menu, int index) noexcept;
 PageView teleport_view(const Menu& menu) noexcept;
 Row teleport_row(const Menu& menu, int index) noexcept;
 PageView world_view(const Menu& menu) noexcept;
 Row world_row(const Menu& menu, int index) noexcept;
+PageView profiles_view(const Menu& menu) noexcept;
+Row profiles_row(const Menu& menu, int index) noexcept;
+PageView profile_view(const Menu& menu, int number) noexcept;
+Row profile_row(const Menu& menu, int number, int index) noexcept;
+PageView profile_name_view(const Menu& menu) noexcept;
+Row profile_name_row(const Menu& menu, int index) noexcept;
 PageView settings_view(const Menu& menu) noexcept;
 Row settings_row(const Menu& menu, int index) noexcept;
 PageView controls_view(const Menu& menu) noexcept;
@@ -62,6 +94,8 @@ Row update_row(const Menu& menu, int index) noexcept;
 
 Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept;
 Row toggle_row(const Menu& menu, Row row) noexcept;
+Row search_field(const Search& search, std::string_view hint) noexcept;
+Icon weapon_icon(arsenal::Kind kind) noexcept;
 
 template <typename... Args>
 void format(Row& row, const char* pattern, Args... args) noexcept
