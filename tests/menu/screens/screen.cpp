@@ -246,16 +246,21 @@ preview::Source photo_source()
 
 bool shows_card(const Menu& menu)
 {
-    const auto row = menu.selected();
-    const auto* car = row.kind == RowKind::car ? catalog::vehicle(row.vehicle) : nullptr;
+    const auto* car = catalog::vehicle(menu.selected().vehicle);
     return car && menu.preferences.photos && preview::car_picture(car->hash);
+}
+
+bool shows_colors(const Menu& menu)
+{
+    return menu.page().kind == PageKind::paint || menu.page().kind == PageKind::mix;
 }
 
 Screen draw_screen(float width, float height, const Menu& menu, bool bright, bool photos)
 {
     const auto scale = std::min(width / 1600.f, height / 1080.f) * menu.preferences.scale / 100.f;
     const bool card = photos && shows_card(menu);
-    const auto w = static_cast<int>(std::ceil((card ? 2 * 384 + ui::card_gap : 384) * scale)) + 48;
+    const bool wide = card || shows_colors(menu);
+    const auto w = static_cast<int>(std::ceil((wide ? 2 * 384 + ui::card_gap : 384) * scale)) + 48;
     const auto note = menu.has_note() ? ui::tool_note_height : 0;
     const auto h = static_cast<int>(std::ceil((192 + 48 * menu.visible_rows() + note) * scale)) + 48;
     auto image = std::make_unique<Bitmap>(w, h);
@@ -265,7 +270,7 @@ Screen draw_screen(float width, float height, const Menu& menu, bool bright, boo
     LinearGradientBrush scene(Rect(0, 0, w, h), bright ? Color(218, 228, 236) : Color(10, 14, 30),
                               bright ? Color(255, 215, 164) : Color(58, 46, 78), 60.f);
     Frame frame{graphics, width, height};
-    frame.right = card ? 0.62f : 0.34f;
+    frame.right = wide ? 0.62f : 0.34f;
     auto api = renderer(frame);
     const float left = 24 - std::round(width * 0.025f);
     const float top = 24 - std::round(height * 0.13f);

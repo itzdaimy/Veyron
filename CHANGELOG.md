@@ -4,6 +4,27 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Camera on Home flies a free camera around while your character waits, with four speeds, zoom, tilt, Freeze the world and Go to camera. It works on keyboard and controller.
+- Vehicle → My garage saves up to 50 cars with their paint, parts, stance, plate and dirt. Spawn them again or put a saved look on the same model. Every car is a `.json` file you can share.
+- Vehicle → Customize → Paint changes the colors of your car, with your own mix or the paint it came with.
+- Vehicle → Customize → Parts shows every part that fits your car in seven groups, with Full upgrade and Back to stock.
+- Vehicle → Customize → Stance sets height, camber and wheel width, front and rear, with four presets.
+- Vehicle → Speedometer shows your speed while the menu is closed, in km/h or mph.
+- Teleport → Places takes you to 876 shops, garages, safehouses, banks and more, nearest first and with search.
+- Player → Wanted & police → Crimes give no stars, Clean record and Criminal profile.
+- World → Reveal map clears the fog on the whole map for good. It asks you to press again first.
+
+### Changed
+
+- Built against the VISE 0.9.10 Developer SDK. ABI 1.10 is unchanged.
+- An unknown toggle name in `Veyron.ini` is skipped instead of resetting all settings.
+
+### Fixed
+
+- A teleport no longer stops when the game hangs for a moment while it loads the destination. The menu stays open, and if it does close by itself, you still get there.
+
 ## [0.6.1] - 2026-12-23
 
 ### Added

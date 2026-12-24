@@ -8,7 +8,7 @@ enum class Toggle : std::uint8_t {
     none, god_mode, never_wanted, infinite_stamina, vehicle_god_mode, auto_flip,
     invisible, no_ragdoll, infinite_focus, infinite_breath, cops_ignore, everyone_ignore, super_jump,
     infinite_ammo, no_reload, freeze_time, freeze_weather, drift_mode,
-    nitrous, bulletproof_tires, infinite_fuel
+    nitrous, bulletproof_tires, infinite_fuel, no_crimes
 };
 
 using ToggleSet = std::uint32_t;

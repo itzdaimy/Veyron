@@ -1,5 +1,9 @@
 #include "controls.hpp"
+#include "garage.hpp"
 #include "profiles.hpp"
+#include "gameplay/camera/free_camera.hpp"
+#include "gameplay/law/record/record.hpp"
+#include "gameplay/natives.hpp"
 #include "gameplay/player/animations/performer.hpp"
 #include "gameplay/player/money/money.hpp"
 #include "gameplay/player/player.hpp"
@@ -7,30 +11,39 @@
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "gameplay/vehicle/autopilot/autopilot.hpp"
+#include "gameplay/vehicle/current.hpp"
 #include "gameplay/vehicle/customize/appearance.hpp"
 #include "gameplay/vehicle/customize/lights.hpp"
 #include "gameplay/vehicle/customize/plate/plate.hpp"
+#include "gameplay/vehicle/garage/saved/valet.hpp"
 #include "gameplay/vehicle/spawn/spawner.hpp"
+#include "gameplay/vehicle/speed/speed.hpp"
 #include "gameplay/vehicle/tuning/tuning.hpp"
 #include "gameplay/weapons/ammo.hpp"
 #include "gameplay/weapons/armory.hpp"
 #include "gameplay/weapons/weapons.hpp"
 #include "gameplay/world/effects.hpp"
+#include "gameplay/world/map/reveal.hpp"
 #include "input/dualsense.hpp"
+#include "input/flight.hpp"
 #include "input/gamepad.hpp"
+#include "menu/camera_bar/camera_bar.hpp"
 #include "menu/overlay.hpp"
+#include "menu/speedometer/speedometer.hpp"
 #include "platform/platform.hpp"
 #include "preview/store/store.hpp"
 #include "update/updater.hpp"
 
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
 #include <memory>
 #include <mutex>
 #include <string_view>
+#include <utility>
 
 static_assert(VISE_ABI_MAJOR == VEYRON_VISE_ABI_MAJOR && VISE_ABI_MINOR == VEYRON_VISE_ABI_MINOR);
 static_assert(std::string_view(VEYRON_GAME_BUILD) == std::string_view(vise::natives::kBuild));
@@ -44,6 +57,12 @@ using veyron::ToolResult;
 
 enum class Panel { closed, requested, visible };
 
+struct CarView {
+    vise::NativeHandle car{};
+    veyron::PageId page{};
+    std::uint64_t next = 0;
+};
+
 struct Session {
     vise::Host host;
     vise_handle_t tick{}, hud{}, key{};
@@ -55,6 +74,8 @@ struct Session {
     veyron::Movement movement;
     veyron::WeaponEffects weapons;
     veyron::WorldEffects world;
+    veyron::MapReveal map;
+    veyron::SpeedReader speed;
     veyron::Money money;
     veyron::money::Account shown_account = veyron::money::Account::wallet;
     std::uint64_t balance_at = 0;
@@ -63,12 +84,20 @@ struct Session {
     veyron::Autopilot autopilot;
     veyron::Armory armory;
     veyron::Lights lights;
-    veyron::Plates plates;
-    veyron::PlateFitter fitter;
+    veyron::CarTools tools;
+    veyron::Garage garage;
+    veyron::Valet valet;
+    CarView view;
     veyron::Performer performer;
+    veyron::FreeCamera camera;
+    veyron::FlightControls flight;
+    ToolResult camera_news = ToolResult::none;
+    bool flying = false;
     veyron::ProfileLibrary profiles;
     std::uint16_t replacement = veyron::catalog::no_vehicle;
     std::uint64_t dirt_at = 0;
+    std::uint64_t temper_at = 0;
+    std::uint64_t here_at = 0;
     veyron::Navigation navigation;
     veyron::MenuButtons buttons;
     bool warned_controls = false;
@@ -126,7 +155,23 @@ veyron::Overlay overlay;
 std::atomic<Action> keyboard{Action::none};
 std::atomic<std::uint64_t> last_frame{0};
 std::atomic<std::uint64_t> last_tick{0};
+std::atomic<std::uint64_t> loading_until{0};
+std::atomic<bool> dismissed{false};
+veyron::Speedometer speedometer;
+std::atomic<veyron::Dash> dash{};
+std::atomic<std::uint64_t> dash_until{0};
+veyron::CameraBar camera_bar;
+std::atomic<veyron::BarStyle> bar_style{};
+std::atomic<std::uint64_t> bar_until{0};
 constexpr std::uint64_t frame_timeout_ms = 500;
+constexpr std::uint64_t loading_timeout_ms = 5000;
+constexpr std::uint64_t bar_time_ms = 5000;
+constexpr std::uint64_t bar_fade_ms = 400;
+
+std::uint64_t patience(std::uint64_t now) noexcept
+{
+    return now < loading_until ? loading_timeout_ms : frame_timeout_ms;
+}
 
 bool steers(std::uint32_t key) noexcept
 {
@@ -162,8 +207,12 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     const bool repeat = (modifiers & VISE_KEY_MOD_REPEAT) != 0;
     if (key == VK_F3 && !repeat) {
         Panel expected = Panel::closed;
-        if (!veyron::focused() || !panel.compare_exchange_strong(expected, Panel::requested))
+        if (!veyron::focused()) {
             panel = Panel::closed;
+        } else if (!panel.compare_exchange_strong(expected, Panel::requested)) {
+            dismissed = true;
+            panel = Panel::closed;
+        }
         return;
     }
     if (panel != Panel::visible)
@@ -203,10 +252,21 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
     const auto previous = last_frame.exchange(now);
     if (state == Panel::closed) {
         overlay.hide(*draw);
+        if (now < dash_until)
+            speedometer.draw(*draw, dash.load());
+        else
+            speedometer.hide(*draw);
+        if (const auto until = bar_until.load(); now < until)
+            camera_bar.draw(*draw, bar_style.load(),
+                            static_cast<float>(std::min(until - now, bar_fade_ms)) / bar_fade_ms);
+        else
+            camera_bar.hide(*draw);
         return;
     }
-    if (!veyron::focused() || (previous && now - previous > frame_timeout_ms) ||
-        (state == Panel::visible && now - tick_time > frame_timeout_ms)) {
+    speedometer.hide(*draw);
+    camera_bar.hide(*draw);
+    if (!veyron::focused() || (previous && now - previous > patience(now)) ||
+        (state == Panel::visible && now - tick_time > patience(now))) {
         panel = Panel::closed;
         overlay.hide(*draw);
         return;
@@ -253,6 +313,113 @@ void refresh_vehicle(std::uint64_t now)
     menu.dirt = veyron::dirt_level(session.host);
 }
 
+void refresh_temper(std::uint64_t now)
+{
+    auto& menu = session.menu;
+    if (menu.source().kind != veyron::PageKind::police) {
+        session.temper_at = 0;
+        return;
+    }
+    if (now < session.temper_at)
+        return;
+    session.temper_at = now + 500;
+    menu.current_temper = veyron::read_temper(vise::game::NativeInvoker(session.host));
+}
+
+bool shows_car(veyron::PageKind page)
+{
+    using veyron::PageKind;
+    return page == PageKind::paint || page == PageKind::mix || page == PageKind::parts ||
+           page == PageKind::part_group || page == PageKind::part_slot || page == PageKind::stance;
+}
+
+vise::NativeHandle car_in_use()
+{
+    const vise::game::NativeInvoker game(session.host);
+    vise::NativeHandle car;
+    const auto ped = vise::game::Player::local(game).ped_handle();
+    if (!veyron::available(game, ped) || veyron::current_vehicle(game, ped, car) != ToolResult::none)
+        return {};
+    return car;
+}
+
+void refresh_car(std::uint64_t now)
+{
+    using veyron::PageKind;
+    auto& menu = session.menu;
+    auto& tools = session.tools;
+    const auto page = menu.source();
+    if (!shows_car(page.kind)) {
+        session.view = {};
+        return;
+    }
+    const bool painting = page.kind == PageKind::paint || page.kind == PageKind::mix;
+    if (painting)
+        tools.workshop.prepare_paints(session.host);
+    const bool opened = page != session.view.page;
+    if (!opened && now < session.view.next)
+        return;
+    const auto car = car_in_use();
+    const bool another = car != session.view.car || !shows_car(session.view.page.kind);
+    session.view = {car, page, now + 500};
+    if (page.kind == PageKind::stance) {
+        menu.stance = tools.stance.of(car);
+    } else if (painting) {
+        if (another)
+            menu.paint.car = tools.workshop.colors(session.host, car);
+    } else {
+        auto shelf = another || !menu.shelf.in_car ? tools.workshop.shelf(session.host, car) : menu.shelf;
+        const bool entered = page.kind == PageKind::part_slot && shelf.open != page.argument;
+        if (page.kind == PageKind::part_slot)
+            tools.workshop.open_slot(session.host, car, page.argument, shelf);
+        if (menu.page() == page)
+            menu.set_shelf(shelf, entered);
+        else
+            menu.shelf = shelf;
+    }
+}
+
+bool shows_places(veyron::PageKind page)
+{
+    using veyron::PageKind;
+    return page == PageKind::teleport || page == PageKind::places || page == PageKind::place_list ||
+           page == PageKind::place_search || page == PageKind::menu_search;
+}
+
+void refresh_here(std::uint64_t now)
+{
+    auto& menu = session.menu;
+    if (!shows_places(menu.page().kind)) {
+        session.here_at = 0;
+        return;
+    }
+    if (now < session.here_at)
+        return;
+    session.here_at = now + 500;
+    const vise::game::NativeInvoker game(session.host);
+    const auto ped = vise::game::Player::local(game).ped_handle();
+    if (!veyron::available(game, ped))
+        return;
+    if (const auto spot = veyron::read_vec3(game, vise::natives::ENTITY::GET_ENTITY_COORDS, ped, true))
+        menu.set_here({spot->x, spot->y});
+}
+
+void update_speedometer(std::uint64_t now)
+{
+    const auto& preferences = session.menu.preferences;
+    std::int32_t menu_open = 0;
+    if (!preferences.speedometer.shown || panel != Panel::closed || session.camera.active() ||
+        session.host.is_menu_open(&menu_open) != VISE_OK || menu_open) {
+        if (dash_until.exchange(0))
+            session.speed.reset();
+        return;
+    }
+    const auto speed = session.speed.read(session.host, now);
+    if (speed)
+        dash = veyron::Dash{preferences.speedometer, *speed, preferences.scale, preferences.opacity};
+    dash_until = speed ? now + frame_timeout_ms : 0;
+}
+
 ToolResult save_loadout(int slot)
 {
     vise::NativeHandle ped;
@@ -268,6 +435,8 @@ ToolResult save_loadout(int slot)
 ToolResult spawn(std::uint16_t vehicle, std::uint64_t now)
 {
     auto& menu = session.menu;
+    session.valet.forget();
+    session.camera.stop(session.host);
     menu.spawned = vehicle;
     return session.spawner.request(session.host, vehicle, menu.preferences.spawn_options, now);
 }
@@ -282,10 +451,70 @@ ToolResult bring_car(std::uint64_t now)
     return spawn(vehicle, now);
 }
 
+ToolResult set_stance(std::uint64_t now)
+{
+    vise::NativeHandle ped;
+    vise::NativeHandle car;
+    auto result = veyron::check_player(session.host, ped);
+    if (result == ToolResult::none)
+        result = veyron::current_vehicle(vise::game::NativeInvoker(session.host), ped, car);
+    if (result == ToolResult::none)
+        result = session.tools.stance.set(session.host, car, session.menu.stance, now);
+    session.view.next = 0;
+    return result;
+}
+
+ToolResult set_paint(const Command& command)
+{
+    const auto layer = static_cast<std::size_t>(command.choice);
+    const auto result = session.tools.workshop.paint(session.host, static_cast<veyron::PaintLayer>(layer),
+                                                     session.menu.paint.car.colors[layer]);
+    if (result != ToolResult::none && result != ToolResult::reading_paints)
+        session.view = {};
+    return result;
+}
+
+ToolResult switch_camera(std::uint64_t now)
+{
+    if (session.camera.active())
+        return session.camera.stop(session.host);
+    session.autopilot.stop(session.host);
+    session.flight.reset();
+    return session.camera.start(session.host, session.menu.preferences.camera, now);
+}
+
+ToolResult go_to_camera(std::uint64_t now)
+{
+    if (!session.camera.active())
+        return ToolResult::no_camera;
+    const auto position = session.camera.position();
+    session.camera.stop(session.host);
+    session.performer.stop(session.host);
+    loading_until = now + loading_timeout_ms;
+    return session.gameplay.land_below(session.host, position, now);
+}
+
 ToolResult run_tool(const Command& command, std::uint64_t now)
 {
     const auto& preferences = session.menu.preferences;
+    auto& tools = session.tools;
     switch (command.tool) {
+    case veyron::Tool::free_camera:
+        return switch_camera(now);
+    case veyron::Tool::to_camera:
+        return go_to_camera(now);
+    case veyron::Tool::fit_part:
+        return tools.workshop.fit(session.host, command.slot, command.part);
+    case veyron::Tool::full_upgrade:
+        return tools.workshop.full_upgrade(session.host);
+    case veyron::Tool::back_to_stock:
+        return tools.workshop.back_to_stock(session.host);
+    case veyron::Tool::original_paint:
+        return tools.workshop.original_paint(session.host);
+    case veyron::Tool::set_paint:
+        return set_paint(command);
+    case veyron::Tool::set_stance:
+        return set_stance(now);
     case veyron::Tool::give_weapon:
         return session.armory.give(session.host, command.weapon, now);
     case veyron::Tool::get_loadout:
@@ -293,20 +522,29 @@ ToolResult run_tool(const Command& command, std::uint64_t now)
     case veyron::Tool::save_loadout:
         return save_loadout(command.choice);
     case veyron::Tool::drive:
+        session.camera.stop(session.host);
         if (!session.autopilot.active())
             return session.autopilot.start(session.host, preferences.drive, now);
         session.autopilot.stop(session.host);
         return ToolResult::drive_stopped;
     case veyron::Tool::waypoint:
     case veyron::Tool::location:
+    case veyron::Tool::place:
     case veyron::Tool::undo_teleport:
     case veyron::Tool::to_my_car:
+        session.camera.stop(session.host);
         session.autopilot.stop(session.host);
         session.performer.stop(session.host);
+        loading_until = now + loading_timeout_ms;
         break;
+    case veyron::Tool::reveal_map:
+        return session.map.start(session.host, now);
     case veyron::Tool::bring_car:
+        session.camera.stop(session.host);
         return bring_car(now);
     case veyron::Tool::everything_off:
+        session.camera.stop(session.host);
+        session.menu.freeze_world = false;
         session.autopilot.stop(session.host);
         session.performer.stop(session.host);
         return ToolResult::everything_off;
@@ -317,18 +555,36 @@ ToolResult run_tool(const Command& command, std::uint64_t now)
     case veyron::Tool::switch_light:
         return session.lights.flip(session.host, static_cast<veyron::Light>(command.choice), now);
     case veyron::Tool::random_plate:
-        session.fitter = {};
+        tools.fitter = {};
         break;
     case veyron::Tool::set_plate:
-        session.fitter = {};
-        return veyron::set_plate(session.host, session.plates, preferences.plate);
+        tools.fitter = {};
+        return veyron::set_plate(session.host, tools.plates, preferences.plate);
     case veyron::Tool::set_dirt:
         session.dirt_at = now + 500;
+        break;
+    case veyron::Tool::set_temper:
+        session.temper_at = 0;
         break;
     default:
         break;
     }
     return session.gameplay.run(session.host, command.tool, command.choice, now);
+}
+
+void run_garage(const Command& command, std::uint64_t now)
+{
+    auto& menu = session.menu;
+    const auto* saved = session.garage.car(command.choice);
+    if (command.garage == veyron::GarageAction::spawn) {
+        menu.result = saved ? spawn(saved->vehicle, now) : ToolResult::car_failed;
+        if (menu.result == ToolResult::spawning)
+            session.valet.expect(*saved);
+    } else if (command.garage == veyron::GarageAction::put_on) {
+        menu.result = saved ? session.valet.put_on(session.host, session.tools, *saved) : ToolResult::car_failed;
+    } else {
+        veyron::run_garage_command(session.host, session.garage, session.tools, menu, command);
+    }
 }
 
 bool navigate(bool opening)
@@ -340,7 +596,11 @@ bool navigate(bool opening)
     auto& menu = session.menu;
     if (opening) {
         session.navigation = {};
+        dismissed = false;
         menu.opened();
+        const auto news = std::exchange(session.camera_news, ToolResult::none);
+        if (session.camera.active() || news != ToolResult::none)
+            menu.open_camera(news);
         keyboard = Action::none;
         typed.clear();
     }
@@ -362,13 +622,15 @@ bool navigate(bool opening)
     else if (controller != Action::none)
         menu.prompts = pad.prompts;
 
-    menu.plate_problem = veyron::plate_problem(session.host, session.plates);
+    menu.plate_problem = veyron::plate_problem(session.host, session.tools.plates);
+    menu.parts_problem = session.tools.workshop.problem(session.host);
+    menu.stance_problem = session.tools.stance.problem(session.host);
     typed.drain([&](char letter) { menu.type(letter); });
     const auto previous = menu.preferences;
     const auto action = key != Action::none ? key : controller;
     const auto now = veyron::now_ms();
     const bool pending = session.gameplay.pending();
-    if (action == Action::back || panel != Panel::visible)
+    if (action == Action::back)
         session.gameplay.cancel(session.host);
     else if (pending)
         menu.result = session.gameplay.update(session.host, now);
@@ -383,6 +645,7 @@ bool navigate(bool opening)
     case Command::Kind::tool:
         if (!pending || command.tool == veyron::Tool::everything_off)
             menu.result = run_tool(command, now);
+        keep_open = command.tool != veyron::Tool::free_camera || !session.camera.active();
         break;
     case Command::Kind::spawn:
         session.replacement = veyron::catalog::no_vehicle;
@@ -390,6 +653,9 @@ bool navigate(bool opening)
         break;
     case Command::Kind::profile:
         veyron::run_profile_command(session.host, session.profiles, menu, command);
+        break;
+    case Command::Kind::garage:
+        run_garage(command, now);
         break;
     case Command::Kind::money:
         if (!pending)
@@ -415,10 +681,16 @@ bool navigate(bool opening)
         menu.progress = static_cast<std::uint8_t>(session.armory.progress());
     else if (menu.result == ToolResult::downloading)
         menu.progress = menu.update.progress;
+    else if (menu.result == ToolResult::fitting || menu.result == ToolResult::reading_paints)
+        menu.progress = static_cast<std::uint8_t>(session.tools.workshop.progress());
     else
         menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
     refresh_balance(now);
     refresh_vehicle(now);
+    refresh_car(now);
+    refresh_temper(now);
+    refresh_here(now);
+    menu.filming = session.camera.active();
     typing = menu.typing();
     if (menu.preferences != previous)
         session.save_at = now + 350;
@@ -430,7 +702,8 @@ void update_panel()
 {
     const auto frame = last_frame.load();
     std::int32_t menu_open = 0;
-    if (!frame || veyron::now_ms() - frame > frame_timeout_ms || !veyron::focused() ||
+    const auto now = veyron::now_ms();
+    if (!frame || (now > frame && now - frame > patience(now)) || !veyron::focused() ||
         session.host.is_menu_open(&menu_open) != VISE_OK || menu_open) {
         panel = Panel::closed;
         return;
@@ -446,6 +719,7 @@ void update_panel()
         session.host.log(VISE_LOG_WARN, "Veyron: some menu inputs may also trigger game actions");
     }
     if (!navigate(panel == Panel::requested)) {
+        dismissed = true;
         panel = Panel::closed;
         return;
     }
@@ -485,15 +759,63 @@ void update_armory(std::uint64_t now)
     }
 }
 
+void update_cars(std::uint64_t now)
+{
+    auto& menu = session.menu;
+    auto& workshop = session.tools.workshop;
+    const auto result = workshop.update(session.host, now);
+    if (result != ToolResult::none) {
+        menu.result = result;
+        menu.arrived = static_cast<std::uint8_t>(workshop.taken());
+        menu.expected = static_cast<std::uint8_t>(workshop.wanted());
+        session.view = {};
+        if (result == ToolResult::car_ready)
+            session.valet.finish(session.host, session.tools, now);
+        display = menu;
+    } else if (menu.result == ToolResult::reading_paints && !workshop.reading_paints()) {
+        menu.result = ToolResult::none;
+        display = menu;
+    }
+    session.tools.stance.update(session.host, now);
+    if (const auto fitted = session.tools.fitter.update(session.host, session.tools.plates, now);
+        fitted != ToolResult::none) {
+        menu.result = fitted;
+        display = menu;
+    }
+}
+
+void update_map(std::uint64_t now)
+{
+    if (!session.map.running())
+        return;
+    auto& menu = session.menu;
+    const auto result = session.map.update(session.host, now);
+    if (result != ToolResult::revealing_map)
+        menu.result = result;
+    else if (menu.result != ToolResult::revealing_map)
+        return;
+    menu.progress = static_cast<std::uint8_t>(session.map.progress());
+    display = menu;
+}
+
+void update_trip(std::uint64_t now)
+{
+    if (!session.gameplay.traveling())
+        return;
+    loading_until = now + loading_timeout_ms;
+    if (panel == Panel::closed && !session.navigating)
+        session.menu.result = session.gameplay.update(session.host, now);
+}
+
 bool watching_controls()
 {
-    return session.autopilot.active() || session.performer.active();
+    return session.autopilot.active() || session.performer.active() || session.camera.active();
 }
 
 bool player_steered()
 {
     const bool pressed = steering.exchange(false);
-    if (!watching_controls())
+    if (!watching_controls() || session.camera.active())
         return false;
     if (panel == Panel::closed) {
         session.polling = true;
@@ -518,7 +840,69 @@ void update_autopilot(bool steered, std::uint64_t now)
     }
 }
 
-void VISE_CALL on_tick(void*, double)
+veyron::Steering fly(std::uint64_t now)
+{
+    auto& menu = session.menu;
+    if (!std::exchange(session.flying, true)) {
+        bar_style = veyron::BarStyle{menu.prompts, menu.preferences.scale, menu.preferences.opacity};
+        bar_until = now + bar_time_ms;
+    }
+    session.buttons.capture(veyron::Capture::flying);
+    veyron::suppress_menu_actions(session.host, true);
+    session.polling = true;
+    return session.flight.read(veyron::read_gamepad(), veyron::key_held);
+}
+
+void rest_camera()
+{
+    session.flying = false;
+    session.flight.reset();
+    bar_until = 0;
+}
+
+void update_camera(double seconds, std::uint64_t now)
+{
+    auto& camera = session.camera;
+    if (!camera.active()) {
+        rest_camera();
+        return;
+    }
+    std::int32_t game_menu = 0;
+    const bool playing = veyron::focused() && session.host.is_menu_open(&game_menu) == VISE_OK && !game_menu;
+    veyron::Steering wish;
+    if (playing && panel == Panel::closed)
+        wish = fly(now);
+    else
+        rest_camera();
+    if (playing)
+        veyron::suppress_player_actions(session.host);
+
+    auto& menu = session.menu;
+    const auto result = wish.stop ? camera.stop(session.host)
+                                  : camera.update(session.host, menu.preferences.camera, wish,
+                                                  static_cast<float>(seconds), now);
+    if (camera.active())
+        return;
+    rest_camera();
+    menu.filming = false;
+    if (panel != Panel::closed) {
+        menu.result = result;
+    } else if (result == ToolResult::camera_refused && playing) {
+        session.camera_news = result;
+        panel = Panel::requested;
+    }
+    display = menu;
+}
+
+veyron::WorldOptions world_options()
+{
+    auto options = session.menu.preferences.world;
+    if (session.camera.active() && session.menu.freeze_world)
+        options.speed = veyron::frozen_world_speed;
+    return options;
+}
+
+void VISE_CALL on_tick(void*, double seconds)
 {
     if (session.offline) {
         if (session.first_tick) {
@@ -530,7 +914,11 @@ void VISE_CALL on_tick(void*, double)
     if (panel != Panel::closed)
         update_panel();
     if (panel == Panel::closed && session.navigating) {
-        session.gameplay.cancel(session.host);
+        const bool on_purpose = dismissed.exchange(false);
+        if (on_purpose || !session.gameplay.traveling())
+            session.gameplay.cancel(session.host);
+        else
+            session.host.log(VISE_LOG_INFO, "Veyron: menu closed by itself, the teleport goes on");
         session.navigating = false;
         typing = false;
         typed.clear();
@@ -544,12 +932,15 @@ void VISE_CALL on_tick(void*, double)
         if (spawn == ToolResult::spawned) {
             menu.preferences.recent.push_front(session.spawner.vehicle());
             session.save_at = veyron::now_ms() + 350;
-            if (menu.preferences.has(veyron::SpawnOption::custom_plate))
-                session.fitter.begin(session.spawner.last(), menu.preferences.plate, veyron::now_ms());
+            if (menu.preferences.has(veyron::SpawnOption::custom_plate) && !session.valet.expecting())
+                session.tools.fitter.begin(session.spawner.last(), menu.preferences.plate, veyron::now_ms());
         }
         menu.spawned = session.spawner.vehicle();
         const bool replaced = spawn == ToolResult::spawned && menu.spawned == session.replacement;
         menu.result = replaced ? ToolResult::car_replaced : spawn;
+        if (spawn == ToolResult::spawned && session.valet.expecting(menu.spawned))
+            menu.result = session.valet.deliver(session.host, session.tools, session.spawner.last());
+        session.valet.forget();
         session.replacement = veyron::catalog::no_vehicle;
         menu.progress = 0;
         display = menu;
@@ -559,10 +950,9 @@ void VISE_CALL on_tick(void*, double)
     }
     const auto& preferences = session.menu.preferences;
     const auto now = veyron::now_ms();
-    if (const auto fitted = session.fitter.update(session.host, session.plates, now); fitted != ToolResult::none) {
-        session.menu.result = fitted;
-        display = session.menu;
-    }
+    update_trip(now);
+    update_camera(seconds, now);
+    update_cars(now);
     session.gameplay.watch(session.host, now);
     update_armory(now);
     const bool steered = player_steered();
@@ -570,10 +960,13 @@ void VISE_CALL on_tick(void*, double)
     session.performer.update(session.host, steered, now);
     session.lights.update(session.host, now);
     session.tuning.update(session.host, preferences.tuning, preferences.toggles, now);
-    session.world.update(session.host, preferences.world, preferences.toggles, now);
+    session.world.update(session.host, world_options(), preferences.toggles, now);
+    update_map(now);
     session.weapons.update(session.host, preferences.weapons, now);
     session.movement.update(session.host, preferences.run_speed, preferences.toggles, now, session.world.time_scale());
-    session.toggles.update(session.host, preferences.toggles | session.movement.safeguards(), now);
+    const auto safe = session.camera.active() ? bit(veyron::Toggle::god_mode) : veyron::ToggleSet{0};
+    session.toggles.update(session.host, preferences.toggles | session.movement.safeguards() | safe, now);
+    update_speedometer(now);
     if (auto* updater = session.updater.get()) {
         if (session.menu.preferences.updates)
             updater->start();
@@ -604,8 +997,14 @@ void stop()
         veyron::release_gamepad();
     save_changes();
     overlay = {};
+    speedometer = {};
+    dash_until = 0;
+    camera_bar = {};
+    bar_until = 0;
     last_frame = 0;
     last_tick = 0;
+    loading_until = 0;
+    dismissed = false;
     session = {};
 }
 
@@ -651,6 +1050,7 @@ vise_status_t start(vise::Host host)
             if (!folder.empty()) {
                 banner = folder / L"Veyron" / L"banner.png";
                 session.profiles = veyron::ProfileLibrary(folder / L"Veyron" / L"profiles");
+                session.garage = veyron::Garage(folder / L"Veyron" / L"garage");
             }
         } catch (...) {
             host.log(VISE_LOG_WARN, "Veyron: could not locate banner.png");

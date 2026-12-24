@@ -25,7 +25,7 @@ Veyron reads DualSense and DualSense Edge controllers directly over USB or Bluet
 
 ## Pages
 
-Home opens on Player, with Weapons and Vehicle below it and Search one press Up. Scroll down for Teleport, World, Profiles, Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
+Home opens on Player, with Weapons and Vehicle below it and Search one press Up. Scroll down for Teleport, World, Camera, Profiles, Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
 
 Most gameplay actions only work in free roam. During a mission they show “Free roam only”.
 
@@ -73,6 +73,9 @@ The results are the real options. Select flips a toggle, runs an action or opens
 | Never wanted | Toggle. Police never give you stars, and active stars clear within a second. Turning it off restores the normal wanted cap. |
 | Cops ignore you | Toggle. Police leave you alone. |
 | Everyone ignores you | Toggle. Nobody reacts to what you do. |
+| Crimes give no stars | Toggle. Police don't act on what you do and witnesses don't call them. Stars you already have stay. |
+| Clean record | Clears your crimes, witnesses and record. Use Clear wanted & heat for your stars. |
+| Criminal profile | Professional, Hardened, Violent or Psycho, as shown in the pause menu for the character you are playing. Only for Jason and Lucia. It is part of your story save, so back up your save first. |
 
 #### Money
 
@@ -134,7 +137,8 @@ The game lets you carry two long guns, two handguns and one melee weapon plus ex
 | Option | What it does |
 | --- | --- |
 | Spawn vehicle | Opens the spawner, described below. |
-| Customize | Opens the lights, dirt and number plate, described below. |
+| My garage | Opens your saved cars, described below. |
+| Customize | Opens the paint, parts, stance, lights, dirt and number plate, described below. |
 | Performance | Opens Engine power, Top speed, Drift mode, Nitrous, Bulletproof tires and Infinite fuel, described below. |
 | Drive to waypoint | Opens self-driving, described below. |
 | Bring my car | Puts the last car or bike you were in on the ground in front of you. You have to be on foot, and nobody else can be driving it. If the game already removed it, you get a new one of the same model with your spawn options, without its old paint and parts. Boats, aircraft, trains and trailers stay where they are, use Teleport → To my car for those. |
@@ -142,16 +146,71 @@ The game lets you carry two long guns, two handguns and one melee weapon plus ex
 | Wash vehicle | Removes all dirt from the vehicle you are in. |
 | Vehicle god mode | Repairs your current vehicle when enabled or when you get in, applies damage protection, and repairs cosmetic and mechanical damage that gets through. Protection ends when you exit or turn it off. |
 | Auto flip | Toggle. When your car is tilted past about 60° and has nearly stopped for a second, Veyron sets it back on its wheels. Cars that are still rolling are left alone. |
+| Speedometer | Opens the speedometer options, described below. |
+
+#### My garage
+
+| Option | What it does |
+| --- | --- |
+| Save this car | Saves the car you are in with its paint, parts, stance, plate and dirt, up to 50 cars. It gets the name of the car. |
+
+Your cars are listed below that. Pick one for these options:
+
+| Option | What it does |
+| --- | --- |
+| Spawn | Spawns it with your spawn options and puts everything back on. Parts take a moment, and the menu says how many are on. |
+| Put on this car | Puts the saved look on the car you are in, if it is the same model. |
+| Save over it | Replaces the saved car with the one you are in. |
+| Rename | Type a new name and press Enter. Needs a keyboard. |
+| Delete | Deletes the car and its file. It asks you to press again first. |
+
+A saved car is a copy, so your story cars stay where and how they are. Only cars from Browse by class can be saved. Engine power, top speed and the other Performance options are not part of it. See [the file format](configuration.md#garage) to share a car.
 
 #### Customize
 
 | Option | What it does |
 | --- | --- |
+| Paint | Opens the colors of your car, described below. |
+| Parts | Opens the parts that fit your car, described below. |
+| Stance | Opens the height, camber and width of the wheels, described below. |
 | Lights & sirens | Headlights, High beams, Hazards, Left indicator, Right indicator, Siren and Lights only, which keeps the siren lights on without the sound. Siren and Lights only need a vehicle with a siren. |
 | Dirt | Clean, 10% to 90%, or Filthy. Changes right away. |
 | Plate | Opens Type plate, Use on spawned cars and Random plate, described below. |
 
 These change the vehicle you are in, only in free roam. The light switches show what you last set on that vehicle with Veyron, not what the game or the driver did. To force headlights off that the game turned on, switch them on and off once.
+
+Paint, Parts, Stance and My garage only work on the exact GTA VI 1.0.2.1 game files. If one of them runs into something unexpected, it stays off until you restart the game.
+
+##### Paint
+
+| Option | What it does |
+| --- | --- |
+| Primary, Secondary, Third | Use Left and Right to pick a color. It goes on your car right away. Not every car has all three. |
+| Mix a color | Pick which color to change and set Red, Green and Blue from 0 to 255. Your car gets the closest paint in the game. |
+| Original paint | Puts back the paint the car had before you changed it. |
+
+The first change takes a moment, because Veyron reads the game's paints once per session.
+
+##### Parts
+
+| Option | What it does |
+| --- | --- |
+| Full upgrade | Fits the best engine, brakes and suspension the car can take. |
+| Back to stock | Puts back the parts the car had before you changed them. |
+| Performance, Body, Wheels & tires, Lights, Windows & interior, Stickers & wraps, Police | Everything that fits your car. Pick a slot and then a part. Factory puts back what the car came with. |
+
+If a car refuses a part, the menu says “This car didn't take that part” and nothing changes.
+
+##### Stance
+
+| Option | What it does |
+| --- | --- |
+| Preset | Stock, Low, Slammed or Lifted. It shows Custom when you change something yourself. |
+| Front height, Rear height | -120 to +120 mm. Below zero is lower than stock. |
+| Front camber, Rear camber | -15° to +8°. Below zero tilts the top of the wheels inward. |
+| Front width, Rear width | -120 to +200 mm. How far the wheels stick out. |
+
+Stance only works on vehicles with four wheels. It stays on one car at a time, so changing another car puts the first one back. Save the car in My garage to keep it.
 
 ##### Plate
 
@@ -175,6 +234,16 @@ Vehicles without a plate, such as boats, are skipped. Type plate and Use on spaw
 | Infinite fuel | Toggle. Keeps the tank full. |
 
 These apply to the vehicle you are in, also during missions. It goes back to normal when you get out, switch cars or turn them off.
+
+#### Speedometer
+
+| Option | What it does |
+| --- | --- |
+| Show speedometer | Toggle, off by default. Shows your speed while you are in a vehicle and the menu is closed, also during missions. |
+| Units | km/h or mph. It starts with what Windows uses and also counts for the distances in Places. |
+| Position | Bottom right, Bottom middle or Top right. |
+
+Its size follows Settings → UI scale. It hides in the pause menu and while you use the free camera.
 
 #### Drive to waypoint
 
@@ -212,13 +281,20 @@ When a car is selected, a card next to the menu shows the game's photo of it wit
 | Option | What it does |
 | --- | --- |
 | To waypoint | Teleports to your map waypoint. Without one it says “Set a map waypoint first”. |
-| Location | Use Left and Right to pick one of 18 places, then Select to go there. |
+| Places | Opens 876 shops, garages, banks and other places, described below. |
+| Location | Use Left and Right to pick one of 18 landmarks, then Select to go there. |
 | To my car | Teleports you next to the last vehicle you were in. You have to be on foot. If the game already removed it, it says “Your car is gone”. |
 | Undo teleport | Returns you to where you were before the last teleport, facing the same way. Use it again to go back. |
 
-Veyron loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or F3 while “Teleporting” shows to cancel.
+Veyron loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or F3 while “Teleporting” shows to cancel. If the menu closes by itself, for example because you switch windows, the teleport goes on.
 
 The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City North, Vice City South, East Bay, Downtown Tower, West Central, Vice Keys, Vice Keys North, Keys Waterfront, South Coast, Southern Beach, Grassrivers, Ambrosia, NW Highlands, Port Gellhorn and Mount Kalaga.
+
+#### Places
+
+Places has eleven kinds: Gun stores, Pay 'n' Spray & garages, Safehouses & properties, Clothing, Gyms, Tattoos, Pawn shops & jewelers, Banks, Gas stations, Food & drinks and Shops. The nearest place is on top, with the distance on the right. Select takes you there at street level. If there is no ground at that height, Veyron looks higher up. Search finds a place by name, and so does Search on Home. It needs a keyboard.
+
+Places can be closed, for example when you haven't reached them in the story. Going there does not open them.
 
 ### World
 
@@ -232,16 +308,41 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | Slow motion | Off, 75%, 50%, 25% or 10% of the normal game speed. |
 | Traffic | 0x, 0.25x, 0.5x, Normal, 2x or 3x. Streets fill up or empty gradually. High values can cost performance. |
 | People | The same steps as Traffic, for people on foot. |
+| Reveal map | Clears the fog on the whole map. It asks you to press again first, because it is part of your story save and can't be undone. Back up your save if you may want the fog back. A bar shows how far it is, and you can close the menu meanwhile. |
 
 Freeze time, Freeze weather, Wind, Slow motion, Traffic and People pause during missions and come back afterwards. Freeze time, Freeze weather and Slow motion always start off when you launch the game.
 
-### Profiles
-
-A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, number plate, favorites, recent cars, spawn options and menu settings are not part of it.
+### Camera
 
 | Option | What it does |
 | --- | --- |
-| Everything off | Turns off every toggle and puts run speed, damage, special ammo, wind, slow motion, traffic, people, engine power and top speed back to normal. It also stops Drive to waypoint and the animation that is playing. Money, weapons, your wanted level, the time and your car's looks stay as they are. |
+| Start free camera | Closes the menu and flies a camera around. It becomes Stop free camera while the camera is on. |
+| Speed | Slow, Normal, Fast or Very fast. |
+| Field of view | 20° to 110°. Lower zooms in. |
+| Freeze the world | Toggle. Slows the world down to 1% while you fly. Your Slow motion setting comes back afterwards. |
+| Go to camera | Stops the camera and teleports you to the ground below it. |
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Move | W A S D | Left stick |
+| Look | Mouse | Right stick |
+| Up, down | Space, Ctrl | R2, L2 |
+| Faster | Shift | L3 |
+| Zoom in, out | Z, X | R1, L1 |
+| Tilt | Q, E | D-pad left, right |
+| Stop | Backspace | Circle, B |
+
+These controls show at the bottom of the screen for five seconds, so they are not in your photo. Use your own screenshot key to take one. The game ignores them while you fly, and F3 opens the menu while the camera waits.
+
+Your character stays in place and can't get hurt. If you were driving, your car continues at the same speed afterwards. The camera only works in free roam and stops by itself when a mission starts, when you die or when you switch characters. Far away, the world needs a moment to load. Freeze the world is not saved.
+
+### Profiles
+
+A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, number plate, saved cars, favorites, recent cars, spawn options, speedometer, camera and menu settings are not part of it.
+
+| Option | What it does |
+| --- | --- |
+| Everything off | Turns off every toggle and puts run speed, damage, special ammo, wind, slow motion, traffic, people, engine power and top speed back to normal. It also stops Drive to waypoint, the free camera and the animation that is playing. Money, weapons, your wanted level, the time and your car's looks stay as they are. |
 | Save as new | Type a name and press Enter to save your current setup. Without a name, or with a controller, it becomes Profile 1, Profile 2 and so on. |
 | Add from clipboard | Adds a profile someone shared as text. Copy the text first. Adding a profile never loads it. |
 | Open folder | Opens the folder with your profiles. |
@@ -269,7 +370,7 @@ Freeze time, Freeze weather and Slow motion are part of a profile, but still nev
 | Remember toggles | When on, your toggles, run speed, weapon options, engine power, top speed, wind, traffic and people are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
 | Check for updates | Asks GTA 6 Mods for a new Veyron once per session. See [Updates](#updates). |
-| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all four spawn options on, turns Use on spawned cars off, and forgets a skipped version. Your toggles, run speed, weapon, vehicle and world options, loadouts, saved plate, favorites and recent cars stay as they are. |
+| Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all four spawn options on, turns Use on spawned cars off, and forgets a skipped version. Your toggles, run speed, weapon, vehicle and world options, loadouts, saved plate, saved cars, speedometer, camera, favorites and recent cars stay as they are. |
 
 While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
 

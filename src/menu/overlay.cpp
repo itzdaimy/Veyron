@@ -38,6 +38,20 @@ struct Caption {
     std::string_view view() const noexcept { return {text.data(), length}; }
 };
 
+struct RowLabel {
+    std::array<char, 80> text{};
+    std::size_t length = 0;
+
+    explicit RowLabel(const Row& row) noexcept
+    {
+        length = row.label.copy(text.data(), text.size() - 8);
+        if (row.number)
+            length += static_cast<std::size_t>(std::snprintf(text.data() + length, text.size() - length, " %d", row.number));
+    }
+
+    std::string_view view() const noexcept { return {text.data(), length}; }
+};
+
 Caption breadcrumb(const Menu& menu) noexcept
 {
     Caption trail;
@@ -103,13 +117,16 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
     }
 
     const auto label_color = row.kind == RowKind::info ? (selected ? ink.alpha(0.6f) : muted) : color;
-    const bool long_label = row.label.size() > 22;
+    const RowLabel full_label(row);
+    const auto label = full_label.view();
+    const bool long_label = label.size() > 22;
     row_icon(d, row.icon, 37 + inset, y, label_color);
-    const float label_room = row.kind == RowKind::link ? 210.f : 290.f;
-    const float label_size = fitting(d, row.label, long_label ? 17.f : 20.f, face, label_room);
-    d.text(row.label, 61 + inset, y, label_size, label_color, VISE_TEXT_ALIGN_LEFT, face);
+    const bool has_distance = row.kind == RowKind::action && !row.shown_value().empty();
+    const float label_room = row.kind == RowKind::link || has_distance ? 210.f : 290.f;
+    const float label_size = fitting(d, label, long_label ? 17.f : 20.f, face, label_room);
+    d.text(label, 61 + inset, y, label_size, label_color, VISE_TEXT_ALIGN_LEFT, face);
     const auto detail = [&](float right) {
-        const float room = right - 76 - d.measure(row.label, label_size, face);
+        const float room = right - 76 - d.measure(label, label_size, face);
         if (!row.detail.empty() && d.measure(row.detail, 14, Face::body) <= room)
             d.text(row.detail, right, y, 14, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT, Face::body);
     };
@@ -144,6 +161,10 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
         return;
     case RowKind::car:
     case RowKind::action:
+        if (has_distance) {
+            d.text(row.shown_value(), 351, y, 16, selected ? ink.alpha(0.7f) : muted, VISE_TEXT_ALIGN_RIGHT, Face::body);
+            return;
+        }
         if (row.pinned)
             pin_mark(d, 344, y);
         detail(row.pinned ? 326.f : 351.f);
@@ -160,7 +181,8 @@ std::string_view select_label(const Row& row) noexcept
     case RowKind::car: return "SPAWN";
     case RowKind::toggle: return row.on ? "TURN OFF" : "TURN ON";
     case RowKind::field:
-        return row.profile == ProfileAction::save_new || row.tool == Tool::set_plate ? "SAVE" : std::string_view{};
+        return row.profile == ProfileAction::save_new || row.tool == Tool::set_plate ||
+                       row.garage == GarageAction::rename ? "SAVE" : std::string_view{};
     case RowKind::info:
     case RowKind::binding: return {};
     default: break;
@@ -182,6 +204,14 @@ std::string_view select_label(const Row& row) noexcept
     case ProfileAction::remove: return "DELETE";
     default: break;
     }
+    switch (row.garage) {
+    case GarageAction::park:
+    case GarageAction::replace: return "SAVE";
+    case GarageAction::spawn: return "SPAWN";
+    case GarageAction::put_on: return "PUT ON";
+    case GarageAction::remove: return "DELETE";
+    default: break;
+    }
     switch (row.setting) {
     case Setting::reset: return "RESTORE";
     case Setting::scale:
@@ -199,6 +229,11 @@ std::string_view select_label(const Row& row) noexcept
     case Setting::drive_speed:
     case Setting::loadout:
     case Setting::account:
+    case Setting::speed_unit:
+    case Setting::dash_spot:
+    case Setting::mix_layer:
+    case Setting::camera_speed:
+    case Setting::camera_fov:
     case Setting::amount: return "ADJUST";
     default: break;
     }
@@ -207,14 +242,25 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::set_time: return "SET TIME";
     case Tool::waypoint:
     case Tool::to_my_car:
+    case Tool::place:
+    case Tool::to_camera:
     case Tool::location: return "TELEPORT";
     case Tool::bring_car: return "BRING";
     case Tool::everything_off: return "TURN OFF";
     case Tool::undo_teleport: return "UNDO";
     case Tool::heal: return "HEAL";
+    case Tool::clean_record: return "CLEAN";
+    case Tool::reveal_map: return "REVEAL";
     case Tool::set_wanted:
+    case Tool::set_temper:
     case Tool::set_weather: return "SET";
-    case Tool::set_dirt: return "ADJUST";
+    case Tool::set_dirt:
+    case Tool::set_paint:
+    case Tool::set_stance: return "ADJUST";
+    case Tool::fit_part: return "FIT";
+    case Tool::full_upgrade: return "UPGRADE";
+    case Tool::back_to_stock:
+    case Tool::original_paint: return "RESTORE";
     case Tool::random_plate: return "CHANGE";
     case Tool::play_animation: return "PLAY";
     case Tool::stop_animation: return "STOP";
@@ -224,6 +270,7 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::give_weapon:
     case Tool::get_loadout: return "GET";
     case Tool::save_loadout: return "SAVE";
+    case Tool::free_camera:
     case Tool::drive: return "SELECT";
     case Tool::add_money: return "ADD";
     case Tool::remove_money: return "REMOVE";
@@ -296,13 +343,13 @@ bool Overlay::photo_report(preview::Report& report) noexcept
 void Overlay::draw_card(const vise_draw_api_v1& api, const Menu& menu, const Drawing& panel,
                         std::uint64_t now) noexcept
 {
-    if (!photos)
-        return;
-    const auto selected = menu.selected();
-    const auto* car = selected.kind == RowKind::car ? catalog::vehicle(selected.vehicle) : nullptr;
+    const auto* car = catalog::vehicle(menu.selected().vehicle);
     const std::uint64_t key = car && menu.preferences.photos ? preview::car_picture(car->hash) : 0;
-    photo.update(api, *photos, key, now);
-    if (!key || !photo.ready())
+    if (photos)
+        photo.update(api, *photos, key, now);
+    const bool painting = menu.page().kind == PageKind::paint || menu.page().kind == PageKind::mix;
+    const bool pictured = photos && key && photo.ready();
+    if (!painting && !pictured)
         return;
 
     const float span = (width + card_gap) * panel.scale;
@@ -312,7 +359,10 @@ void Overlay::draw_card(const vise_draw_api_v1& api, const Menu& menu, const Dra
     if (left < 0)
         return;
     const Drawing d{api, std::round(left), panel.y, panel.scale, &type, true};
-    car_card(d, *car, photo, menu.preferences.opacity / 100.f);
+    if (painting)
+        color_card(d, menu.paint.car, menu.preferences.opacity / 100.f);
+    else
+        car_card(d, *car, photo, menu.preferences.opacity / 100.f);
 }
 
 void Overlay::draw(const vise_draw_api_v1& api, Menu menu, std::uint64_t now) noexcept

@@ -14,6 +14,7 @@ namespace veyron {
 class Gameplay {
 public:
     ToolResult run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept;
+    ToolResult land_below(vise::Host host, vise::Vec3 position, std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
     void watch(vise::Host host, std::uint64_t now) noexcept { car.watch(host, now); }
     std::uint16_t last_vehicle() const noexcept { return car.vehicle(); }
@@ -21,6 +22,7 @@ public:
     {
         return player.valid() || travel.pending() || weather.pending() || car.pending();
     }
+    bool traveling() const noexcept { return travel.pending(); }
     unsigned progress() const noexcept { return travel.pending() ? travel.progress() : heat.progress(); }
     void cancel(vise::Host host) noexcept
     {

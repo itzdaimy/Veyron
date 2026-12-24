@@ -8,7 +8,7 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 | --- | --- | --- |
 | `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (F3)` | Veyron loaded and is waiting for F3. | Nothing. |
 | `expected GTA VI build 1.0.2.1` | The game build is not supported. | Use GTA VI 1.0.2.1. |
-| `incompatible host, requires VISE ABI 1.10` | The VISE host ABI does not match. | Use a VISE release with ABI 1.10, such as 0.9.7. |
+| `incompatible host, requires VISE ABI 1.10` | The VISE host ABI does not match. | Use a VISE release with ABI 1.10, such as 0.9.10. |
 | `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature Veyron needs. | Enable the VISE overlay and use a full VISE install. |
 | `startup failed (…)` | Veyron could not register with VISE. | Check the Veyron message just before it. If there is none, report it. |
 | `could not save Veyron.ini, keeping changes for this session` | The settings file could not be written. | Make sure the `plugins` folder is writable and `Veyron.ini` is not read-only. |
@@ -32,9 +32,13 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 
 **F3 does nothing.** Check that `Veyron: ready` is in `vise.log`. Click into the game window first, since Veyron ignores F3 when the game is not focused. Close VISE Menu, because Veyron stays closed while it is open. Make sure no other plugin or overlay uses F3.
 
-**The menu closes by itself.** Veyron closes when the game loses focus, when VISE Menu opens and when the game stops drawing frames for half a second, for example in a loading screen. Press F3 to open it again.
+**The menu closes by itself.** Veyron closes when the game loses focus, when VISE Menu opens and when the game stops drawing frames for half a second, for example in a loading screen. It waits up to five seconds while you teleport. Press F3 to open it again.
 
 **The controller does not move the selection.** Use the D-pad, not the sticks. Check `vise.log` for `DualSense HID input active` or `SDL or XInput controller active` after pressing F3. If neither appears, reconnect the controller and open the menu again.
+
+**Paint, parts or stance says it is off this session.** Something in the game did not look the way Veyron expected, so it stopped using that feature. Restart the game to try again, and report it with the car you were in.
+
+**The free camera doesn't start.** “The game didn't start the camera” means the game kept its own camera, and everything is back to how it was. Try again on foot, away from a scene or a shop.
 
 **A gameplay option says “Free roam only”.** Finish or leave the mission first.
 

@@ -9,6 +9,44 @@ static constexpr std::pair<std::string_view, SpecialAmmo> ammo_names[] = {
     {"fire", SpecialAmmo::fire}
 };
 
+static constexpr std::pair<std::string_view, SpeedUnit> unit_keys[] = {
+    {"kmh", SpeedUnit::kmh},
+    {"mph", SpeedUnit::mph}
+};
+
+static constexpr std::pair<std::string_view, DashSpot> dash_keys[] = {
+    {"bottom_right", DashSpot::bottom_right},
+    {"bottom_middle", DashSpot::bottom_middle},
+    {"top_right", DashSpot::top_right}
+};
+
+static constexpr std::pair<std::string_view, CameraSpeed> camera_speed_keys[] = {
+    {"normal", CameraSpeed::normal},
+    {"slow", CameraSpeed::slow},
+    {"fast", CameraSpeed::fast},
+    {"very_fast", CameraSpeed::very_fast}
+};
+
+template <typename Value, std::size_t Size>
+static std::string_view key_of(const std::pair<std::string_view, Value> (&keys)[Size], Value value) noexcept
+{
+    for (const auto& [name, known] : keys) {
+        if (known == value)
+            return name;
+    }
+    return keys[0].first;
+}
+
+template <typename Value, std::size_t Size>
+static void read_key(std::string_view text, const std::pair<std::string_view, Value> (&keys)[Size],
+                     Value& value) noexcept
+{
+    for (const auto& [name, known] : keys) {
+        if (name == text)
+            value = known;
+    }
+}
+
 Toggle find_toggle(std::string_view name) noexcept
 {
     for (const auto& [known, toggle] : toggle_names) {
@@ -20,19 +58,12 @@ Toggle find_toggle(std::string_view name) noexcept
 
 std::string_view ammo_name(SpecialAmmo ammo) noexcept
 {
-    for (const auto& [name, known] : ammo_names) {
-        if (known == ammo)
-            return name;
-    }
-    return "off";
+    return key_of(ammo_names, ammo);
 }
 
 void read_ammo(std::string_view text, SpecialAmmo& ammo) noexcept
 {
-    for (const auto& [name, known] : ammo_names) {
-        if (name == text)
-            ammo = known;
-    }
+    read_key(text, ammo_names, ammo);
 }
 
 std::string_view style_name(DriveStyle style) noexcept
@@ -43,6 +74,36 @@ std::string_view style_name(DriveStyle style) noexcept
 DriveStyle find_style(std::string_view name) noexcept
 {
     return name == "fast" ? DriveStyle::fast : DriveStyle::calm;
+}
+
+std::string_view unit_name(SpeedUnit unit) noexcept
+{
+    return key_of(unit_keys, unit);
+}
+
+void read_unit(std::string_view text, SpeedUnit& unit) noexcept
+{
+    read_key(text, unit_keys, unit);
+}
+
+std::string_view dash_name(DashSpot spot) noexcept
+{
+    return key_of(dash_keys, spot);
+}
+
+void read_dash(std::string_view text, DashSpot& spot) noexcept
+{
+    read_key(text, dash_keys, spot);
+}
+
+std::string_view camera_speed_name(CameraSpeed speed) noexcept
+{
+    return key_of(camera_speed_keys, speed);
+}
+
+void read_camera_speed(std::string_view text, CameraSpeed& speed) noexcept
+{
+    read_key(text, camera_speed_keys, speed);
 }
 
 void read_run_speed(std::string_view text, std::uint16_t& speed) noexcept

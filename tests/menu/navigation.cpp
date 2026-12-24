@@ -20,19 +20,27 @@ void go(Menu& menu, int row)
     CHECK(menu.handle(Action::select).kind == Command::Kind::none);
 }
 
+void go(Menu& menu, std::string_view label)
+{
+    for (int i = 0; i < menu.rows() && menu.selected().label != label; ++i)
+        menu.handle(Action::down);
+    CHECK(menu.selected().label == label);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none);
+}
+
 void test_tree()
 {
     Menu menu;
-    CHECK(menu.page().kind == PageKind::home && menu.rows() == 10 && menu.selected().label == "Player");
+    CHECK(menu.page().kind == PageKind::home && menu.rows() == 11 && menu.selected().label == "Player");
     CHECK(menu.handle(Action::back).kind == Command::Kind::close);
     menu.handle(Action::up);
     CHECK(menu.selected().target.kind == PageKind::menu_search);
     menu.handle(Action::up);
-    CHECK(menu.row() == 9 && menu.handle(Action::select).kind == Command::Kind::close);
+    CHECK(menu.row() == 10 && menu.handle(Action::select).kind == Command::Kind::close);
     menu.home();
-    go(menu, 3);
+    go(menu, "Vehicle");
     CHECK(menu.page().kind == PageKind::vehicle && menu.selected().label == "Spawn vehicle");
-    go(menu, 0);
+    go(menu, "Spawn vehicle");
     CHECK(menu.page().kind == PageKind::spawn && menu.rows() == 5);
     go(menu, 3);
     CHECK(menu.page().kind == PageKind::classes && menu.rows() == 25);
@@ -71,8 +79,8 @@ void test_tree()
 void test_favorites()
 {
     Menu menu;
-    go(menu, 3);
-    go(menu, 0);
+    go(menu, "Vehicle");
+    go(menu, "Spawn vehicle");
     go(menu, 3);
     go(menu, 0);
     const auto first = menu.selected().vehicle;
@@ -105,8 +113,8 @@ void test_favorites()
 void test_search()
 {
     Menu menu;
-    go(menu, 3);
-    go(menu, 0);
+    go(menu, "Vehicle");
+    go(menu, "Spawn vehicle");
     menu.prompts = Prompts::playstation;
     go(menu, 0);
     CHECK(menu.page().kind == PageKind::spawn && menu.result == ToolResult::needs_keyboard);
@@ -141,8 +149,8 @@ void test_search()
 void test_options_and_settings()
 {
     Menu menu;
-    go(menu, 3);
-    go(menu, 0);
+    go(menu, "Vehicle");
+    go(menu, "Spawn vehicle");
     go(menu, 4);
     CHECK(menu.page().kind == PageKind::spawn_options && menu.rows() == 4);
     for (int i = 0; i < 4; ++i) {
@@ -157,7 +165,7 @@ void test_options_and_settings()
     menu.preferences.toggles = bit(Toggle::god_mode);
     menu.preferences.scale = 120;
     menu.home();
-    go(menu, 7);
+    go(menu, "Settings");
     CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
     go(menu, 3);
     CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
@@ -170,7 +178,7 @@ void test_options_and_settings()
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
     menu.home();
-    go(menu, 7);
+    go(menu, "Settings");
     menu.handle(Action::select);
     CHECK(menu.preferences.scale == 105);
     menu.preferences.scale = 125;
@@ -198,7 +206,7 @@ void test_update()
     Menu menu;
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
-    go(menu, 7);
+    go(menu, "Settings");
     CHECK(menu.rows() == 6);
 
     auto status = sample_update(update::Stage::available);
@@ -213,7 +221,7 @@ void test_update()
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
 
-    go(menu, 7);
+    go(menu, "Settings");
     const auto link = menu.selected();
     CHECK(link.kind == RowKind::link && link.target.kind == PageKind::update && link.shown_value() == "0.5.0");
     go(menu, 0);
@@ -276,7 +284,7 @@ void test_update()
     CHECK(installing.rows() == 1 && installing.row() == 0 && installing.result == ToolResult::update_installed);
     CHECK(installing.selected().update == UpdateChoice::later);
     CHECK(installing.handle(Action::select).kind == Command::Kind::none && installing.page().kind == PageKind::home);
-    go(installing, 7);
+    go(installing, "Settings");
     CHECK(installing.selected().shown_value() == "Restart");
 }
 
@@ -303,8 +311,8 @@ void test_weapons_and_world()
     CHECK(menu.preferences.weapons.ammo == SpecialAmmo::off);
     menu.handle(Action::back);
 
-    go(menu, 5);
-    CHECK(menu.page().kind == PageKind::world && menu.rows() == 8);
+    go(menu, "World");
+    CHECK(menu.page().kind == PageKind::world && menu.rows() == 9);
     menu.handle(Action::down);
     menu.handle(Action::down);
     menu.handle(Action::left);
@@ -322,7 +330,7 @@ void test_weapons_and_world()
     menu.handle(Action::left);
     CHECK(menu.selected().shown_value() == "0.25x" && menu.preferences.world.traffic == 25);
     menu.home();
-    go(menu, 7);
+    go(menu, "Settings");
     go(menu, 5);
     CHECK(menu.preferences.weapons.damage == 5 && menu.preferences.world.traffic == 25);
 }
@@ -373,11 +381,184 @@ void test_arsenal()
     CHECK(menu.handle(Action::select).tool == Tool::armor);
 }
 
+void test_paint()
+{
+    Menu menu;
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    menu.parts_problem = ToolResult::needs_known_build;
+    go(menu, "Paint");
+    CHECK(menu.page().kind == PageKind::customize && menu.result == ToolResult::needs_known_build);
+    menu.parts_problem = ToolResult::none;
+    go(menu, "Paint");
+    CHECK(menu.rows() == 5 && menu.selected().shown_value() == "-");
+    menu.paint.car.colors[0] = {190, 25, 25};
+    menu.paint.car.known[0] = true;
+    CHECK(menu.selected().shown_value() == "#BE1919");
+    auto command = menu.handle(Action::right);
+    CHECK(command.tool == Tool::set_paint && command.choice == 0 && menu.selected().shown_value() == "Red");
+    menu.handle(Action::right);
+    CHECK(menu.selected().shown_value() == "Dark red" && menu.paint.car.colors[0] == (PaintColor{95, 12, 18}));
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::right).choice == 1 && menu.selected().shown_value() == "Black");
+    menu.handle(Action::left);
+    CHECK(menu.selected().shown_value() == "Brown");
+
+    go(menu, "Mix a color");
+    CHECK(menu.rows() == 4 && menu.selected().shown_value() == "Primary");
+    menu.handle(Action::right);
+    CHECK(menu.selected().shown_value() == "Secondary");
+    menu.handle(Action::down);
+    command = menu.handle(Action::right);
+    CHECK(command.tool == Tool::set_paint && command.choice == 1 && menu.selected().shown_value() == "97");
+    CHECK(menu.paint.car.colors[1] == (PaintColor{97, 56, 34}));
+    menu.handle(Action::back);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).tool == Tool::original_paint);
+}
+
+void test_parts()
+{
+    Menu menu;
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    go(menu, "Parts");
+    CHECK(menu.rows() == 9 && menu.handle(Action::select).tool == Tool::full_upgrade);
+    go(menu, "Body");
+    CHECK(menu.rows() == 1 && menu.selected().label == "Get in a car first");
+
+    PartShelf shelf;
+    const auto known = parts::slots();
+    const auto find = [&](std::string_view name) {
+        const auto slot = std::find_if(known.begin(), known.end(), [&](const auto& entry) { return entry.name == name; });
+        return static_cast<std::uint8_t>(slot - known.begin());
+    };
+    shelf.in_car = true;
+    shelf.slots[0] = {find("Engine"), 4};
+    shelf.slots[1] = {find("Hood"), 1};
+    shelf.slots[2] = {find("Spoiler"), 3};
+    shelf.count = 3;
+    menu.set_shelf(shelf, false);
+    CHECK(menu.rows() == 2 && menu.selected().label == "Hood" && menu.selected().shown_value() == "1 part");
+    go(menu, "Spoiler");
+    shelf.open = find("Spoiler");
+    for (const std::uint32_t part : {0x53E6424Cu, 0x11111111u, 0x22222222u})
+        shelf.choices.add(part);
+    shelf.fitted = 0x11111111;
+    menu.set_shelf(shelf, true);
+    CHECK(menu.rows() == 4 && menu.navigator.levels_open() == 6 && menu.row() == 2);
+    CHECK(menu.selected().label == "Spoiler" && menu.selected().number == 2 && menu.selected().shown_value() == "On");
+    menu.handle(Action::up);
+    CHECK(menu.selected().label == "Race Wing" && menu.selected().shown_value().empty());
+    auto command = menu.handle(Action::select);
+    CHECK(command.tool == Tool::fit_part && command.part == 0x53E6424C && command.slot == shelf.open);
+    menu.handle(Action::up);
+    command = menu.handle(Action::select);
+    CHECK(menu.selected().label == "Factory" && command.tool == Tool::fit_part && !command.part);
+}
+
+void test_stance()
+{
+    Menu menu;
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    go(menu, "Stance");
+    CHECK(menu.rows() == 7 && menu.selected().shown_value() == "Stock");
+    CHECK(menu.handle(Action::left).tool == Tool::set_stance && menu.selected().shown_value() == "Lifted");
+    menu.handle(Action::down);
+    CHECK(menu.selected().shown_value() == "+90 mm");
+    for (int i = 0; i < 5; ++i)
+        menu.handle(Action::right);
+    CHECK(menu.stance.front_height == 120);
+    while (menu.selected().label != "Rear camber")
+        menu.handle(Action::down);
+    menu.handle(Action::right);
+    CHECK(menu.selected().shown_value() == "+1\xC2\xB0");
+    menu.home();
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    go(menu, "Stance");
+    CHECK(menu.selected().shown_value() == "Custom");
+    menu.handle(Action::select);
+    CHECK(menu.stance == Stance{});
+}
+
+void test_garage()
+{
+    Menu menu;
+    menu.handle(Action::down);
+    while (menu.selected().label != "Vehicle")
+        menu.handle(Action::down);
+    menu.handle(Action::select);
+    while (menu.selected().label != "My garage")
+        menu.handle(Action::down);
+    auto command = menu.handle(Action::select);
+    CHECK(command.kind == Command::Kind::garage && command.garage == GarageAction::refresh && menu.rows() == 2);
+    CHECK(menu.handle(Action::select).garage == GarageAction::park);
+
+    GarageList list;
+    list.count = 2;
+    for (int i = 0; i < 2; ++i) {
+        auto& car = list.cars[static_cast<std::size_t>(i)];
+        std::string_view(i ? "Weekend" : "Banshee").copy(car.label.data(), longest_name);
+        car.vehicle = catalog::find_model("banshee");
+        car.plate = clean_plate("VICE6");
+    }
+    menu.set_garage(list, ToolResult::car_saved, 1);
+    CHECK(menu.rows() == 3 && menu.selected().label == "Weekend" && menu.selected().detail == "VICE6");
+    go(menu, "Weekend");
+    CHECK(menu.rows() == 5 && menu.selected().vehicle == list.cars[1].vehicle);
+    command = menu.handle(Action::select);
+    CHECK(command.garage == GarageAction::spawn && command.choice == 1);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).garage == GarageAction::put_on);
+    menu.prompts = Prompts::xbox;
+    go(menu, "Rename");
+    CHECK(menu.page().kind == PageKind::saved_car && menu.result == ToolResult::typing_needs_keyboard);
+    menu.prompts = Prompts::keyboard;
+    go(menu, "Rename");
+    CHECK(menu.typing() && menu.query() == "Weekend");
+    menu.type('s');
+    command = menu.handle(Action::select);
+    CHECK(command.garage == GarageAction::rename && command.choice == 1 && menu.query() == "Weekends");
+    menu.set_garage(list, ToolResult::car_renamed, 0);
+    CHECK(menu.page().kind == PageKind::garage && menu.selected().label == "Banshee");
+    go(menu, "Banshee");
+    while (menu.selected().label != "Delete")
+        menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none && menu.result == ToolResult::confirm_delete);
+    CHECK(menu.handle(Action::select).garage == GarageAction::remove);
+}
+
+void test_camera()
+{
+    Menu menu;
+    menu.open_camera(ToolResult::camera_refused);
+    CHECK(menu.page().kind == PageKind::camera && menu.result == ToolResult::camera_refused && menu.rows() == 5);
+    CHECK(menu.selected().label == "Start free camera" && menu.handle(Action::select).tool == Tool::free_camera);
+    menu.filming = true;
+    CHECK(menu.selected().label == "Stop free camera");
+    menu.handle(Action::down);
+    menu.handle(Action::left);
+    menu.handle(Action::left);
+    CHECK(menu.selected().shown_value() == "Slow" && menu.preferences.camera.speed == CameraSpeed::slow);
+    menu.handle(Action::down);
+    for (int i = 0; i < 20; ++i)
+        menu.handle(Action::right);
+    CHECK(menu.preferences.camera.fov == 110);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none && menu.freeze_world && menu.selected().on);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).tool == Tool::to_camera);
+    menu.handle(Action::back);
+    CHECK(menu.page().kind == PageKind::home && menu.selected().label == "Camera");
+}
+
 void test_driving()
 {
     Menu menu;
-    go(menu, 3);
-    go(menu, 2);
+    go(menu, "Vehicle");
+    go(menu, "Performance");
     CHECK(menu.page().kind == PageKind::performance && menu.rows() == 6);
     menu.handle(Action::right);
     menu.handle(Action::right);
@@ -391,7 +572,7 @@ void test_driving()
     menu.handle(Action::select);
     CHECK(menu.enabled(Toggle::drift_mode));
     menu.handle(Action::back);
-    go(menu, 3);
+    go(menu, "Drive to waypoint");
     CHECK(menu.page().kind == PageKind::autopilot && menu.selected().label == "Start driving");
     CHECK(menu.handle(Action::select).tool == Tool::drive);
     menu.driving = true;
@@ -403,7 +584,7 @@ void test_driving()
     CHECK((menu.preferences.drive == DriveOptions{DriveStyle::fast, 100}) && menu.selected().shown_value() == "100 km/h");
     menu.preferences.loadouts[0] = {0x5875B5DC};
     menu.home();
-    go(menu, 7);
+    go(menu, "Settings");
     go(menu, 5);
     CHECK(menu.preferences.tuning.power == 200 && menu.preferences.drive.speed == 100);
     CHECK(menu.preferences.loadouts[0].count == 1);
@@ -412,20 +593,21 @@ void test_driving()
 void test_customize()
 {
     Menu menu;
-    go(menu, 3);
-    go(menu, 1);
-    CHECK(menu.page().kind == PageKind::customize && menu.rows() == 3);
-    menu.handle(Action::down);
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    CHECK(menu.page().kind == PageKind::customize && menu.rows() == 6);
+    while (menu.selected().label != "Dirt")
+        menu.handle(Action::down);
     CHECK(menu.selected().shown_value() == "-" && menu.handle(Action::right).tool == Tool::set_dirt);
     menu.dirt = 9;
     auto command = menu.handle(Action::right);
     CHECK(command.tool == Tool::set_dirt && command.choice == 10 && menu.selected().shown_value() == "Filthy");
     CHECK(menu.handle(Action::right).choice == 10);
     CHECK(menu.handle(Action::select).choice == 0 && menu.selected().shown_value() == "Clean");
-    go(menu, 2);
+    go(menu, "Plate");
     CHECK(menu.page().kind == PageKind::plate && menu.rows() == 3);
     menu.handle(Action::back);
-    go(menu, 0);
+    go(menu, "Lights & sirens");
     CHECK(menu.page().kind == PageKind::lights && menu.rows() == 7);
     menu.lights = bit(Light::hazards);
     menu.handle(Action::down);
@@ -438,9 +620,9 @@ void test_customize()
 void test_plates()
 {
     Menu menu;
-    go(menu, 3);
-    go(menu, 1);
-    go(menu, 2);
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    go(menu, "Plate");
     go(menu, 1);
     CHECK(menu.result == ToolResult::type_plate_first && !menu.selected().on);
     go(menu, 0);
@@ -459,13 +641,13 @@ void test_plates()
 
     const auto plate = menu.page();
     menu.home();
-    go(menu, 7);
+    go(menu, "Settings");
     go(menu, 5);
     CHECK(menu.preferences.plate.view() == "VICECITY" && !menu.preferences.has(SpawnOption::custom_plate));
     menu.home();
-    go(menu, 3);
-    go(menu, 1);
-    go(menu, 2);
+    go(menu, "Vehicle");
+    go(menu, "Customize");
+    go(menu, "Plate");
     CHECK(menu.page() == plate);
 
     menu.prompts = Prompts::playstation;
@@ -578,7 +760,7 @@ void test_menu_search()
     const int results = menu.rows();
     menu.handle(Action::select);
     CHECK(menu.page().kind == PageKind::vehicle && menu.navigator.levels_open() == 3);
-    go(menu, 0);
+    go(menu, "Spawn vehicle");
     go(menu, 3);
     go(menu, 1);
     CHECK(menu.page().kind == PageKind::class_cars && menu.navigator.levels_open() == 6);
@@ -607,7 +789,7 @@ void test_profiles()
     menu.preferences.drive.speed = 120;
     menu.preferences.loadouts[0] = {0x5875B5DC};
     const auto wild = setup_of(menu.preferences);
-    while (menu.row() != 6)
+    while (menu.selected().label != "Profiles")
         menu.handle(Action::down);
     auto command = menu.handle(Action::select);
     CHECK(command.kind == Command::Kind::profile && command.profile == ProfileAction::refresh);
@@ -663,12 +845,88 @@ void test_profiles()
     CHECK(menu.page().kind == PageKind::profiles);
 }
 
+void test_places()
+{
+    Menu menu;
+    menu.set_here({-820, 960});
+    go(menu, "Teleport");
+    go(menu, "Places");
+    CHECK(menu.rows() == 12 && pages::row(menu, menu.page(), 11).label == "Shops");
+    go(menu, "Shops");
+    CHECK(menu.page().kind == PageKind::place_list && menu.rows() == 164);
+    CHECK(menu.selected().label == "XYZ Market" && menu.selected().shown_value() == "40 m");
+    auto command = menu.handle(Action::select);
+    CHECK(command.tool == Tool::place && places::place(static_cast<std::uint16_t>(command.choice))->name == "XYZ Market");
+    menu.handle(Action::right);
+    CHECK(menu.row() == 4);
+    menu.preferences.speedometer.unit = SpeedUnit::mph;
+    menu.handle(Action::left);
+    CHECK(menu.selected().shown_value() == "150 ft");
+    menu.handle(Action::back);
+    go(menu, "Food & drinks");
+    const int last_row = menu.rows() - 1;
+    CHECK(last_row > 300);
+    menu.handle(Action::up);
+    CHECK(menu.row() == last_row && menu.navigator.first() == last_row - 3);
+    menu.handle(Action::down);
+    CHECK(menu.row() == 0 && menu.navigator.first() == 0);
+    menu.handle(Action::back);
+    go(menu, "Search");
+    for (const char letter : std::string_view("cafe orquidea"))
+        menu.type(letter);
+    CHECK(menu.rows() == 2 && menu.selected().label == "Cafe Orqu\xC3\xAD" "dea");
+    for (int i = 0; i < 13; ++i)
+        menu.type(erase_only);
+    for (const char letter : std::string_view("247 gas"))
+        menu.type(letter);
+    CHECK(menu.rows() > 3 && menu.selected().label.starts_with("247 Gas"));
+
+    Menu lost;
+    go(lost, "Teleport");
+    go(lost, "Places");
+    go(lost, "Banks");
+    CHECK(lost.selected().shown_value().empty() && !lost.place_list.sorted);
+    lost.set_here({0, 0});
+    CHECK(lost.place_list.sorted && !lost.selected().shown_value().empty());
+
+    search_for(menu, "xyz market");
+    CHECK(menu.selected().tool == Tool::place && menu.selected().shown_value() == "150 ft");
+    CHECK(menu.source().kind == PageKind::place_list);
+    CHECK(places::place(static_cast<std::uint16_t>(menu.handle(Action::select).choice))->name == "XYZ Market");
+}
+
+void test_police()
+{
+    Menu menu;
+    go(menu, "Player");
+    go(menu, "Wanted & police");
+    CHECK(menu.rows() == 8);
+    go(menu, "Crimes give no stars");
+    CHECK(menu.enabled(Toggle::no_crimes));
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).tool == Tool::clean_record);
+    menu.handle(Action::down);
+    CHECK(menu.selected().shown_value() == "-" && menu.handle(Action::select).kind == Command::Kind::none);
+    CHECK(menu.result == ToolResult::story_character_only);
+    menu.current_temper = Temper::psycho;
+    CHECK(menu.selected().shown_value() == "Psycho");
+    menu.handle(Action::right);
+    const auto command = menu.handle(Action::select);
+    CHECK(command.tool == Tool::set_temper && command.choice == 0 && menu.selected().shown_value() == "Professional");
+}
+
 void test_tools()
 {
     Menu menu;
-    go(menu, 3);
-    for (int i = 0; i < 4; ++i)
-        menu.handle(Action::down);
+    go(menu, "Vehicle");
+    go(menu, "Speedometer");
+    menu.handle(Action::select);
+    CHECK(menu.preferences.speedometer.shown && menu.selected().on);
+    menu.handle(Action::down);
+    menu.handle(Action::right);
+    CHECK(menu.preferences.speedometer.unit == SpeedUnit::mph && menu.selected().shown_value() == "mph");
+    menu.handle(Action::back);
+    menu.handle(Action::down);
     auto command = menu.handle(Action::select);
     CHECK(command.kind == Command::Kind::tool && command.tool == Tool::bring_car);
     menu.handle(Action::down);
@@ -678,12 +936,20 @@ void test_tools()
     command = menu.handle(Action::select);
     CHECK(command.kind == Command::Kind::tool && command.tool == Tool::wash);
     menu.handle(Action::back);
-    go(menu, 5);
+    go(menu, "World");
     menu.handle(Action::left);
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::set_time && command.choice == 11);
+    while (menu.selected().label != "Reveal map")
+        menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none && menu.result == ToolResult::confirm_reveal);
+    menu.handle(Action::up);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none);
+    CHECK(menu.handle(Action::select).tool == Tool::reveal_map);
     menu.handle(Action::back);
-    go(menu, 4);
+    go(menu, "Teleport");
+    menu.handle(Action::down);
     menu.handle(Action::down);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
@@ -691,7 +957,7 @@ void test_tools()
     menu.handle(Action::down);
     CHECK(menu.handle(Action::select).tool == Tool::to_my_car);
     menu.home();
-    go(menu, 8);
+    go(menu, "Controls");
     CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
 }
 
@@ -705,13 +971,20 @@ int main()
     test_options_and_settings();
     test_weapons_and_world();
     test_arsenal();
+    test_camera();
     test_driving();
+    test_paint();
+    test_parts();
+    test_stance();
+    test_garage();
     test_customize();
     test_plates();
     test_animations();
     test_menu_search();
     test_profiles();
     test_tools();
+    test_places();
+    test_police();
     test_update();
     std::puts("navigation tests passed");
 }

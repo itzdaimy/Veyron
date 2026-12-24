@@ -22,15 +22,44 @@ struct Badge {
     std::string_view view() const noexcept { return {text.data(), length}; }
 };
 
+constexpr float middle = card_header / 2;
+constexpr float edge = 12;
+
+void backdrop(const Drawing& d, float alpha) noexcept
+{
+    d.rect(3, 4, width + 1, card_height, {0.03f, 0.02f, 0.06f, 0.16f});
+    d.gradient(0, 0, width, card_header, {0.227f, 0.157f, 0.278f, alpha}, {0.165f, 0.122f, 0.2f, alpha});
+    d.rect(0, card_header, width, card_line, pink);
+}
+
+}
+
+void color_card(const Drawing& d, const CarColors& paint, float alpha) noexcept
+{
+    constexpr float gap = 8;
+    constexpr float top = card_header + card_line;
+    constexpr float swatch_height = card_photo - 2 * edge - 26;
+    backdrop(d, alpha);
+    d.text("COLORS", 14, middle, 20, white, VISE_TEXT_ALIGN_LEFT, Face::display);
+    d.rect(0, top, width, card_photo, {0.10f, 0.10f, 0.155f, alpha});
+
+    const std::size_t layers = paint.has_third ? layer_names.size() : layer_names.size() - 1;
+    const float column = (width - 2 * edge - gap * (layers - 1)) / layers;
+    for (std::size_t i = 0; i < layers; ++i) {
+        const float left = edge + (column + gap) * i;
+        const auto color = paint.colors[i];
+        if (paint.known[i])
+            d.rect(left, top + edge, column, swatch_height,
+                   {color.red / 255.f, color.green / 255.f, color.blue / 255.f, 1.f});
+        d.frame(left, top + edge, column, swatch_height, white.alpha(0.3f));
+        d.text(layer_names[i], left + column / 2, top + edge + swatch_height + 15, 15, white, VISE_TEXT_ALIGN_CENTER,
+               Face::body);
+    }
 }
 
 void car_card(const Drawing& d, const catalog::Vehicle& car, const preview::Photo& photo, float alpha) noexcept
 {
-    constexpr float middle = card_header / 2;
-    constexpr float edge = 12;
-    d.rect(3, 4, width + 1, card_height, {0.03f, 0.02f, 0.06f, 0.16f});
-    d.gradient(0, 0, width, card_header, {0.227f, 0.157f, 0.278f, alpha}, {0.165f, 0.122f, 0.2f, alpha});
-
+    backdrop(d, alpha);
     const auto classes = catalog::classes();
     const Badge badge(car.type < classes.size() ? classes[car.type].label : std::string_view{});
     float badge_width = 0;
@@ -43,7 +72,6 @@ void car_card(const Drawing& d, const catalog::Vehicle& car, const preview::Phot
     const float room = width - 2 * edge - badge_width - 10;
     const float size = d.measure(car.name, 20, Face::display) > room ? 16.f : 20.f;
     d.text(car.name, 14, middle, size, white, VISE_TEXT_ALIGN_LEFT, Face::display);
-    d.rect(0, card_header, width, card_line, pink);
 
     const auto area = d.area(0, card_header + card_line, width, card_photo, true);
     photo.draw(d.api, area.x, area.y, area.w, area.h);

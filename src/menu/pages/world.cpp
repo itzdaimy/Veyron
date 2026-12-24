@@ -20,7 +20,9 @@ static constexpr Row world_rows[] = {
     {.label = "Traffic", .icon = Icon::car, .kind = RowKind::choice, .setting = Setting::traffic,
      .note = "Changes gradually. Pauses in missions."},
     {.label = "People", .icon = Icon::person, .kind = RowKind::choice, .setting = Setting::people,
-     .note = "Changes gradually. Pauses in missions."}
+     .note = "Changes gradually. Pauses in missions."},
+    {.label = "Reveal map", .icon = Icon::map, .tool = Tool::reveal_map,
+     .note = "Clears the fog for good, also in your save."}
 };
 
 PageView world_view(const Menu&) noexcept

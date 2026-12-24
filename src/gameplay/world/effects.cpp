@@ -37,6 +37,8 @@ void WorldEffects::update(vise::Host host, WorldOptions wanted, ToggleSet toggle
             applied.traffic = wanted.traffic;
             applied.people = wanted.people;
             raise_traffic_cap(population);
+        } else if (wanted.speed > applied.speed) {
+            change_speed(World(game), wanted.speed);
         }
     }
     hold_density(population);

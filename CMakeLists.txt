@@ -11,14 +11,14 @@ set(VEYRON_GAME_BUILD "1.0.2.1")
 
 include(FetchContent)
 set(VISE_SDK_ARCHIVE
-    "https://github.com/letilav0/VISE/releases/download/v0.9.7/VISE-Developer-SDK-0.9.7-windows-x64.zip"
+    "https://github.com/letilav0/VISE/releases/download/v0.9.10/VISE-Developer-SDK-0.9.10-windows-x64.zip"
     CACHE STRING "Release URL or absolute path to the pinned VISE Developer SDK zip")
 if(IS_ABSOLUTE "${VISE_SDK_ARCHIVE}")
     file(TO_CMAKE_PATH "${VISE_SDK_ARCHIVE}" VISE_SDK_ARCHIVE)
 endif()
 FetchContent_Declare(vise_sdk
     URL "${VISE_SDK_ARCHIVE}"
-    URL_HASH SHA256=0b66165f6d517ac8bee5e1d4698fdea93305a9274b37e904b705f2dcdef069e2
+    URL_HASH SHA256=b21330baf41f780c9061f173247020a487c589b673f0c6f771e09c299e858671
 )
 FetchContent_MakeAvailable(vise_sdk)
 find_package(VISE 0.1.0 EXACT CONFIG REQUIRED PATHS "${vise_sdk_SOURCE_DIR}" NO_DEFAULT_PATH)
@@ -34,11 +34,12 @@ target_include_directories(veyron_common INTERFACE src)
 target_compile_features(veyron_common INTERFACE cxx_std_20)
 target_compile_definitions(veyron_common INTERFACE WIN32_LEAN_AND_MEAN NOMINMAX)
 if(MSVC)
-    target_compile_options(veyron_common INTERFACE /W4 /permissive-)
+    target_compile_options(veyron_common INTERFACE /W4 /permissive- /utf-8)
 endif()
 
 add_library(veyron_input STATIC
     src/input/dualsense.cpp
+    src/input/flight.cpp
     src/input/navigation.cpp
 )
 target_link_libraries(veyron_input PUBLIC veyron_common)
@@ -58,11 +59,23 @@ add_library(veyron_catalog STATIC
 )
 target_link_libraries(veyron_catalog PUBLIC veyron_common)
 
+add_library(veyron_part_names STATIC
+    src/gameplay/vehicle/customize/names/parts.cpp
+    src/gameplay/vehicle/customize/names/slots.cpp
+)
+target_link_libraries(veyron_part_names PUBLIC veyron_common)
+
 add_library(veyron_arsenal STATIC src/gameplay/weapons/catalog/weapons.cpp)
 target_link_libraries(veyron_arsenal PUBLIC veyron_common)
 
 add_library(veyron_animations STATIC src/gameplay/player/animations/catalog/animations.cpp)
 target_link_libraries(veyron_animations PUBLIC veyron_common)
+
+add_library(veyron_places STATIC
+    src/gameplay/travel/places/catalog/places.cpp
+    src/gameplay/travel/places/nearest.cpp
+)
+target_link_libraries(veyron_places PUBLIC veyron_common)
 
 add_library(veyron_json STATIC src/json/json.cpp)
 target_link_libraries(veyron_json PUBLIC veyron_common)
@@ -100,23 +113,30 @@ add_library(veyron_menu STATIC
     src/menu/pages/profiles/profiles.cpp
     src/menu/pages/search.cpp
     src/menu/pages/settings.cpp
-    src/menu/pages/teleport.cpp
+    src/menu/pages/teleport/places.cpp
+    src/menu/pages/teleport/teleport.cpp
     src/menu/pages/update.cpp
     src/menu/pages/vehicle/autopilot.cpp
     src/menu/pages/vehicle/browse.cpp
     src/menu/pages/vehicle/customize/customize.cpp
     src/menu/pages/vehicle/customize/lights.cpp
+    src/menu/pages/vehicle/customize/paint.cpp
+    src/menu/pages/vehicle/customize/parts.cpp
     src/menu/pages/vehicle/customize/plate.cpp
+    src/menu/pages/vehicle/customize/stance.cpp
     src/menu/pages/vehicle/garage.cpp
     src/menu/pages/vehicle/options.cpp
     src/menu/pages/vehicle/performance.cpp
+    src/menu/pages/vehicle/saved.cpp
     src/menu/pages/vehicle/search.cpp
     src/menu/pages/vehicle/spawn.cpp
+    src/menu/pages/vehicle/speedometer.cpp
     src/menu/pages/vehicle/vehicle.cpp
     src/menu/pages/weapons/arsenal.cpp
     src/menu/pages/weapons/gear.cpp
     src/menu/pages/weapons/loadouts.cpp
     src/menu/pages/weapons/weapons.cpp
+    src/menu/pages/camera.cpp
     src/menu/pages/world.cpp
     src/menu/render/banner.cpp
     src/menu/render/banner_image.cpp
@@ -128,19 +148,24 @@ add_library(veyron_menu STATIC
     src/menu/render/text/typesetter.cpp
     src/menu/render/tools.cpp
     src/menu/search/index.cpp
+    src/menu/camera_bar/camera_bar.cpp
+    src/menu/speedometer/speedometer.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/generated/fonts.cpp"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp"
 )
-target_link_libraries(veyron_menu PUBLIC veyron_input veyron_animations veyron_catalog veyron_arsenal veyron_preview vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
+target_link_libraries(veyron_menu PUBLIC veyron_input veyron_animations veyron_catalog veyron_arsenal veyron_part_names veyron_places veyron_preview vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
 
 add_library(veyron_game STATIC
     src/game/memory/image.cpp
+    src/game/parts/parts.cpp
     src/game/plate/plates.cpp
+    src/game/wheels/wheels.cpp
 )
 target_link_libraries(veyron_game PUBLIC veyron_common vise::sdk_cpp)
 
 add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
+    src/gameplay/law/record/record.cpp
     src/gameplay/player/animations/performer.cpp
     src/gameplay/player/health.cpp
     src/gameplay/player/money/money.cpp
@@ -157,22 +182,35 @@ add_library(veyron_gameplay STATIC
     src/gameplay/vehicle/current.cpp
     src/gameplay/vehicle/customize/appearance.cpp
     src/gameplay/vehicle/customize/lights.cpp
+    src/gameplay/vehicle/customize/paint/book.cpp
+    src/gameplay/vehicle/customize/paint/painter.cpp
     src/gameplay/vehicle/customize/plate/plate.cpp
+    src/gameplay/vehicle/customize/stance/stance.cpp
+    src/gameplay/vehicle/customize/workshop/fitter.cpp
+    src/gameplay/vehicle/customize/workshop/workshop.cpp
+    src/gameplay/vehicle/garage/saved/valet.cpp
     src/gameplay/vehicle/last/last_car.cpp
     src/gameplay/vehicle/repair.cpp
     src/gameplay/vehicle/spawn/spawner.cpp
+    src/gameplay/vehicle/speed/speed.cpp
     src/gameplay/vehicle/tuning/nitrous.cpp
     src/gameplay/vehicle/tuning/tuning.cpp
     src/gameplay/weapons/ammo.cpp
     src/gameplay/weapons/armory.cpp
     src/gameplay/weapons/weapons.cpp
+    src/gameplay/camera/flight.cpp
+    src/gameplay/camera/free_camera.cpp
     src/gameplay/world/effects.cpp
+    src/gameplay/world/map/reveal.cpp
     src/gameplay/world/weather.cpp
 )
-target_link_libraries(veyron_gameplay PUBLIC veyron_game veyron_catalog veyron_arsenal vise::sdk_cpp)
+target_link_libraries(veyron_gameplay PUBLIC veyron_game veyron_catalog veyron_arsenal veyron_part_names veyron_places vise::sdk_cpp)
 
 add_library(veyron_settings STATIC
     src/settings/file.cpp
+    src/settings/garage/car_file.cpp
+    src/settings/garage/garage.cpp
+    src/settings/named_files.cpp
     src/settings/names.cpp
     src/settings/preferences.cpp
     src/settings/profiles/library.cpp
@@ -180,7 +218,7 @@ add_library(veyron_settings STATIC
 )
 target_link_libraries(veyron_settings PUBLIC veyron_catalog veyron_arsenal veyron_json vise::sdk_cpp)
 
-add_library(veyron_core OBJECT src/vise/plugin.cpp src/vise/profiles.cpp)
+add_library(veyron_core OBJECT src/vise/garage.cpp src/vise/plugin.cpp src/vise/profiles.cpp)
 target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay veyron_settings veyron_update)
 target_compile_definitions(veyron_core PRIVATE VEYRON_VERSION="${PROJECT_VERSION}"
     VEYRON_VISE_ABI_MAJOR=${VEYRON_VISE_ABI_MAJOR} VEYRON_VISE_ABI_MINOR=${VEYRON_VISE_ABI_MINOR}
@@ -229,9 +267,25 @@ if(BUILD_TESTING)
     target_link_libraries(teleport_tests PRIVATE veyron_gameplay)
     add_test(NAME teleport COMMAND teleport_tests)
 
+    add_executable(places_tests tests/gameplay/travel/places.cpp)
+    target_link_libraries(places_tests PRIVATE veyron_places)
+    add_test(NAME places COMMAND places_tests)
+
+    add_executable(record_tests tests/gameplay/law/record.cpp)
+    target_link_libraries(record_tests PRIVATE veyron_gameplay)
+    add_test(NAME record COMMAND record_tests)
+
+    add_executable(speed_tests tests/gameplay/vehicle/speed.cpp)
+    target_link_libraries(speed_tests PRIVATE veyron_gameplay)
+    add_test(NAME speed COMMAND speed_tests)
+
     add_executable(heat_tests tests/gameplay/heat.cpp)
     target_link_libraries(heat_tests PRIVATE veyron_gameplay)
     add_test(NAME heat COMMAND heat_tests)
+
+    add_executable(flight_tests tests/input/flight.cpp)
+    target_link_libraries(flight_tests PRIVATE veyron_input)
+    add_test(NAME flight COMMAND flight_tests)
 
     add_executable(dualsense_tests tests/input/dualsense.cpp)
     target_link_libraries(dualsense_tests PRIVATE veyron_input)
@@ -261,6 +315,18 @@ if(BUILD_TESTING)
     target_link_libraries(plate_tests PRIVATE veyron_gameplay)
     add_test(NAME plates COMMAND plate_tests)
 
+    add_executable(camera_tests tests/gameplay/camera.cpp)
+    target_link_libraries(camera_tests PRIVATE veyron_gameplay)
+    add_test(NAME camera COMMAND camera_tests)
+
+    add_executable(workshop_tests tests/gameplay/vehicle/workshop.cpp)
+    target_link_libraries(workshop_tests PRIVATE veyron_gameplay)
+    add_test(NAME workshop COMMAND workshop_tests)
+
+    add_executable(stance_tests tests/gameplay/vehicle/stance.cpp)
+    target_link_libraries(stance_tests PRIVATE veyron_gameplay)
+    add_test(NAME stance COMMAND stance_tests)
+
     add_executable(animation_tests tests/gameplay/animations.cpp)
     target_link_libraries(animation_tests PRIVATE veyron_gameplay veyron_animations)
     add_test(NAME animations COMMAND animation_tests)
@@ -272,6 +338,10 @@ if(BUILD_TESTING)
     add_executable(profile_tests tests/settings/profiles.cpp)
     target_link_libraries(profile_tests PRIVATE veyron_settings)
     add_test(NAME profiles COMMAND profile_tests)
+
+    add_executable(garage_tests tests/settings/garage.cpp)
+    target_link_libraries(garage_tests PRIVATE veyron_settings)
+    add_test(NAME garage COMMAND garage_tests)
 
     add_executable(navigation_tests tests/menu/navigation.cpp)
     target_link_libraries(navigation_tests PRIVATE veyron_menu)
@@ -294,6 +364,10 @@ if(BUILD_TESTING)
     add_executable(layout_tests tests/menu/layout.cpp)
     target_link_libraries(layout_tests PRIVATE veyron_screens)
     add_test(NAME layout COMMAND layout_tests)
+
+    add_executable(hud_tests tests/menu/hud.cpp)
+    target_link_libraries(hud_tests PRIVATE veyron_screens)
+    add_test(NAME hud COMMAND hud_tests)
 
     add_executable(menu_gallery tests/menu/gallery.cpp)
     target_link_libraries(menu_gallery PRIVATE veyron_screens)

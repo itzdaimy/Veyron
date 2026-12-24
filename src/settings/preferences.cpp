@@ -33,7 +33,7 @@ static bool parse_toggles(std::string_view text, ToggleSet& toggles)
         const auto comma = text.find(',');
         const auto name = text.substr(0, comma);
         const auto toggle = bit(find_toggle(name));
-        if (!toggle || ((toggles | session_toggles) & toggle))
+        if (name.empty() || ((toggles | session_toggles) & toggle))
             return false;
         toggles |= toggle;
         if (comma == std::string_view::npos)
@@ -174,12 +174,19 @@ static std::size_t loadout_slot(std::string_view entry) noexcept
     return std::min(slot, own_loadouts);
 }
 
+static Preferences first_run() noexcept
+{
+    Preferences preferences;
+    preferences.speedometer.unit = uses_miles() ? SpeedUnit::mph : SpeedUnit::kmh;
+    return preferences;
+}
+
 Preferences load_preferences() noexcept
 {
     try {
         std::ifstream file(settings_path());
         std::string line;
-        Preferences result;
+        Preferences result = first_run();
         bool scale = false;
         bool opacity = false;
         bool remember = false;
@@ -203,8 +210,13 @@ Preferences load_preferences() noexcept
         bool photos = false;
         bool updates = false;
         bool skipped = false;
+        bool speedometer = false;
+        bool unit = false;
+        bool dash = false;
+        bool camera_speed = false;
+        bool camera_fov = false;
         if (!std::getline(file, line) || line != "[Veyron]")
-            return {};
+            return first_run();
         while (std::getline(file, line)) {
             if (!line.empty() && line.back() == '\r')
                 line.pop_back();
@@ -272,8 +284,23 @@ Preferences load_preferences() noexcept
                 if (const auto version = update::parse_version(entry.substr(12)))
                     result.skip_update = *version;
                 skipped = true;
+            } else if (entry.starts_with("speedometer=") && !speedometer) {
+                parse_switch(entry.substr(12), result.speedometer.shown);
+                speedometer = true;
+            } else if (entry.starts_with("speed_unit=") && !unit) {
+                read_unit(entry.substr(11), result.speedometer.unit);
+                unit = true;
+            } else if (entry.starts_with("speedometer_position=") && !dash) {
+                read_dash(entry.substr(21), result.speedometer.spot);
+                dash = true;
+            } else if (entry.starts_with("camera_speed=") && !camera_speed) {
+                read_camera_speed(entry.substr(13), result.camera.speed);
+                camera_speed = true;
+            } else if (entry.starts_with("camera_fov=") && !camera_fov) {
+                parse_value(entry.substr(11), narrowest_fov, widest_fov, result.camera.fov);
+                camera_fov = true;
             } else if (!entry.empty()) {
-                return {};
+                return first_run();
             }
         }
         if (file.eof() && !file.bad() && scale && opacity) {
@@ -289,9 +316,9 @@ Preferences load_preferences() noexcept
             return result;
         }
     } catch (...) {
-        return {};
+        return first_run();
     }
-    return {};
+    return first_run();
 }
 
 bool save_preferences(const Preferences& preferences) noexcept
@@ -328,7 +355,12 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\nrecent=" + vehicle_list(preferences.recent) +
                                  "\r\nphotos=" + (preferences.photos ? "1" : "0") +
                                  "\r\nupdates=" + (preferences.updates ? "1" : "0") +
-                                 "\r\nskip_update=" + skipped_version(preferences.skip_update) + "\r\n";
+                                 "\r\nskip_update=" + skipped_version(preferences.skip_update) +
+                                 "\r\nspeedometer=" + (preferences.speedometer.shown ? "1" : "0") +
+                                 "\r\nspeed_unit=" + std::string(unit_name(preferences.speedometer.unit)) +
+                                 "\r\nspeedometer_position=" + std::string(dash_name(preferences.speedometer.spot)) +
+                                 "\r\ncamera_speed=" + std::string(camera_speed_name(preferences.camera.speed)) +
+                                 "\r\ncamera_fov=" + std::to_string(preferences.camera.fov) + "\r\n";
         return write_file(path, text, Existing::replace);
     } catch (...) {
         return false;

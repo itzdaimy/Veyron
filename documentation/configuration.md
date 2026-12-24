@@ -32,6 +32,11 @@ recent=banshee
 photos=1
 updates=1
 skip_update=
+speedometer=0
+speed_unit=kmh
+speedometer_position=bottom_right
+camera_speed=normal
+camera_fov=60
 ```
 
 | Key | Values | Default |
@@ -58,12 +63,19 @@ skip_update=
 | `photos` | `1` or `0`. Any other value keeps photos on. | `1` |
 | `updates` | `1` or `0`. `0` turns the update check off. Any other value keeps it on. | `1` |
 | `skip_update` | The version you chose to skip, such as `0.5.0`, or empty. | empty |
+| `speedometer` | `1` or `0` | `0` |
+| `speed_unit` | `kmh` or `mph` | What Windows uses |
+| `speedometer_position` | `bottom_right`, `bottom_middle` or `top_right` | `bottom_right` |
+| `camera_speed` | `slow`, `normal`, `fast` or `very_fast` | `normal` |
+| `camera_fov` | 20 to 110 degrees, a multiple of 5 | 60 |
 
-Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `invisible`, `no_ragdoll`, `infinite_focus`, `infinite_breath`, `cops_ignore`, `everyone_ignore`, `super_jump`, `infinite_ammo`, `no_reload`, `drift_mode`, `nitrous`, `bulletproof_tires` and `infinite_fuel`. Any other value for `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power`, `top_speed`, `drive_style` or `drive_speed` means its default. With `remember_toggles=0`, Veyron ignores `toggles`, `run_speed`, `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power` and `top_speed`, and saves them as their defaults. Your loadouts, driving options and plate are always kept. Freeze time, Freeze weather and Slow motion are never saved.
+Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `invisible`, `no_ragdoll`, `infinite_focus`, `infinite_breath`, `cops_ignore`, `everyone_ignore`, `super_jump`, `infinite_ammo`, `no_reload`, `drift_mode`, `nitrous`, `bulletproof_tires`, `infinite_fuel` and `no_crimes`. Other names are skipped. Any other value for `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power`, `top_speed`, `drive_style` or `drive_speed` means its default. With `remember_toggles=0`, Veyron ignores `toggles`, `run_speed`, `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power` and `top_speed`, and saves them as their defaults. Your loadouts, driving options, plate, speedometer and camera options are always kept. Freeze time, Freeze weather, Slow motion and Freeze the world are never saved.
 
 Spawn option names are `warp_in`, `delete_previous`, `ready`, `remove_tracker` and `custom_plate`. `custom_plate` only counts when `plate` is set. Favorites and recent use the game's model names, such as `banshee`. Unknown option or model names are skipped, so a list survives a car being renamed or removed.
 
 The first line must be `[Veyron]`, and `scale` and `opacity` are required. The other keys are optional, so files from 0.2.x and later load as they are. If any line is invalid or unknown, Veyron ignores the whole file and starts with the defaults. It does not overwrite the file until you change a setting.
+
+An older Veyron does not know keys that were added later, so keep a copy of the file if you want to go back a version.
 
 ### When it saves
 
@@ -97,6 +109,35 @@ Every profile is a `.json` file in `plugins/Veyron/profiles`. You can copy, rena
 - `slow_motion` is the game speed in percent: `100`, `75`, `50`, `25` or `10`. The other keys take the same values as in `Veyron.ini`. A missing or invalid value means its default.
 - `toggles` takes the toggle names from `Veyron.ini`, plus `freeze_time` and `freeze_weather`. Unknown names and keys are skipped.
 - Only the first 20 profiles are listed.
+
+## Garage
+
+Every saved car is a `.json` file in `plugins/Veyron/garage`. You can copy, rename, share and delete these files yourself. Veyron reads the folder each time you open My garage.
+
+```json
+{
+  "veyron_car": 1,
+  "name": "Banshee",
+  "model": "banshee",
+  "plate": "LEONIDA",
+  "dirt": 0,
+  "front_height": -40,
+  "rear_height": -40,
+  "front_camber": -2,
+  "rear_camber": -2,
+  "front_width": 10,
+  "rear_width": 10,
+  "parts": {
+    "CF237743": "587B20F4"
+  }
+}
+```
+
+- `veyron_car` and `model` are required. `model` is a model name from the spawn list. Files without them, larger than 16 KB or with broken JSON are left alone and not listed, and `vise.log` says which one was skipped.
+- `name` and `plate` follow the same rules as in profiles and `Veyron.ini`.
+- `dirt` goes from 0 to 10. Heights and widths are in millimeters and camber is in degrees. Values outside the range in the menu are moved to the nearest limit.
+- `parts` has the game's hash of each slot with the hash of the part in it, or `none`. Paint is in there too. Parts that don't fit are skipped by the game.
+- Only the first 50 cars are listed.
 
 ## Header image
 

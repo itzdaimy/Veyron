@@ -1,6 +1,7 @@
 #include "index.hpp"
 #include "menu/menu.hpp"
 #include "menu/pages/pages.hpp"
+#include "text/fold.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -17,10 +18,7 @@ struct Stop {
 std::string fold(std::string_view text)
 {
     std::string folded;
-    for (const char letter : text) {
-        if (letter != '\'')
-            folded += letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
-    }
+    text::fold(text, [&](char letter) { folded += letter; });
     return folded;
 }
 
@@ -37,6 +35,8 @@ Group group_of(const Row& row) noexcept
         return Group::car;
     if (row.animation)
         return Group::animation;
+    if (row.place != places::nowhere)
+        return Group::place;
     return row.weapon ? Group::weapon : Group::option;
 }
 
@@ -107,7 +107,8 @@ bool same_option(const Row& a, const Row& b) noexcept
 {
     return a.kind == b.kind && a.target == b.target && a.tool == b.tool && a.toggle == b.toggle &&
            a.setting == b.setting && a.option == b.option && a.vehicle == b.vehicle && a.weapon == b.weapon &&
-           a.animation == b.animation && a.light == b.light && a.profile == b.profile;
+           a.place == b.place && a.animation == b.animation && a.light == b.light && a.profile == b.profile &&
+           a.paint == b.paint && a.stance == b.stance && a.garage == b.garage;
 }
 
 }
@@ -124,7 +125,19 @@ std::span<const Entry> entries() noexcept
     return all;
 }
 
-std::size_t search(std::string_view query, std::span<std::uint16_t> results) noexcept
+static std::size_t first_place() noexcept
+{
+    static const auto first = [] {
+        const auto all = entries();
+        return static_cast<std::size_t>(std::find_if(all.begin(), all.end(), [](const Entry& entry) {
+            return entry.group == Group::place;
+        }) - all.begin());
+    }();
+    return first;
+}
+
+std::size_t search(std::string_view query, std::optional<places::Spot> here,
+                   std::span<std::uint16_t> results) noexcept
 {
     std::array<char, catalog::max_query> letters{};
     std::size_t length = 0;
@@ -148,11 +161,17 @@ std::size_t search(std::string_view query, std::span<std::uint16_t> results) noe
             }
         }
     }
-    return count;
+    const auto rest = results.subspan(count);
+    const auto nearby = places::search(wanted, here, rest);
+    for (auto& found : rest.first(nearby))
+        found = static_cast<std::uint16_t>(first_place() + found);
+    return count + nearby;
 }
 
 Row current_row(const Menu& menu, const Entry& entry) noexcept
 {
+    if (entry.group == Group::place)
+        return pages::place_row(menu, entry.option.place);
     if (const auto row = pages::row(menu, entry.page, entry.row); same_option(row, entry.option))
         return row;
     const int rows = pages::view(menu, entry.page).rows;

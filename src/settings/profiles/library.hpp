@@ -27,7 +27,6 @@ public:
     std::vector<std::string> take_warnings();
 
 private:
-    bool open_folder() const;
     bool name_taken(std::string_view name) const noexcept;
     std::string free_name(std::string_view wanted) const;
     void warn(const std::filesystem::path& file, std::string_view problem);

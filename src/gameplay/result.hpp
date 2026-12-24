@@ -10,7 +10,10 @@ enum class Tool : std::uint8_t {
     refill_ammo, set_weather,
     fill_all_ammo, armor, give_weapon, get_loadout, save_loadout, drive,
     set_dirt, set_plate, random_plate, switch_light, play_animation, stop_animation,
-    bring_car, to_my_car, everything_off
+    bring_car, to_my_car, everything_off,
+    place, clean_record, set_temper,
+    fit_part, full_upgrade, back_to_stock, set_paint, original_paint, set_stance,
+    free_camera, to_camera, reveal_map
 };
 
 enum class ToolResult : std::uint8_t {
@@ -31,7 +34,14 @@ enum class ToolResult : std::uint8_t {
     car_brought, car_replaced, no_last_car, car_gone, car_taken, go_there_instead,
     everything_off, profile_loaded, profile_saved, profile_added, profile_deleted, profile_copied, profile_failed,
     profiles_full, confirm_delete, no_profile_copied, clipboard_busy, folder_opened, folder_failed,
-    downloading, update_installed, update_cancelled, update_failed, link_copied
+    downloading, update_installed, update_cancelled, update_failed, link_copied,
+    record_cleaned, temper_set, story_character_only,
+    fitting, still_fitting, part_fitted, part_refused, some_parts, fully_upgraded, no_upgrades, stock_again,
+    nothing_changed, reading_paints, paint_refused, paint_restored, paints_unreadable, no_third_color, parts_off,
+    needs_four_wheels, stance_lowered, stance_refused, stance_off,
+    car_saved, cars_full, car_ready, car_renamed, car_deleted, car_failed, wrong_model, cant_save,
+    camera_stopped, camera_refused, no_camera,
+    confirm_reveal, revealing_map, map_revealed
 };
 
 }

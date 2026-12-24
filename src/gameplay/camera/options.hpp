@@ -1,0 +1,23 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+namespace veyron {
+
+enum class CameraSpeed : std::uint8_t { slow, normal, fast, very_fast };
+
+struct CameraOptions {
+    CameraSpeed speed = CameraSpeed::normal;
+    std::uint8_t fov = 60;
+
+    bool operator==(const CameraOptions&) const = default;
+};
+
+inline constexpr std::array<std::string_view, 4> camera_speed_names{"Slow", "Normal", "Fast", "Very fast"};
+inline constexpr int narrowest_fov = 20;
+inline constexpr int widest_fov = 110;
+inline constexpr std::uint8_t frozen_world_speed = 1;
+
+}

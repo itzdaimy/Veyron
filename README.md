@@ -30,11 +30,12 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 
 ## Features
 
-- **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, cops and everyone ignore you, money, 640 of the game's own animations with search
+- **Player**: heal and armor, God mode, Invisible, run speed, super jump, no ragdoll, infinite stamina, Focus and breath, wanted level and heat, crimes without stars, clean record, cops and everyone ignore you, money, 640 of the game's own animations with search
 - **Weapons**: give any of 84 weapons, three loadouts of your own and four ready-made ones, explosives, body armor, infinite ammo, no reload, refill ammo, damage up to 100x, explosive or fire ammo
-- **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; engine power up to 10x, top speed, drift mode, nitrous, bulletproof tires, infinite fuel, self-driving to your waypoint; lights and sirens, dirt, your own number plate, also on every car you spawn; bring your last car to you, repair, wash, Vehicle god mode, Auto flip
-- **Teleport**: to your waypoint, to 18 landmarks, to your last vehicle, and undo
-- **World**: time of day, weather, freeze time and weather, wind, slow motion, traffic and people from empty to 3x
+- **Vehicle**: a garage with up to 50 of your own cars; paint, parts and stance; spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; engine power up to 10x, top speed, drift mode, nitrous, bulletproof tires, infinite fuel, self-driving to your waypoint; lights and sirens, dirt, your own number plate, also on every car you spawn; bring your last car to you, repair, wash, Vehicle god mode, Auto flip, speedometer
+- **Teleport**: to your waypoint, to 876 shops, garages, banks and other places, to 18 landmarks, to your last vehicle, and undo
+- **World**: time of day, weather, freeze time and weather, wind, slow motion, traffic and people from empty to 3x, clear the map fog
+- **Camera**: free camera with zoom, tilt and a frozen world, for photos and videos
 - **Search**: find any option, weapon, animation or car from Home and use it right there
 - **Profiles**: save up to 20 setups, switch with one press, share them as `.json`, or turn everything off at once
 - **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars
@@ -103,6 +104,6 @@ Bug reports, ideas and pull requests are welcome. Read the [contributing guide](
 
 ## License
 
-Veyron is released under the [MIT License](LICENSE). It uses the VISE SDK and the landmark coordinates, vehicle catalog and photo table from VISE Menu, all under the MIT License. Updates use the [GTA 6 Mods update SDK](https://github.com/gta6mods-site/sdk). Vehicle photos are read from your own game files by Kerosene's TTPF reader, which includes a port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [third-party notices](THIRD_PARTY_NOTICES.md).
+Veyron is released under the [MIT License](LICENSE). It uses the VISE SDK and the landmark coordinates, places list, vehicle catalog and photo table from VISE Menu, all under the MIT License. The places were collected by [shyncf-source](https://github.com/shyncf-source/gta6-runtime-hashes). Updates use the [GTA 6 Mods update SDK](https://github.com/gta6mods-site/sdk). Vehicle photos are read from your own game files by Kerosene's TTPF reader, which includes a port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Veyron is a fan project. It is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto is a trademark of Take-Two Interactive.

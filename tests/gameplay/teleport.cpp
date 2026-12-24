@@ -1,4 +1,5 @@
 #include "gameplay/tools.hpp"
+#include "gameplay/travel/places/catalog/places.hpp"
 #include "world.hpp"
 
 #include <cmath>
@@ -120,6 +121,39 @@ int main()
     CHECK(!world.moves && world.frozen.empty() && !world.focused && !world.scene_active);
     CHECK(gameplay.run(host, Tool::undo_teleport, 0, 9000) == ToolResult::no_undo);
 
+    world = {};
+    gameplay = {};
+    int shop = 0;
+    while (places::all()[shop].z == 0 || places::all()[shop].kind != places::Kind::shops)
+        ++shop;
+    const auto& place = places::all()[shop];
+    world.scene_loaded = true;
+    world.roof = place.z + 6;
+    CHECK(gameplay.run(host, Tool::place, -1, 0) == ToolResult::unavailable);
+    CHECK(gameplay.run(host, Tool::place, places::nowhere, 0) == ToolResult::unavailable);
+    CHECK(gameplay.run(host, Tool::place, shop, 0) == ToolResult::checking);
+    world.ground = place.z - 40;
+    CHECK(gameplay.update(host, 100) == ToolResult::checking && !world.moves);
+    world.ground = place.z - 0.5f;
+    CHECK(gameplay.update(host, 200) == ToolResult::checking);
+    CHECK(near(world.position, {place.x, place.y, place.z + 0.1f}));
+    CHECK(gameplay.update(host, 300) == ToolResult::teleported);
+    world.ground.reset();
+    CHECK(gameplay.run(host, Tool::place, shop, 1000) == ToolResult::checking);
+    CHECK(gameplay.update(host, 9000) == ToolResult::checking && near(world.position, {place.x, place.y, place.z + 1}));
+    CHECK(gameplay.update(host, 9100) == ToolResult::teleported);
+    world.roof.reset();
+    world.ground = place.z + 3;
+    CHECK(gameplay.run(host, Tool::place, shop, 10000) == ToolResult::checking);
+    const auto moves = world.moves;
+    CHECK(gameplay.update(host, 10100) == ToolResult::checking && world.moves == moves);
+    CHECK(gameplay.update(host, 10900) == ToolResult::checking);
+    CHECK(near(world.position, {place.x, place.y, place.z + 3.6f}));
+    CHECK(gameplay.update(host, 11000) == ToolResult::teleported);
+
+    world = {};
+    gameplay = {};
+    world.waypoint = true;
     CHECK(gameplay.run(host, Tool::waypoint, 0, 10000) == ToolResult::checking);
     gameplay.cancel(host);
     CHECK(!gameplay.pending() && world.frozen.empty() && !world.focused && !world.moves);

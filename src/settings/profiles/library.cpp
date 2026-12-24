@@ -1,76 +1,14 @@
 #include "library.hpp"
 #include "settings/file.hpp"
+#include "settings/named_files.hpp"
 
 #include <algorithm>
-#include <fstream>
-#include <iterator>
-#include <optional>
 #include <system_error>
 #include <utility>
 
 namespace veyron {
 
 namespace fs = std::filesystem;
-
-static constexpr std::size_t most_files_checked = 200;
-
-static char lower(char letter) noexcept
-{
-    return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
-}
-
-static bool same_name(std::string_view a, std::string_view b) noexcept
-{
-    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](char x, char y) { return lower(x) == lower(y); });
-}
-
-static bool sorts_before(std::string_view a, std::string_view b) noexcept
-{
-    return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
-                                        [](char x, char y) { return lower(x) < lower(y); });
-}
-
-static std::string plain_text(const std::wstring& text)
-{
-    std::string plain;
-    for (const wchar_t letter : text)
-        plain += letter >= L' ' && letter <= L'~' ? static_cast<char>(letter) : '?';
-    return plain;
-}
-
-static std::optional<std::string> read_text(const fs::path& path)
-{
-    std::error_code error;
-    const auto size = fs::file_size(path, error);
-    if (error || size > largest_profile)
-        return std::nullopt;
-    std::ifstream file(path, std::ios::binary);
-    std::string text{std::istreambuf_iterator<char>(file), {}};
-    if (file.bad())
-        return std::nullopt;
-    return text;
-}
-
-static bool reserved_by_windows(std::string_view name) noexcept
-{
-    for (const std::string_view device : {"con", "prn", "aux", "nul"}) {
-        if (same_name(name, device))
-            return true;
-    }
-    return name.size() == 4 && (same_name(name.substr(0, 3), "com") || same_name(name.substr(0, 3), "lpt")) &&
-           name[3] >= '0' && name[3] <= '9';
-}
-
-static std::string file_name(std::string_view name)
-{
-    return (reserved_by_windows(name) ? "Profile " : "") + std::string(name) + ".json";
-}
-
-static std::string numbered(std::string_view name, int number)
-{
-    const auto suffix = ' ' + std::to_string(number);
-    return clean_name(name.substr(0, longest_profile_name - suffix.size())) + suffix;
-}
 
 void ProfileLibrary::warn(const fs::path& file, std::string_view problem)
 {
@@ -87,13 +25,6 @@ std::vector<std::string> ProfileLibrary::take_warnings()
 fs::path ProfileLibrary::file(int index) const
 {
     return found.at(index) ? files[static_cast<std::size_t>(index)] : fs::path{};
-}
-
-bool ProfileLibrary::open_folder() const
-{
-    std::error_code error;
-    fs::create_directories(directory, error);
-    return !directory.empty() && fs::is_directory(directory, error);
 }
 
 bool ProfileLibrary::name_taken(std::string_view name) const noexcept
@@ -114,20 +45,9 @@ void ProfileLibrary::refresh()
 {
     found = {};
     files.clear();
-    std::vector<fs::path> candidates;
-    std::error_code error;
-    for (fs::directory_iterator entry(directory, error), end; !error && entry != end; entry.increment(error)) {
-        std::error_code unreadable;
-        if (entry->path().extension() == L".json" && entry->is_regular_file(unreadable))
-            candidates.push_back(entry->path());
-        if (candidates.size() == most_files_checked)
-            break;
-    }
-    std::sort(candidates.begin(), candidates.end());
-
     std::vector<std::pair<Profile, fs::path>> profiles;
-    for (const auto& path : candidates) {
-        const auto text = read_text(path);
+    for (const auto& path : json_files(directory)) {
+        const auto text = read_named_file(path);
         auto profile = text ? read_profile(*text) : std::nullopt;
         if (!profile) {
             warn(path, "it is not a Veyron profile");
@@ -157,7 +77,7 @@ ToolResult ProfileLibrary::add(std::string_view wanted, const Setup& setup, int&
     refresh();
     if (found.count == ProfileList::capacity)
         return ToolResult::profiles_full;
-    if (!open_folder())
+    if (!make_folder(directory))
         return ToolResult::profile_failed;
 
     const auto cleaned = clean_name(wanted);
@@ -170,7 +90,7 @@ ToolResult ProfileLibrary::add(std::string_view wanted, const Setup& setup, int&
             profile.rename("Profile " + std::to_string(number));
         else
             profile.rename(number == 1 ? cleaned : numbered(cleaned, number));
-        path = name_taken(profile.name()) ? fs::path{} : directory / file_name(profile.name());
+        path = name_taken(profile.name()) ? fs::path{} : directory / json_file_name(profile.name(), "Profile");
     }
     if (!write_file(path, write_profile(profile), Existing::keep))
         return ToolResult::profile_failed;

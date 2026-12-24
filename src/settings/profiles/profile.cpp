@@ -4,27 +4,6 @@
 
 namespace veyron {
 
-static bool allowed(char letter) noexcept
-{
-    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9') ||
-           letter == ' ' || letter == '-' || letter == '\'';
-}
-
-std::string clean_name(std::string_view text)
-{
-    std::string name;
-    for (const char letter : text) {
-        if (name.size() == longest_profile_name)
-            break;
-        const bool repeated_space = letter == ' ' && (name.empty() || name.back() == ' ');
-        if (allowed(letter) && !repeated_space)
-            name += letter;
-    }
-    while (!name.empty() && name.back() == ' ')
-        name.pop_back();
-    return name;
-}
-
 static std::string_view number(const Json& root, std::string_view key) noexcept
 {
     const auto* value = root.get(key);
@@ -48,7 +27,7 @@ std::optional<Profile> read_profile(std::string_view text)
 {
     if (text.starts_with("\xEF\xBB\xBF"))
         text.remove_prefix(3);
-    if (text.size() > largest_profile)
+    if (text.size() > largest_named_file)
         return std::nullopt;
     const auto root = parse_json(text);
     if (!root || !root->is(Json::Kind::object) || number(*root, "veyron_profile").empty())

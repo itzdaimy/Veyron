@@ -2,11 +2,14 @@
 
 #include "menu/pages/pages.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <format>
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -14,6 +17,13 @@ namespace {
 using namespace screens;
 
 const std::filesystem::path output = "menu-images";
+
+struct Picture {
+    Menu menu;
+    std::filesystem::path file;
+};
+
+std::vector<Picture> pictures;
 
 struct Link {
     std::string title;
@@ -41,17 +51,44 @@ std::string_view title_of(const Menu& menu)
     return pages::view(menu, menu.page()).title;
 }
 
+void fill_shelf(PartShelf& shelf)
+{
+    shelf.in_car = true;
+    const auto known = parts::slots();
+    for (std::size_t i = 0; i < known.size(); ++i) {
+        const auto group = known[i].group;
+        if (group == parts::Group::police || shelf.in_group(group) == 6)
+            continue;
+        shelf.slots[shelf.count++] = {static_cast<std::uint8_t>(i), static_cast<std::uint16_t>(3 + i % 5)};
+    }
+    for (const std::uint32_t part : {0x53E6424Cu, 0x07F9D4C4u, 0x6B120B79u, 0x11111111u, 0xBFC19E41u})
+        shelf.choices.add(part);
+    shelf.fitted = 0x07F9D4C4;
+}
+
 Menu sample_menu()
 {
     Menu menu;
     menu.balance = 112'345;
     menu.dirt = 4;
+    menu.current_temper = Temper::hardened;
+    menu.set_here({-820, 960});
     for (const auto model : {"banshee", "akane"}) {
         menu.preferences.favorites.add(catalog::find_model(model));
         menu.preferences.recent.push_front(catalog::find_model(model));
     }
     menu.preferences.loadouts[0] = presets[0].loadout;
     menu.preferences.plate = clean_plate("VEYRON");
+    menu.paint.car = {{PaintColor{200, 20, 20}, PaintColor{12, 12, 14}, PaintColor{190, 145, 55}}, {true, true, true}, true};
+    menu.stance = {-40, -40, -2, -2, 10, 10};
+    fill_shelf(menu.shelf);
+    menu.garage.count = 2;
+    for (std::size_t i = 0; i < 2; ++i) {
+        auto& car = menu.garage.cars[i];
+        std::string_view(i ? "Weekend car" : "Banshee").copy(car.label.data(), longest_name);
+        car.vehicle = catalog::find_model(i ? "akane" : "banshee");
+        car.plate = clean_plate(i ? "VICE6" : "VEYRON");
+    }
     menu.profiles.count = 2;
     menu.profiles.profiles[0].rename("Chaos");
     menu.profiles.profiles[0].setup.toggles = bit(Toggle::god_mode);
@@ -68,10 +105,11 @@ Menu sample_menu()
     return menu;
 }
 
-std::vector<std::string> save_images(const Menu& menu, const std::filesystem::path& folder)
+std::vector<std::string> plan_images(const Menu& menu, const std::filesystem::path& folder)
 {
     const int rows = menu.rows();
-    const int count = (rows + Navigator::window - 1) / Navigator::window;
+    const int screens = (rows + Navigator::window - 1) / Navigator::window;
+    const int count = menu.page().kind == PageKind::place_list ? std::min(screens, 2) : screens;
     const auto name = folder_name(title_of(menu));
     std::vector<std::string> images;
     for (int i = 0; i < count; ++i) {
@@ -84,10 +122,23 @@ std::vector<std::string> save_images(const Menu& menu, const std::filesystem::pa
         images.push_back(count == 1 ? name + ".png"
                          : count < 10 ? std::format("{}-{}.png", name, i + 1)
                                       : std::format("{}-{:02}.png", name, i + 1));
-        const auto image = draw_screen(1920, 1080, shown, false, false).image;
-        check(image->Save((folder / images.back()).c_str(), &png) == Ok, "A menu image could not be saved");
+        pictures.push_back({shown, folder / images.back()});
     }
     return images;
+}
+
+void save_pictures()
+{
+    std::atomic<std::size_t> next{0};
+    const auto work = [&] {
+        for (auto i = next++; i < pictures.size(); i = next++) {
+            const auto image = draw_screen(1920, 1080, pictures[i].menu, false, false).image;
+            check(image->Save(pictures[i].file.c_str(), &png) == Ok, "A menu image could not be saved");
+        }
+    };
+    std::vector<std::jthread> workers;
+    for (unsigned i = 0; i < std::clamp(std::thread::hardware_concurrency() / 2, 1u, 6u); ++i)
+        workers.emplace_back(work);
 }
 
 void write_index(const std::filesystem::path& folder, std::string_view title, const std::vector<std::string>& images,
@@ -115,7 +166,9 @@ std::string_view example(PageKind page)
     case PageKind::menu_search: return "car";
     case PageKind::search: return "gro";
     case PageKind::animation_search: return "phone selfie";
-    case PageKind::plate_text: return "";
+    case PageKind::place_search: return "pizza";
+    case PageKind::plate_text:
+    case PageKind::car_name: return "";
     default: return "Chaos";
     }
 }
@@ -129,7 +182,7 @@ void type_example(Menu& menu)
 void save_page(const Menu& menu, const std::filesystem::path& folder)
 {
     check(std::filesystem::create_directory(folder), "Two menu pages want the same folder");
-    const auto images = save_images(menu, folder);
+    const auto images = plan_images(menu, folder);
     std::vector<Link> links;
     for (int row = 0; row < menu.rows() && !menu.typing(); ++row) {
         auto next = menu;
@@ -137,6 +190,8 @@ void save_page(const Menu& menu, const std::filesystem::path& folder)
         if (next.selected().kind != RowKind::link)
             continue;
         next.handle(Action::select);
+        if (next.page().kind == PageKind::part_slot)
+            next.shelf.open = next.page().argument;
         check(next.navigator.levels_open() == menu.navigator.levels_open() + 1, "A menu page did not open");
         if (next.typing())
             type_example(next);
@@ -156,5 +211,6 @@ int main()
     check(GdiplusStartup(&token, &input, nullptr) == Ok, "GDI+ failed to start");
     std::filesystem::remove_all(output);
     save_page(sample_menu(), output);
+    save_pictures();
     GdiplusShutdown(token);
 }

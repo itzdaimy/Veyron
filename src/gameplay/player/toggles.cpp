@@ -50,6 +50,12 @@ static bool ignored_by_everyone(NativeInvoker game, NativeHandle ped, bool on) n
     return game.invoke_void(PLAYER::SET_EVERYONE_IGNORE_PLAYER, ped, on);
 }
 
+static bool unpunished(NativeInvoker game, NativeHandle ped, bool on) noexcept
+{
+    const bool ignored = game.invoke_void(LAW::_SET_WANTED_ACTION_IGNORED_FOR_PED, ped, on);
+    return game.invoke_void(LAW::_SUPPRESS_WITNESS_REPORTS_FOR_PED, ped, on) && ignored;
+}
+
 static bool endless_ammo(NativeInvoker game, NativeHandle ped, bool on) noexcept
 {
     return vise::game::Weapon(game).set_infinite_ammo_all(ped, on);
@@ -72,6 +78,7 @@ static constexpr PedSwitch switches[] = {
     {Toggle::no_ragdoll, stay_upright},
     {Toggle::cops_ignore, ignored_by_cops},
     {Toggle::everyone_ignore, ignored_by_everyone},
+    {Toggle::no_crimes, unpunished},
     {Toggle::infinite_ammo, endless_ammo},
     {Toggle::no_reload, full_clip}
 };
@@ -117,8 +124,13 @@ void PlayerToggles::update(NativeInvoker game, NativeHandle current, ToggleSet w
 
 void PlayerToggles::hold(NativeInvoker game) noexcept
 {
-    if ((active & bit(Toggle::no_ragdoll)) && game.call<bool>(ENTITY::DOES_ENTITY_EXIST, ped))
+    if (!(active & (bit(Toggle::no_ragdoll) | bit(Toggle::no_crimes))) ||
+        !game.call<bool>(ENTITY::DOES_ENTITY_EXIST, ped))
+        return;
+    if (active & bit(Toggle::no_ragdoll))
         stay_upright(game, ped, true);
+    if (active & bit(Toggle::no_crimes))
+        unpunished(game, ped, true);
 }
 
 void PlayerToggles::update_wanted_cap(NativeInvoker game, bool on) noexcept

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "settings/named_files.hpp"
 #include "settings/setup.hpp"
 
 #include <array>
@@ -11,11 +12,8 @@
 
 namespace veyron {
 
-inline constexpr std::size_t longest_profile_name = 24;
-inline constexpr std::size_t largest_profile = 16 * 1024;
-
 struct Profile {
-    std::array<char, longest_profile_name + 1> label{};
+    std::array<char, longest_name + 1> label{};
     Setup setup;
 
     std::string_view name() const noexcept { return label.data(); }
@@ -37,10 +35,9 @@ struct ProfileList {
 inline void Profile::rename(std::string_view name) noexcept
 {
     label = {};
-    name.copy(label.data(), longest_profile_name);
+    name.copy(label.data(), longest_name);
 }
 
-std::string clean_name(std::string_view text);
 std::optional<Profile> read_profile(std::string_view text);
 std::string write_profile(const Profile& profile);
 

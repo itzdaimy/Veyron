@@ -30,6 +30,19 @@ bool focused() noexcept
            process == GetCurrentProcessId() && !IsIconic(window);
 }
 
+bool uses_miles() noexcept
+{
+    DWORD system = 0;
+    const int read = GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IMEASURE | LOCALE_RETURN_NUMBER,
+                                     reinterpret_cast<wchar_t*>(&system), sizeof(system) / sizeof(wchar_t));
+    return read && system == 1;
+}
+
+bool key_held(int key) noexcept
+{
+    return (GetAsyncKeyState(key) & 0x8000) != 0;
+}
+
 std::uint64_t now_ms() noexcept
 {
     return GetTickCount64();

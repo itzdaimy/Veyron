@@ -32,14 +32,14 @@ void Navigator::move(int offset, int rows, bool wrap) noexcept
         return;
     auto& level = levels[depth - 1];
     const int next = wrap ? (level.row + offset % rows + rows) % rows : std::clamp(level.row + offset, 0, rows - 1);
-    level.row = static_cast<std::uint8_t>(next);
+    level.row = static_cast<std::uint16_t>(next);
     reveal(rows);
 }
 
 void Navigator::select(int row, int rows) noexcept
 {
     auto& level = levels[depth - 1];
-    level.row = static_cast<std::uint8_t>(rows > 0 ? std::clamp(row, 0, rows - 1) : 0);
+    level.row = static_cast<std::uint16_t>(rows > 0 ? std::clamp(row, 0, rows - 1) : 0);
     reveal(rows);
 }
 
@@ -53,7 +53,7 @@ void Navigator::reveal(int rows) noexcept
     else if (level.row >= first + visible)
         first = level.row + 1 - visible;
     first = std::clamp(first, 0, std::max(0, rows - visible));
-    level.first = static_cast<std::uint8_t>(first);
+    level.first = static_cast<std::uint16_t>(first);
 }
 
 }

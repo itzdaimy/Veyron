@@ -18,4 +18,4 @@ Once a fix is released, the report will be credited unless you prefer otherwise.
 
 ## Verifying downloads
 
-Download Veyron only from this repository's [releases](https://github.com/itzdaimy/Veyron/releases) or from [GTA 6 Mods](https://gta6mods.site/mod/1), which gets the same zip. The built-in updater only connects to gta6mods.site and checks the SHA-256 of every download. Each release is built by GitHub Actions from the tagged source and lists the SHA-256 hash of every file.
+Download Veyron only from this repository's [releases](https://github.com/itzdaimy/Veyron/releases) or from [GTA 6 Mods](https://gta6mods.site/mod/1), which gets the same files. The site adds a small `gta6mods.json` to the zip, so compare the hash of `Veyron.asi` instead of the zip when you download it there. The built-in updater only connects to gta6mods.site and checks the SHA-256 of every download. Each release is built by GitHub Actions from the tagged source and lists the SHA-256 hash of every file.

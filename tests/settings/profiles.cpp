@@ -62,12 +62,12 @@ void test_text()
     CHECK(read_profile("\xEF\xBB\xBF" + text));
 
     CHECK(!read_profile("") && !read_profile("[]") && !read_profile("{\"name\": \"Chaos\"}"));
-    CHECK(!read_profile("{\"veyron_profile\": 1, \"name\": \"" + std::string(largest_profile, 'a') + "\"}"));
+    CHECK(!read_profile("{\"veyron_profile\": 1, \"name\": \"" + std::string(largest_named_file, 'a') + "\"}"));
     read = read_profile(R"({"veyron_profile": 2, "name": "..\\..\\evil/<script>", "toggles": ["god_mode", 5, "future"],
                            "run_speed": 9999, "damage": "10", "wind": -2, "traffic": 1e9, "top_speed": [50],
                            "drive_style": 7, "loadout1": "5875B5DC", "scale": 125})");
     CHECK(read && read->name() == "evilscript" && read->setup == (Setup{.toggles = bit(Toggle::god_mode)}));
-    CHECK(clean_name("  a   b\t\xC3\xA9  ") == "a b" && clean_name(std::string(60, 'x')).size() == longest_profile_name);
+    CHECK(clean_name("  a   b\t\xC3\xA9  ") == "a b" && clean_name(std::string(60, 'x')).size() == longest_name);
 }
 
 void test_library()
@@ -84,10 +84,10 @@ void test_library()
     CHECK(library.add("  ", {}, index) == ToolResult::profile_saved && library.list().at(index)->name() == "Profile 2");
     CHECK(library.add("NUL", {}, index) == ToolResult::profile_saved && library.list().at(index)->name() == "NUL");
     CHECK(library.file(index).filename() == "Profile NUL.json");
-    const std::string longest(longest_profile_name, 'z');
+    const std::string longest(longest_name, 'z');
     CHECK(library.add(longest, {}, index) == ToolResult::profile_saved);
     CHECK(library.add(longest, {}, index) == ToolResult::profile_saved);
-    CHECK(library.list().at(index)->name() == std::string(longest_profile_name - 2, 'z') + " 2");
+    CHECK(library.list().at(index)->name() == std::string(longest_name - 2, 'z') + " 2");
 
     CHECK(library.overwrite(0, {}) == ToolResult::profile_saved);
     library.refresh();
@@ -107,7 +107,7 @@ void test_shared_files()
 {
     fs::create_directories(folder / "folder.json");
     put("broken.json", "{\"veyron_profile\": 1,");
-    put("huge.json", std::string(largest_profile + 1, ' '));
+    put("huge.json", std::string(largest_named_file + 1, ' '));
     put("notes.txt", "{\"veyron_profile\": 1}");
     put("a.json", "{\"veyron_profile\": 1, \"name\": \"Same\"}");
     put("b.json", "{\"veyron_profile\": 1, \"name\": \"same\"}");
@@ -142,6 +142,7 @@ void test_shared_files()
 
 namespace veyron {
 fs::path settings_path() { return {}; }
+bool uses_miles() noexcept { return false; }
 }
 
 int main()

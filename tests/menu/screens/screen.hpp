@@ -49,6 +49,7 @@ struct Frame {
     int photo_draws = 0;
     bool reject_upload = false;
     float right = 0.34f;
+    std::optional<RectF> area;
     std::size_t peak = 0;
     std::size_t others = 0;
     std::vector<RectF> clip_stack;
@@ -57,6 +58,10 @@ struct Frame {
     void bounds(float x, float y, float w = 0, float h = 0)
     {
         ++primitives;
+        if (area) {
+            check(area->Contains(RectF(x, y, w, h)), "Drawing outside its corner of the screen");
+            return;
+        }
         check(x >= 0 && y > height * 0.11f && x + w < width * right && y + h < height * 0.63f,
               "Drawing outside panel safe area");
     }
@@ -88,6 +93,7 @@ vise_draw_api_v1 renderer(Frame& frame);
 void render(Overlay& overlay, const vise_draw_api_v1& api, Frame& frame, const Menu& menu, std::uint64_t now);
 preview::Source photo_source();
 bool shows_card(const Menu& menu);
+bool shows_colors(const Menu& menu);
 struct Screen {
     std::unique_ptr<Bitmap> image;
     int draw_calls = 0;

@@ -21,12 +21,12 @@ The plugin is written to `build/Release/Veyron.asi`. Veyron only builds for Wind
 
 ### VISE SDK
 
-CMake downloads the [VISE 0.9.7 Developer SDK](https://github.com/letilav0/VISE/releases/tag/v0.9.7) and checks it against a pinned SHA-256. After the SDK pin changes, reconfigure an existing build with `cmake -S . -B build -A x64 -U VISE_SDK_ARCHIVE` to clear the old cached URL or path.
+CMake downloads the [VISE 0.9.10 Developer SDK](https://github.com/letilav0/VISE/releases/tag/v0.9.10) and checks it against a pinned SHA-256. After the SDK pin changes, reconfigure an existing build with `cmake -S . -B build -A x64 -U VISE_SDK_ARCHIVE` to clear the old cached URL or path.
 
 To configure without internet access, download the Developer SDK archive once and point CMake at it.
 
 ```powershell
-cmake -S . -B build -A x64 "-DVISE_SDK_ARCHIVE=C:/path/to/VISE-Developer-SDK-0.9.7-windows-x64.zip"
+cmake -S . -B build -A x64 "-DVISE_SDK_ARCHIVE=C:/path/to/VISE-Developer-SDK-0.9.10-windows-x64.zip"
 ```
 
 The archive must match the pinned hash.
@@ -94,17 +94,22 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | --- | --- |
 | `src/vise` | Plugin entry, VISE callbacks and menu input reservation |
 | `src/menu` | Menu state, pages and the HUD overlay |
+| `src/menu/speedometer`, `src/menu/camera_bar` | What shows on screen while the menu is closed |
 | `src/menu/search` | The index behind Search, built by walking the menu |
 | `src/menu/render` | Drawing helpers, wordmark, icons and the header image |
 | `src/menu/render/text` | Embedded fonts, text rendering and the label cache |
 | `src/gameplay` | Toggles and one-time actions |
-| `src/gameplay/law` | Wanted level and heat |
-| `src/gameplay/travel` | Teleport and landmarks |
-| `src/input` | Menu navigation and DualSense parsing |
+| `src/gameplay/camera` | Free camera and its movement |
+| `src/gameplay/law` | Wanted level, heat and the criminal record |
+| `src/gameplay/travel` | Teleport, landmarks and places |
+| `src/gameplay/vehicle/customize` | Paint, parts, stance, lights and plates |
+| `src/game` | Access to game memory for plates, parts and wheels, behind a build check |
+| `src/input` | Menu navigation, camera controls and DualSense parsing |
 | `src/input/windows` | DualSense HID, SDL3 and XInput readers |
 | `src/settings` | `Veyron.ini` loading and saving |
 | `src/settings/profiles` | Profile files |
-| `src/json` | JSON reader for profiles |
+| `src/settings/garage` | Saved car files |
+| `src/json` | JSON reader for profiles and saved cars |
 | `src/update` | Update check on top of the GTA 6 Mods SDK |
 | `src/platform` | Windows helpers, the clipboard and Explorer |
 | `tests` | Offline tests, organized like `src` |

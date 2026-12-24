@@ -13,7 +13,13 @@ static constexpr Row police_rows[] = {
     {.label = "Cops ignore you", .icon = Icon::siren, .kind = RowKind::toggle, .toggle = Toggle::cops_ignore,
      .note = "Police leave you alone."},
     {.label = "Everyone ignores you", .icon = Icon::person, .kind = RowKind::toggle,
-     .toggle = Toggle::everyone_ignore, .note = "Nobody reacts to what you do."}
+     .toggle = Toggle::everyone_ignore, .note = "Nobody reacts to what you do."},
+    {.label = "Crimes give no stars", .icon = Icon::unseen, .kind = RowKind::toggle, .toggle = Toggle::no_crimes,
+     .note = "Stars you already have stay."},
+    {.label = "Clean record", .icon = Icon::record, .tool = Tool::clean_record,
+     .note = "Clears your crimes, witnesses and record."},
+    {.label = "Criminal profile", .icon = Icon::mask, .kind = RowKind::choice, .tool = Tool::set_temper,
+     .note = "Changes your story save. Back up first."}
 };
 
 PageView police_view(const Menu&) noexcept
@@ -26,6 +32,9 @@ Row police_row(const Menu& menu, int index) noexcept
     auto row = toggle_row(menu, police_rows[index]);
     if (row.tool == Tool::set_wanted)
         format(row, menu.stars == 1 ? "%d star" : "%d stars", menu.stars);
+    else if (row.tool == Tool::set_temper)
+        format(row, "%s", menu.temper() < Temper::unknown
+                              ? temper_names[static_cast<std::size_t>(menu.temper())].data() : "-");
     return row;
 }
 

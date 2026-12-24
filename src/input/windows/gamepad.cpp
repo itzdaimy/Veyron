@@ -30,8 +30,11 @@ bool steers(int stick_x, int stick_y, int left_trigger, int right_trigger, int t
 }
 
 struct SDL_Gamepad;
-enum Button { south = 0, east = 1, west = 2, dpad_up = 11, dpad_down, dpad_left, dpad_right };
-enum Axis { left_x = 0, left_y = 1, left_trigger = 4, right_trigger = 5 };
+enum Button {
+    south = 0, east = 1, west = 2, left_stick = 7, left_shoulder = 9, right_shoulder = 10,
+    dpad_up = 11, dpad_down, dpad_left, dpad_right
+};
+enum Axis { left_x = 0, left_y, right_x, right_y, left_trigger, right_trigger };
 enum Label { label_b = 2, label_cross = 5 };
 
 struct SdlApi {
@@ -87,9 +90,15 @@ struct SdlApi {
             pad.pin = button(device, west);
             apply_dpad(pad, button(device, dpad_up), button(device, dpad_down),
                        button(device, dpad_left), button(device, dpad_right));
-            if (axis)
+            if (axis) {
                 pad.steering = steers(axis(device, left_x), axis(device, left_y), axis(device, left_trigger),
                                       axis(device, right_trigger), 10000);
+                const auto pushed = [&](Axis which) { return static_cast<float>(axis(device, which)) / 32767.f; };
+                pad.sticks = {pushed(left_x), -pushed(left_y), pushed(right_x), -pushed(right_y),
+                              pushed(left_trigger), pushed(right_trigger),
+                              button(device, left_stick), button(device, left_shoulder),
+                              button(device, right_shoulder)};
+            }
             if (label) {
                 switch (label(device, south)) {
                 case label_cross: pad.prompts = Prompts::playstation; break;
@@ -123,6 +132,12 @@ Gamepad read_xinput() noexcept
         pad.back = (input.wButtons & XINPUT_GAMEPAD_B) != 0;
         pad.pin = (input.wButtons & XINPUT_GAMEPAD_X) != 0;
         pad.steering = steers(input.sThumbLX, input.sThumbLY, input.bLeftTrigger, input.bRightTrigger, 80);
+        const auto pushed = [](SHORT stick) { return static_cast<float>(stick) / 32767.f; };
+        pad.sticks = {pushed(input.sThumbLX), pushed(input.sThumbLY), pushed(input.sThumbRX), pushed(input.sThumbRY),
+                      static_cast<float>(input.bLeftTrigger) / 255.f, static_cast<float>(input.bRightTrigger) / 255.f,
+                      (input.wButtons & XINPUT_GAMEPAD_LEFT_THUMB) != 0,
+                      (input.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0,
+                      (input.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0};
         apply_dpad(pad, input.wButtons & XINPUT_GAMEPAD_DPAD_UP, input.wButtons & XINPUT_GAMEPAD_DPAD_DOWN,
                    input.wButtons & XINPUT_GAMEPAD_DPAD_LEFT, input.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT);
         return pad;

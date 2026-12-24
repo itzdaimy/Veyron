@@ -1,7 +1,9 @@
 #pragma once
 
+#include "gameplay/camera/options.hpp"
 #include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/autopilot/options.hpp"
+#include "gameplay/vehicle/speed/options.hpp"
 #include "gameplay/weapons/options.hpp"
 
 #include <algorithm>
@@ -33,6 +35,7 @@ inline constexpr std::pair<std::string_view, Toggle> toggle_names[] = {
     {"nitrous", Toggle::nitrous},
     {"bulletproof_tires", Toggle::bulletproof_tires},
     {"infinite_fuel", Toggle::infinite_fuel},
+    {"no_crimes", Toggle::no_crimes},
     {"freeze_time", Toggle::freeze_time},
     {"freeze_weather", Toggle::freeze_weather}
 };
@@ -44,6 +47,12 @@ std::string_view ammo_name(SpecialAmmo ammo) noexcept;
 void read_ammo(std::string_view text, SpecialAmmo& ammo) noexcept;
 std::string_view style_name(DriveStyle style) noexcept;
 DriveStyle find_style(std::string_view name) noexcept;
+std::string_view unit_name(SpeedUnit unit) noexcept;
+void read_unit(std::string_view text, SpeedUnit& unit) noexcept;
+std::string_view dash_name(DashSpot spot) noexcept;
+void read_dash(std::string_view text, DashSpot& spot) noexcept;
+std::string_view camera_speed_name(CameraSpeed speed) noexcept;
+void read_camera_speed(std::string_view text, CameraSpeed& speed) noexcept;
 void read_run_speed(std::string_view text, std::uint16_t& speed) noexcept;
 
 template <typename Value, std::size_t Size>

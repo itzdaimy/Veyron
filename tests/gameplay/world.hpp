@@ -6,6 +6,7 @@
 #include <vise_story.hpp>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +31,14 @@ struct World {
     std::set<std::uint64_t> invincible, stamina, frozen, burst_proof, strong, dent_proof, rigid, shielded;
     std::set<std::uint64_t> faded, steady, unseen, unnoticed, fast_legs;
     int stances = 0;
+    struct Shot { vise::Vec3 at{}, rotation{}; float fov = 0; bool active = false; };
+    std::map<std::int32_t, Shot> cameras;
+    int cameras_made = 0;
+    bool filming = false, camera_draws = true;
+    std::uint32_t refused_camera = 0;
+    vise::Vec3 game_camera{8, 18, 32}, game_view{-0.2f, 0, 0.5f};
+    float mouse_x = 0, mouse_y = 0;
+    vise::Vec3 car_velocity{};
     int max_wanted = 5;
     int player_health = 60;
     float armor[6]{};
@@ -65,6 +74,10 @@ struct World {
     float lowest_fuel = 0, nitrous = 0, tank = 0;
     std::uint32_t boost_part = 0;
     bool parts_fit = true;
+    std::map<std::uint32_t, std::uint32_t> part_slots, on_car;
+    std::map<std::uint32_t, std::array<int, 3>> paints;
+    std::set<std::uint32_t> refused_parts;
+    int part_calls = 0;
     int headlights = 0;
     bool full_beam = false, left_indicator = false, right_indicator = false, siren = false, muted_siren = false;
     std::set<std::uint32_t> light_groups;
@@ -92,7 +105,15 @@ struct World {
     bool switching = false;
     bool waypoint = false;
     vise::Vec3 waypoint_at{};
-    std::optional<float> ground;
+    std::optional<float> ground, roof;
+    int game_time = 0;
+    std::uint32_t character = 0x072B3FF4;
+    float temper_score = -60;
+    int temper_condition = 0;
+    int cleaned = 0;
+    int cleared_points = 0;
+    bool fog_updated = false;
+    std::set<std::uint64_t> unpunished, unreported;
     std::optional<float> water;
     bool scene_loaded = false;
     bool scene_active = false;
@@ -440,6 +461,13 @@ struct World {
             tank = std::bit_cast<float>(static_cast<unsigned>(args[2]));
             return VISE_OK;
         case VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE:
+            if (const auto part = part_slots.find(static_cast<std::uint32_t>(args[2])); part != part_slots.end()) {
+                require(count == 4 && known && !args[3] && !on_car.contains(part->second), hash);
+                ++part_calls;
+                if (!refused_parts.contains(part->first))
+                    on_car[part->second] = part->first;
+                return VISE_OK;
+            }
             require(count == 4 && known && args[2] == 0x587B20F4 && !args[3] && !boost_part, hash);
             if (parts_fit)
                 boost_part = static_cast<std::uint32_t>(args[2]);
@@ -591,7 +619,63 @@ struct World {
         case ENTITY::GET_ENTITY_SPEED_VECTOR:
             require(count == 3 && entity == player && !args[2], hash);
             return vector(velocity);
+        case ENTITY::GET_ENTITY_VELOCITY:
+            require(count == 3 && known && entity != player && static_cast<std::int32_t>(args[2]) == -1, hash);
+            return vector(car_velocity);
+        case CAMERA::GET_GAMEPLAY_CAM_COORD:
+            require(!count, hash);
+            return vector(game_camera);
+        case CAMERA::GET_GAMEPLAY_CAM_ROT:
+            require(count == 1 && args[0] == 2, hash);
+            return vector(game_view);
+        case CAMERA::CREATE_CAMERA_WITH_PARAMS:
+            require(count == 8 && args[6] == 1 && args[7] == 2, hash);
+            if (args[0] == refused_camera)
+                return number(static_cast<std::uint64_t>(-1));
+            cameras[cameras_made] = {decode(1), decode(3), std::bit_cast<float>(static_cast<unsigned>(args[5]))};
+            return number(static_cast<std::uint64_t>(cameras_made++));
+        case CAMERA::DOES_CAM_EXIST:
+            require(count == 1, hash);
+            return number(cameras.contains(static_cast<std::int32_t>(args[0])));
+        case CAMERA::SET_CAM_ACTIVE:
+            require(count == 2 && cameras.contains(static_cast<std::int32_t>(args[0])), hash);
+            cameras[static_cast<std::int32_t>(args[0])].active = args[1] != 0;
+            return VISE_OK;
+        case CAMERA::DESTROY_CAM:
+            require(count == 2 && cameras.erase(static_cast<std::int32_t>(args[0])) == 1, hash);
+            return VISE_OK;
+        case CAMERA::RENDER_SCRIPT_CAMS:
+            require(count == 6, hash);
+            filming = args[0] != 0;
+            return VISE_OK;
+        case CAMERA::IS_CAM_RENDERING:
+            require(count == 1, hash);
+            return number(filming && camera_draws && cameras.contains(static_cast<std::int32_t>(args[0])));
+        case CAMERA::GET_FINAL_RENDERED_CAM_COORD:
+            require(!count, hash);
+            return vector(filming && camera_draws && !cameras.empty() ? cameras.begin()->second.at : game_camera);
+        case CAMERA::SET_CAM_COORD:
+            require(count == 4 && filming && cameras.contains(static_cast<std::int32_t>(args[0])), hash);
+            cameras[static_cast<std::int32_t>(args[0])].at = decode(1);
+            return VISE_OK;
+        case CAMERA::SET_CAM_ROT:
+            require(count == 5 && filming && args[3] == 2, hash);
+            cameras[static_cast<std::int32_t>(args[0])].rotation = decode(1);
+            return VISE_OK;
+        case CAMERA::SET_CAM_FOV:
+            require(count == 2 && filming, hash);
+            cameras[static_cast<std::int32_t>(args[0])].fov = std::bit_cast<float>(static_cast<unsigned>(args[1]));
+            return VISE_OK;
+        case PAD::GET_CONTROL_UNBOUND_NORMAL:
+        case PAD::GET_CONTROL_NORMAL:
+            require(count == 2 && !args[0] && filming, hash);
+            return number(real(args[1] == vise::game::joaat32("INPUT_LOOK_LR") ? mouse_x : mouse_y));
         case ENTITY::SET_ENTITY_VELOCITY:
+            if (count == 4 && known && entity != player) {
+                require(!frozen.contains(entity.lo), hash);
+                car_velocity = decode(2);
+                return VISE_OK;
+            }
             require(count == 4 && entity == player, hash);
             velocity = decode(2);
             ++boosts;
@@ -702,10 +786,68 @@ struct World {
             scene_active = false;
             return VISE_OK;
         case MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD:
-            require(count == 4 && args[2] && decode(0).z == 1000.f, hash);
-            if (ground)
-                *reinterpret_cast<float*>(args[2]) = *ground;
-            return number(ground.has_value());
+            require(count == 4 && args[2], hash);
+            if (const auto floor = roof && decode(0).z > *roof ? roof : ground; floor && decode(0).z > *floor) {
+                *reinterpret_cast<float*>(args[2]) = *floor;
+                return number(1);
+            }
+            return number(0);
+        case MISC::GET_GAME_TIMER:
+            require(!count, hash);
+            return number(static_cast<std::uint64_t>(game_time));
+        case MAP::SET_MINIMAP_FOW_REVEAL_COORDINATE:
+            require(count == 3 && args[2] == 0x36548962 && std::abs(decode(0).x) <= 10500, hash);
+            ++cleared_points;
+            return VISE_OK;
+        case MAP::_SET_MINIMAP_FOW_SHOULD_UPDATE:
+            require(count == 2 && args[0] == 1 && args[1] == 0x36548962, hash);
+            fog_updated = true;
+            return VISE_OK;
+        case MAP::_IS_LOCATION_REVEALED_IN_FOW_AREA:
+            require(count == 3 && args[2] == 0x36548962, hash);
+            return number(fog_updated);
+        case LAW::_SET_WANTED_ACTION_IGNORED_FOR_PED:
+            require(count == 3 && known, hash);
+            mark(unpunished, args[2] != 0);
+            return VISE_OK;
+        case LAW::_SUPPRESS_WITNESS_REPORTS_FOR_PED:
+            require(count == 3 && known, hash);
+            mark(unreported, args[2] != 0);
+            return VISE_OK;
+        case LAW::_CLEAR_CRIME_RECORD_FOR_PED:
+            require(count == 3 && entity == player && args[2] == 1 && !cleaned, hash);
+            ++cleaned;
+            return VISE_OK;
+        case LAW::_ABSOLVE_PED_CRIMES:
+        case LAW::_ABSOLVE_PED_RECOGNITION:
+            require(count == 5 && entity == player && !args[2] && !args[3] && !args[4] && cleaned, hash);
+            ++cleaned;
+            return VISE_OK;
+        case LAW::_ABSOLVE_PED_FROM_WITNESSES:
+            require(count == 4 && entity == player && !args[2] && args[3] == 1 && cleaned == 2, hash);
+            ++cleaned;
+            return VISE_OK;
+        case PLAYER::_GET_PLAYER_CHARACTER_HASH:
+            require(count == 1 && !args[0], hash);
+            return number(character);
+        case PLAYER::_GET_STORY_CHARACTER_TEMPERAMENT_VALUE:
+            require(count == 1 && (args[0] == 0x257E5BAC || args[0] == 0x2FE5AF54), hash);
+            return number(real(temper_score));
+        case PLAYER::_GET_STORY_CHARACTER_TEMPERAMENT_LEVEL:
+            require(count == 1 && (args[0] == 0x257E5BAC || args[0] == 0x2FE5AF54), hash);
+            return number(temper_score > -11 ? 7 : temper_score > -41 ? 5 : temper_score > -71 ? 4 : 2);
+        case PLAYER::_GET_STORY_CHARACTER_TEMPERAMENT_CONDITION:
+            require(count == 1 && (args[0] == 0x257E5BAC || args[0] == 0x2FE5AF54), hash);
+            return number(static_cast<std::uint64_t>(temper_condition));
+        case PLAYER::_SET_STORY_CHARACTER_TEMPERAMENT_CONDITION:
+            require(count == 2 && !args[1], hash);
+            temper_condition = 0;
+            return VISE_OK;
+        case PLAYER::_SET_STORY_CHARACTER_TEMPERAMENT_VALUE:
+            require(count == 2 && !temper_condition, hash);
+            if (apply)
+                temper_score = std::bit_cast<float>(static_cast<unsigned>(args[1]));
+            return VISE_OK;
         case WATER::GET_WATER_HEIGHT_NO_WAVES:
             require(count == 3 && args[2], hash);
             if (water)
@@ -750,7 +892,25 @@ struct World {
         case VEHICLE::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE:
             require(count == 3 && known && (args[2] == 0x8C570222 || args[2] == 0xCF237743), hash);
             return number(args[2] == 0xCF237743 ? boost_part : tracker);
+        case VEHICLE::_GET_VEHICLE_MOD_ITEM_SLOT:
+            require(count == 1 && part_slots.contains(static_cast<std::uint32_t>(args[0])), hash);
+            return number(part_slots.at(static_cast<std::uint32_t>(args[0])));
+        case VEHICLE::_GET_PURCHASABLE_PAINT_RGB: {
+            require(count == 4 && args[1] && args[2] && args[3], hash);
+            const auto paint = paints.find(static_cast<std::uint32_t>(args[0]));
+            if (paint == paints.end())
+                return number(0);
+            for (std::size_t i = 0; i < 3; ++i)
+                *reinterpret_cast<std::int32_t*>(args[i + 1]) = paint->second[i];
+            return number(1);
+        }
         case VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE:
+            if (const auto part = part_slots.find(static_cast<std::uint32_t>(args[2])); part != part_slots.end()) {
+                require(count == 3 && known && on_car.contains(part->second) && on_car[part->second] == part->first, hash);
+                ++part_calls;
+                on_car.erase(part->second);
+                return VISE_OK;
+            }
             require(count == 3 && known && args[2] && (args[2] == tracker || args[2] == boost_part), hash);
             (args[2] == tracker ? tracker : boost_part) = 0;
             return VISE_OK;

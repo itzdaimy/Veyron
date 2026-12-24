@@ -1,5 +1,6 @@
 #include "tools.hpp"
 #include "game/memory/image.hpp"
+#include "law/record/record.hpp"
 #include "natives.hpp"
 #include "player/health.hpp"
 #include "player/player.hpp"
@@ -112,6 +113,7 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::set_time: return set_time(game, choice);
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);
     case Tool::location: return travel.to_landmark(host, ped, choice, now);
+    case Tool::place: return travel.to_place(host, ped, choice, now);
     case Tool::undo_teleport: return travel.undo(host, ped, now);
     case Tool::to_my_car: return go_to_car(host, ped, now);
     case Tool::bring_car: return car.bring(host, ped, now);
@@ -123,9 +125,20 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::set_weather: return weather.begin(host, choice, now);
     case Tool::set_dirt: return set_dirt(game, ped, choice);
     case Tool::random_plate: return randomize_plate(game, ped);
+    case Tool::clean_record: return clean_record(game, ped);
+    case Tool::set_temper: return set_temper(game, static_cast<Temper>(choice));
     default: break;
     }
     return ToolResult::unavailable;
+}
+
+ToolResult Gameplay::land_below(vise::Host host, vise::Vec3 position, std::uint64_t now) noexcept
+{
+    if (pending())
+        return ToolResult::checking;
+    NativeHandle ped;
+    const auto result = check_player(host, ped);
+    return result == ToolResult::none ? travel.to_ground_below(host, ped, position, now) : result;
 }
 
 ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept

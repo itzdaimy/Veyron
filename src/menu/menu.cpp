@@ -9,6 +9,23 @@
 
 namespace veyron {
 
+static int turn(int value, int step, std::size_t size) noexcept
+{
+    const int count = static_cast<int>(size);
+    return (value + count + step) % count;
+}
+
+static int slide(int value, int step, int minimum, int maximum, bool cycle) noexcept
+{
+    const int next = value + step;
+    return cycle && next > maximum ? minimum : std::clamp(next, minimum, maximum);
+}
+
+static bool acts_while_sliding(Tool tool) noexcept
+{
+    return tool == Tool::set_dirt || tool == Tool::set_paint || tool == Tool::set_stance;
+}
+
 int Menu::rows() const noexcept
 {
     return pages::view(*this, page()).rows;
@@ -60,6 +77,15 @@ void Menu::opened() noexcept
     open_update();
 }
 
+void Menu::open_camera(ToolResult news) noexcept
+{
+    home();
+    while (selected().target.kind != PageKind::camera && row() + 1 < rows())
+        navigator.select(row() + 1, rows());
+    navigator.open({PageKind::camera});
+    result = news;
+}
+
 void Menu::open_update() noexcept
 {
     if (navigator.open({PageKind::update}))
@@ -73,6 +99,13 @@ static ToolResult update_result(update::Problem problem) noexcept
     case update::Problem::failed: return ToolResult::update_failed;
     default: return ToolResult::none;
     }
+}
+
+void Menu::set_here(places::Spot spot) noexcept
+{
+    here = spot;
+    if (page().kind == PageKind::place_list && !place_list.sorted)
+        places::fill(place_list, static_cast<places::Kind>(page().argument), here);
 }
 
 void Menu::set_update(const update::Status& status) noexcept
@@ -107,6 +140,31 @@ void Menu::set_profiles(const ProfileList& list, ToolResult outcome, int saved) 
         navigator.select(saved >= 0 ? first_profile_row + saved : row(), rows());
 }
 
+void Menu::set_garage(const GarageList& list, ToolResult outcome, int chosen) noexcept
+{
+    garage = list;
+    result = outcome;
+    const bool finished = outcome == ToolResult::car_renamed || outcome == ToolResult::car_deleted;
+    if (page().kind == PageKind::car_name && (finished || outcome == ToolResult::none))
+        navigator.back();
+    if (page().kind == PageKind::saved_car && finished)
+        navigator.back();
+    if (page().kind == PageKind::garage)
+        navigator.select(chosen >= 0 ? first_car_row + chosen : row(), rows());
+}
+
+void Menu::set_shelf(const PartShelf& found, bool opened) noexcept
+{
+    shelf = found;
+    int chosen = row();
+    if (opened && page().kind == PageKind::part_slot) {
+        const auto choices = shelf.choices.view();
+        const auto on = std::find(choices.begin(), choices.end(), shelf.fitted);
+        chosen = on == choices.end() ? 0 : 1 + static_cast<int>(on - choices.begin());
+    }
+    navigator.select(chosen, rows());
+}
+
 Command Menu::handle(Action action) noexcept
 {
     const auto current = selected();
@@ -129,8 +187,8 @@ Command Menu::handle(Action action) noexcept
         return {};
     case Action::left:
     case Action::right:
-        if (current.tool == Tool::set_dirt)
-            return change_dirt(action == Action::left ? -1 : 1, false);
+        if (acts_while_sliding(current.tool))
+            return change_car(current, action == Action::left ? -1 : 1, false);
         adjust(current, action == Action::left ? -1 : 1, false);
         return {};
     case Action::pin:
@@ -164,6 +222,10 @@ Command Menu::choose(const Row& row) noexcept
             preferences.photos = !preferences.photos;
         else if (row.setting == Setting::updates)
             preferences.updates = !preferences.updates;
+        else if (row.setting == Setting::speedometer)
+            preferences.speedometer.shown = !preferences.speedometer.shown;
+        else if (row.setting == Setting::freeze_world)
+            freeze_world = !freeze_world;
         return {};
     default:
         break;
@@ -172,11 +234,15 @@ Command Menu::choose(const Row& row) noexcept
         return choose_update(row);
     if (row.profile != ProfileAction::none)
         return choose_profile(row.profile);
+    if (row.garage != GarageAction::none)
+        return choose_car(row.garage);
     if (row.setting == Setting::reset) {
         auto kept = Preferences{};
         apply(kept, setup_of(preferences));
         kept.loadouts = preferences.loadouts;
         kept.plate = preferences.plate;
+        kept.speedometer = preferences.speedometer;
+        kept.camera = preferences.camera;
         kept.favorites = preferences.favorites;
         kept.recent = preferences.recent;
         preferences = kept;
@@ -195,10 +261,22 @@ static void fill(TextInput& input, std::string_view text) noexcept
     input.length = static_cast<std::uint8_t>(text.copy(input.text.data(), input.text.size() - 1));
 }
 
+ToolResult Menu::blocked(PageKind target) const noexcept
+{
+    switch (target) {
+    case PageKind::plate_text: return plate_problem;
+    case PageKind::paint:
+    case PageKind::mix:
+    case PageKind::parts: return parts_problem;
+    case PageKind::stance: return stance_problem;
+    default: return ToolResult::none;
+    }
+}
+
 Command Menu::open(PageId target) noexcept
 {
-    if (target.kind == PageKind::plate_text && plate_problem != ToolResult::none) {
-        result = plate_problem;
+    if (const auto problem = blocked(target.kind); problem != ToolResult::none) {
+        result = problem;
         return {};
     }
     const bool typed = takes_text(target.kind);
@@ -207,7 +285,8 @@ Command Menu::open(PageId target) noexcept
             profile_name = {};
             return choose_profile(ProfileAction::save_new);
         }
-        result = target.kind == PageKind::plate_text ? ToolResult::typing_needs_keyboard : ToolResult::needs_keyboard;
+        const bool search_page = target.kind != PageKind::plate_text && target.kind != PageKind::car_name;
+        result = search_page ? ToolResult::needs_keyboard : ToolResult::typing_needs_keyboard;
         return {};
     }
     result = ToolResult::none;
@@ -217,10 +296,18 @@ Command Menu::open(PageId target) noexcept
     }
     if (!navigator.open(target))
         return {};
-    if (target.kind == PageKind::profile_name)
+    if (target.kind == PageKind::place_list)
+        places::fill(place_list, static_cast<places::Kind>(target.argument), here);
+    else if (target.kind == PageKind::police)
+        picked_temper = Temper::unknown;
+    else if (target.kind == PageKind::profile_name)
         profile_name = {};
     else if (target.kind == PageKind::plate_text)
         fill(plate_input, preferences.plate.view());
+    else if (target.kind == PageKind::car_name)
+        fill(car_name, garage.at(target.argument) ? garage.at(target.argument)->name() : std::string_view{});
+    else if (target.kind == PageKind::garage)
+        return choose_car(GarageAction::refresh);
     else if (typed)
         refresh_search();
     return target.kind == PageKind::profiles ? choose_profile(ProfileAction::refresh) : Command{};
@@ -246,6 +333,28 @@ Command Menu::choose_profile(ProfileAction action) noexcept
     return command;
 }
 
+Command Menu::choose_car(GarageAction action) noexcept
+{
+    if (action == GarageAction::remove && result != ToolResult::confirm_delete) {
+        result = ToolResult::confirm_delete;
+        return {};
+    }
+    Command command{Command::Kind::garage};
+    command.garage = action;
+    command.choice = page().kind == PageKind::garage ? -1 : page().argument;
+    return command;
+}
+
+Command Menu::change_car(const Row& row, int step, bool cycle) noexcept
+{
+    result = ToolResult::none;
+    if (row.tool == Tool::set_paint)
+        return change_paint(row.paint, step, cycle);
+    if (row.tool == Tool::set_stance)
+        return change_stance(row.stance, step, cycle);
+    return change_dirt(step, cycle);
+}
+
 Command Menu::change_dirt(int step, bool cycle) noexcept
 {
     Command command{Command::Kind::tool, Tool::set_dirt};
@@ -255,6 +364,43 @@ Command Menu::change_dirt(int step, bool cycle) noexcept
         command.choice = dirt;
     }
     return command;
+}
+
+Command Menu::change_paint(PaintControl control, int step, bool cycle) noexcept
+{
+    const bool mixing = control >= PaintControl::red;
+    const auto layer = mixing ? std::size_t{paint.layer}
+                              : static_cast<std::size_t>(control) - static_cast<std::size_t>(PaintControl::primary);
+    auto& color = paint.car.colors[layer];
+    if (mixing) {
+        auto& channel = control == PaintControl::red ? color.red : control == PaintControl::green ? color.green : color.blue;
+        channel = static_cast<std::uint8_t>(slide(channel, 5 * step, 0, 255, cycle));
+    } else {
+        const int named = find_color(color);
+        const int next = !paint.car.known[layer] ? 0 : named < 0 ? closest_color(color)
+                                                                 : turn(named, step, named_colors.size());
+        color = named_colors[static_cast<std::size_t>(next)].color;
+    }
+    paint.car.known[layer] = true;
+    Command command{Command::Kind::tool, Tool::set_paint};
+    command.choice = static_cast<int>(layer);
+    return command;
+}
+
+Command Menu::change_stance(StancePart part, int step, bool cycle) noexcept
+{
+    if (part == StancePart::preset) {
+        const auto current = std::find_if(stance_presets.begin(), stance_presets.end(),
+                                          [&](const StancePreset& preset) { return preset.stance == stance; });
+        const int next = current == stance_presets.end()
+                             ? 0 : turn(static_cast<int>(current - stance_presets.begin()), step, stance_presets.size());
+        stance = stance_presets[static_cast<std::size_t>(next)].stance;
+    } else if (part != StancePart::none) {
+        const auto range = range_of(part);
+        auto& value = stance.*member_of(part);
+        value = static_cast<std::int16_t>(slide(value, range.step * step, range.lowest, range.highest, cycle));
+    }
+    return {Command::Kind::tool, Tool::set_stance};
 }
 
 void Menu::switch_option(SpawnOption option) noexcept
@@ -296,6 +442,24 @@ Command Menu::choose_tool(const Row& row) noexcept
     case Tool::location:
         command.choice = location;
         break;
+    case Tool::place:
+        command.choice = row.place;
+        break;
+    case Tool::reveal_map:
+        if (result == ToolResult::revealing_map)
+            return {};
+        if (result != ToolResult::confirm_reveal) {
+            result = ToolResult::confirm_reveal;
+            return {};
+        }
+        break;
+    case Tool::set_temper:
+        if (temper() == Temper::unknown) {
+            result = ToolResult::story_character_only;
+            return {};
+        }
+        command.choice = static_cast<int>(temper());
+        break;
     case Tool::set_wanted:
         if (enabled(Toggle::never_wanted)) {
             result = ToolResult::wanted_blocked;
@@ -313,7 +477,13 @@ Command Menu::choose_tool(const Row& row) noexcept
         command.weapon = row.weapon;
         break;
     case Tool::set_dirt:
-        return change_dirt(1, true);
+    case Tool::set_paint:
+    case Tool::set_stance:
+        return change_car(row, 1, true);
+    case Tool::fit_part:
+        command.slot = row.slot;
+        command.part = row.part;
+        break;
     case Tool::set_plate:
         return save_plate();
     case Tool::switch_light:
@@ -338,18 +508,6 @@ Command Menu::choose_tool(const Row& row) noexcept
     return command;
 }
 
-static int turn(int value, int step, std::size_t size) noexcept
-{
-    const int count = static_cast<int>(size);
-    return (value + count + step) % count;
-}
-
-static int slide(int value, int step, int minimum, int maximum, bool cycle) noexcept
-{
-    const int next = value + step;
-    return cycle && next > maximum ? minimum : std::clamp(next, minimum, maximum);
-}
-
 template <typename Value, std::size_t Size>
 static Value next_level(const std::array<Value, Size>& levels, Value current, int step, bool cycle) noexcept
 {
@@ -370,6 +528,10 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
         result = ToolResult::none;
     } else if (row.tool == Tool::set_wanted) {
         stars = static_cast<std::uint8_t>(1 + turn(stars - 1, step, 6));
+        result = ToolResult::none;
+    } else if (row.tool == Tool::set_temper) {
+        if (temper() != Temper::unknown)
+            picked_temper = static_cast<Temper>(turn(static_cast<int>(temper()), step, temper_names.size()));
         result = ToolResult::none;
     } else if (row.setting == Setting::scale) {
         preferences.scale = static_cast<std::uint8_t>(slide(preferences.scale, 5 * step, 80, 125, cycle));
@@ -398,6 +560,22 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
         preferences.drive.style = next_level(drive_styles, preferences.drive.style, step, cycle);
     } else if (row.setting == Setting::drive_speed) {
         preferences.drive.speed = next_level(drive_speeds, preferences.drive.speed, step, cycle);
+    } else if (row.setting == Setting::speed_unit) {
+        auto& unit = preferences.speedometer.unit;
+        unit = static_cast<SpeedUnit>(turn(static_cast<int>(unit), step, unit_names.size()));
+    } else if (row.setting == Setting::dash_spot) {
+        auto& spot = preferences.speedometer.spot;
+        spot = static_cast<DashSpot>(turn(static_cast<int>(spot), step, dash_spot_names.size()));
+    } else if (row.setting == Setting::camera_speed) {
+        const int speed = slide(static_cast<int>(preferences.camera.speed), step, 0,
+                                static_cast<int>(camera_speed_names.size()) - 1, cycle);
+        preferences.camera.speed = static_cast<CameraSpeed>(speed);
+    } else if (row.setting == Setting::camera_fov) {
+        preferences.camera.fov = static_cast<std::uint8_t>(
+            slide(preferences.camera.fov, 5 * step, narrowest_fov, widest_fov, cycle));
+    } else if (row.setting == Setting::mix_layer) {
+        paint.layer = static_cast<std::uint8_t>(turn(paint.layer, step, layer_names.size()));
+        result = ToolResult::none;
     } else if (row.setting == Setting::loadout) {
         loadout = static_cast<std::uint8_t>(turn(loadout, step, loadout_choices));
         result = ToolResult::none;
@@ -408,7 +586,8 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
     } else if (row.setting == Setting::amount) {
         amount = static_cast<std::uint8_t>(turn(amount, step, money::amounts.size()));
         result = ToolResult::none;
-    } else if (car_list() || page().kind == PageKind::animation_list || (typing() && row.kind != RowKind::field)) {
+    } else if (car_list() || page().kind == PageKind::animation_list ||
+               page().kind == PageKind::place_list || page().kind == PageKind::part_slot || (typing() && row.kind != RowKind::field)) {
         result = ToolResult::none;
         navigator.move(step * Navigator::window, rows(), false);
     }
@@ -479,10 +658,13 @@ void Menu::type(char letter) noexcept
 void Menu::refresh_search() noexcept
 {
     if (page().kind == PageKind::menu_search)
-        menu_search.count = static_cast<std::uint8_t>(finder::search(menu_search.query(), menu_search.results));
+        menu_search.count = static_cast<std::uint8_t>(finder::search(menu_search.query(), here, menu_search.results));
     else if (page().kind == PageKind::animation_search)
         animation_search.count = static_cast<std::uint8_t>(
             animations::search(animation_search.query(), animation_search.results));
+    else if (page().kind == PageKind::place_search)
+        place_search.count = static_cast<std::uint8_t>(
+            places::search(place_search.query(), here, place_search.results));
     else if (page().kind == PageKind::search)
         search.count = static_cast<std::uint8_t>(catalog::search(search.query(), search.results));
     result = ToolResult::none;

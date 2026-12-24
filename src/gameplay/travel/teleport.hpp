@@ -12,6 +12,9 @@ class Teleport {
 public:
     ToolResult to_waypoint(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
     ToolResult to_landmark(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
+    ToolResult to_place(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
+    ToolResult to_ground_below(vise::Host host, vise::NativeHandle ped, vise::Vec3 position,
+                               std::uint64_t now) noexcept;
     ToolResult to_spot(vise::Host host, vise::NativeHandle ped, vise::Vec3 position, float heading,
                        std::uint64_t now) noexcept;
     ToolResult undo(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
@@ -27,23 +30,30 @@ private:
         float heading = 0;
     };
 
-    ToolResult start(vise::Host host, vise::NativeHandle ped, vise::Vec3 destination,
-                     std::optional<float> fallback_z, std::optional<float> heading, bool find_ground,
-                     std::uint64_t now) noexcept;
-    std::optional<float> landing(vise::game::NativeInvoker game, std::uint64_t elapsed) const noexcept;
+    struct Goal {
+        vise::Vec3 position;
+        std::optional<float> known_z;
+        std::optional<float> heading;
+        bool find_ground = true;
+        float deepest = -200.f;
+        bool search_up = false;
+    };
+
+    ToolResult start(vise::Host host, vise::NativeHandle ped, const Goal& destination, std::uint64_t now) noexcept;
+    std::optional<float> floor(vise::game::NativeInvoker game, bool settled) const noexcept;
+    std::optional<float> landing(vise::game::NativeInvoker game, std::uint64_t elapsed) noexcept;
     void finish(vise::Host host) noexcept;
 
     vise::NativeHandle target{};
     bool in_vehicle = false;
-    bool ground = true;
     bool placed = false;
-    vise::Vec3 goal{};
-    std::optional<float> fallback;
+    Goal goal{};
     float facing = 0;
     Spot origin{};
     std::optional<Spot> back;
     std::uint64_t started = 0;
     std::uint64_t placed_at = 0;
+    std::optional<std::uint64_t> loaded_after;
     unsigned percent = 0;
 };
 

@@ -3,10 +3,15 @@
 #include "model/command.hpp"
 #include "model/navigator.hpp"
 #include "model/row.hpp"
+#include "gameplay/law/record/temper.hpp"
+#include "gameplay/travel/places/nearest.hpp"
 #include "gameplay/vehicle/catalog/search.hpp"
 #include "gameplay/vehicle/customize/appearance.hpp"
 #include "gameplay/vehicle/customize/lights.hpp"
+#include "gameplay/vehicle/customize/paint/painter.hpp"
+#include "gameplay/vehicle/customize/workshop/shelf.hpp"
 #include "input/navigation.hpp"
+#include "settings/garage/list.hpp"
 #include "settings/profiles/profile.hpp"
 #include "update/status.hpp"
 
@@ -19,6 +24,7 @@ namespace veyron {
 inline constexpr char erase_only = '\x7f';
 
 inline constexpr int first_profile_row = 4;
+inline constexpr int first_car_row = 1;
 
 struct TextInput {
     std::array<char, catalog::max_query + 1> text{};
@@ -26,11 +32,16 @@ struct TextInput {
 
     std::string_view query() const noexcept { return {text.data(), length}; }
 };
-static_assert(longest_profile_name <= catalog::max_query);
+static_assert(longest_name <= catalog::max_query);
 
 struct Search : TextInput {
     std::array<std::uint16_t, catalog::max_results> results{};
     std::uint8_t count = 0;
+};
+
+struct PaintJob {
+    CarColors car;
+    std::uint8_t layer = 0;
 };
 
 struct Menu {
@@ -55,14 +66,28 @@ struct Menu {
     std::uint8_t arrived = 0;
     std::uint8_t expected = 0;
     bool driving = false;
+    bool filming = false;
+    bool freeze_world = false;
     LightSet lights = 0;
     std::uint8_t dirt = unknown_dirt;
+    Temper current_temper = Temper::unknown;
+    Temper picked_temper = Temper::unknown;
+    std::optional<places::Spot> here;
+    places::List place_list;
     Search search;
     Search animation_search;
     Search menu_search;
+    Search place_search;
     TextInput profile_name;
     TextInput plate_input;
+    TextInput car_name;
     ToolResult plate_problem = ToolResult::none;
+    ToolResult parts_problem = ToolResult::none;
+    ToolResult stance_problem = ToolResult::none;
+    PaintJob paint;
+    PartShelf shelf;
+    Stance stance;
+    GarageList garage;
     ProfileList profiles;
     update::Status update;
     bool update_offered = false;
@@ -77,6 +102,7 @@ struct Menu {
     std::string_view query() const noexcept { return input(*this).query(); }
     PageId source() const noexcept;
     bool car_list() const noexcept;
+    Temper temper() const noexcept { return picked_temper == Temper::unknown ? current_temper : picked_temper; }
     bool enabled(Toggle toggle) const noexcept { return (preferences.toggles & bit(toggle)) != 0; }
     bool downloading() const noexcept
     {
@@ -85,8 +111,12 @@ struct Menu {
 
     void home() noexcept;
     void opened() noexcept;
+    void open_camera(ToolResult news) noexcept;
+    void set_here(places::Spot spot) noexcept;
     void set_update(const update::Status& status) noexcept;
     void set_profiles(const ProfileList& list, ToolResult outcome, int saved) noexcept;
+    void set_garage(const GarageList& list, ToolResult outcome, int chosen) noexcept;
+    void set_shelf(const PartShelf& found, bool opened) noexcept;
     Command handle(Action action) noexcept;
     void type(char letter) noexcept;
 
@@ -94,7 +124,8 @@ private:
     static bool takes_text(PageKind kind) noexcept
     {
         return kind == PageKind::search || kind == PageKind::animation_search || kind == PageKind::menu_search ||
-               kind == PageKind::profile_name || kind == PageKind::plate_text;
+               kind == PageKind::place_search || kind == PageKind::profile_name || kind == PageKind::plate_text ||
+               kind == PageKind::car_name;
     }
     template <typename Self>
     static auto& input(Self& menu) noexcept
@@ -103,18 +134,25 @@ private:
         switch (menu.page().kind) {
         case PageKind::animation_search: return static_cast<Input&>(menu.animation_search);
         case PageKind::menu_search: return static_cast<Input&>(menu.menu_search);
+        case PageKind::place_search: return static_cast<Input&>(menu.place_search);
         case PageKind::profile_name: return static_cast<Input&>(menu.profile_name);
         case PageKind::plate_text: return static_cast<Input&>(menu.plate_input);
+        case PageKind::car_name: return static_cast<Input&>(menu.car_name);
         default: return static_cast<Input&>(menu.search);
         }
     }
     Command open(PageId target) noexcept;
+    ToolResult blocked(PageKind target) const noexcept;
     Command choose_profile(ProfileAction action) noexcept;
+    Command choose_car(GarageAction action) noexcept;
     Command choose(const Row& row) noexcept;
     void adjust(const Row& row, int step, bool cycle) noexcept;
     void pin(const Row& entry) noexcept;
     Command choose_tool(const Row& row) noexcept;
+    Command change_car(const Row& row, int step, bool cycle) noexcept;
     Command change_dirt(int step, bool cycle) noexcept;
+    Command change_paint(PaintControl control, int step, bool cycle) noexcept;
+    Command change_stance(StancePart part, int step, bool cycle) noexcept;
     Command save_plate() noexcept;
     void switch_option(SpawnOption option) noexcept;
     Command choose_update(const Row& row) noexcept;

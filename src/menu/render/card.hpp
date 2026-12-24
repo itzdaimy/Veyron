@@ -2,6 +2,7 @@
 
 #include "drawing.hpp"
 #include "gameplay/vehicle/catalog/vehicles.hpp"
+#include "gameplay/vehicle/customize/paint/painter.hpp"
 #include "preview/canvas.hpp"
 
 namespace veyron::ui {
@@ -12,6 +13,7 @@ inline constexpr float card_line = 2;
 inline constexpr float card_photo = width / 2;
 inline constexpr float card_height = card_header + card_line + card_photo;
 
+void color_card(const Drawing& d, const CarColors& paint, float alpha) noexcept;
 void car_card(const Drawing& d, const catalog::Vehicle& car, const preview::Photo& photo, float alpha) noexcept;
 
 }

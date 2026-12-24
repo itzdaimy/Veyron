@@ -1,11 +1,13 @@
 #pragma once
 
 #include "game/plate/text.hpp"
+#include "gameplay/camera/options.hpp"
 #include "gameplay/player/movement/run_speed.hpp"
 #include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/autopilot/options.hpp"
 #include "gameplay/vehicle/garage/garage.hpp"
 #include "gameplay/vehicle/spawn/options.hpp"
+#include "gameplay/vehicle/speed/options.hpp"
 #include "gameplay/vehicle/tuning/options.hpp"
 #include "gameplay/weapons/loadout/loadout.hpp"
 #include "gameplay/weapons/options.hpp"
@@ -22,6 +24,8 @@ struct Preferences {
     bool remember_toggles = true;
     bool photos = true;
     bool updates = true;
+    SpeedometerOptions speedometer;
+    CameraOptions camera;
     update::Version skip_update{};
     ToggleSet toggles = 0;
     std::uint16_t run_speed = run_speed::normal;

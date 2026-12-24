@@ -8,8 +8,8 @@ namespace veyron::ui {
 
 static bool teleporting(Tool tool) noexcept
 {
-    return tool == Tool::waypoint || tool == Tool::location || tool == Tool::undo_teleport ||
-           tool == Tool::to_my_car;
+    return tool == Tool::waypoint || tool == Tool::place || tool == Tool::location || tool == Tool::undo_teleport ||
+           tool == Tool::to_my_car || tool == Tool::to_camera;
 }
 
 static std::string_view waiting_for(Tool tool) noexcept
@@ -63,6 +63,18 @@ static bool success(ToolResult result) noexcept
     case ToolResult::folder_opened:
     case ToolResult::update_installed:
     case ToolResult::link_copied:
+    case ToolResult::record_cleaned:
+    case ToolResult::temper_set:
+    case ToolResult::part_fitted:
+    case ToolResult::fully_upgraded:
+    case ToolResult::stock_again:
+    case ToolResult::paint_restored:
+    case ToolResult::car_saved:
+    case ToolResult::car_ready:
+    case ToolResult::car_renamed:
+    case ToolResult::car_deleted:
+    case ToolResult::camera_stopped:
+    case ToolResult::map_revealed:
         return true;
     default:
         return false;
@@ -198,6 +210,47 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::update_cancelled: return "Download cancelled";
     case ToolResult::update_failed: return menu.update.error.data();
     case ToolResult::link_copied: return "Link copied. Paste it in your browser.";
+    case ToolResult::record_cleaned: return "Your record is clean";
+    case ToolResult::temper_set: return "Criminal profile set";
+    case ToolResult::story_character_only: return "Play as Jason or Lucia first";
+    case ToolResult::fitting: return "Fitting parts";
+    case ToolResult::still_fitting: return "Still fitting the last parts";
+    case ToolResult::part_fitted: return "It's on";
+    case ToolResult::part_refused: return "This car didn't take that part";
+    case ToolResult::some_parts:
+        return written(buffer, std::snprintf(buffer, size, "%d of %d parts are on", menu.arrived, menu.expected), size);
+    case ToolResult::fully_upgraded: return "Fully upgraded";
+    case ToolResult::no_upgrades: return "This car has no upgrades";
+    case ToolResult::stock_again: return "Back to stock";
+    case ToolResult::nothing_changed: return "Nothing to put back";
+    case ToolResult::reading_paints: return "Reading paints";
+    case ToolResult::paint_refused: return "This car didn't take that paint";
+    case ToolResult::paint_restored: return "Original paint is back";
+    case ToolResult::paints_unreadable: return "Couldn't read the game's paints";
+    case ToolResult::no_third_color: return "This car has no third color";
+    case ToolResult::parts_off: return "Paint and parts are off this session";
+    case ToolResult::needs_four_wheels: return "Needs four wheels";
+    case ToolResult::stance_lowered: return "The game is lowering this car already";
+    case ToolResult::stance_refused: return "Couldn't change these wheels";
+    case ToolResult::stance_off: return "Stance is off this session";
+    case ToolResult::car_saved: return "Car saved";
+    case ToolResult::cars_full: return "You can keep up to 50 cars";
+    case ToolResult::car_ready:
+        if (menu.expected)
+            return written(buffer, std::snprintf(buffer, size, "Ready, %d of %d parts are on", menu.arrived,
+                                                 menu.expected), size);
+        return "Ready";
+    case ToolResult::car_renamed: return "Renamed";
+    case ToolResult::car_deleted: return "Car deleted";
+    case ToolResult::car_failed: return "Couldn't change the car file";
+    case ToolResult::wrong_model: return "Get in the same model first";
+    case ToolResult::cant_save: return "This vehicle can't be saved";
+    case ToolResult::camera_stopped: return "Camera stopped";
+    case ToolResult::camera_refused: return "The game didn't start the camera";
+    case ToolResult::no_camera: return "Start the free camera first";
+    case ToolResult::confirm_reveal: return "Can't be undone. Press again.";
+    case ToolResult::revealing_map: return "Clearing the fog";
+    case ToolResult::map_revealed: return "Map revealed";
     case ToolResult::none: return row.note;
     }
     return {};
@@ -208,7 +261,9 @@ void tool_note(const Drawing& d, const Menu& menu, const Row& row, float y) noex
     char buffer[64];
     const auto text = message(menu, row, buffer, sizeof(buffer));
     const bool waiting = menu.result == ToolResult::checking || menu.result == ToolResult::spawning ||
-                         menu.result == ToolResult::fetching || menu.result == ToolResult::downloading;
+                         menu.result == ToolResult::fetching || menu.result == ToolResult::downloading ||
+                         menu.result == ToolResult::fitting || menu.result == ToolResult::reading_paints ||
+                         menu.result == ToolResult::revealing_map;
     if (menu.result == ToolResult::none || waiting) {
         d.text(text, 22, y, 16, muted, VISE_TEXT_ALIGN_LEFT, Face::body);
         if (waiting) {

@@ -9,8 +9,8 @@ namespace veyron {
 
 struct Level {
     PageId page{};
-    std::uint8_t row = 0;
-    std::uint8_t first = 0;
+    std::uint16_t row = 0;
+    std::uint16_t first = 0;
 };
 
 class Navigator {

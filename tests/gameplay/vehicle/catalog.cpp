@@ -168,6 +168,7 @@ void test_preferences()
 
 namespace veyron {
 std::filesystem::path settings_path() { return settings; }
+bool uses_miles() noexcept { return false; }
 }
 
 int main()
