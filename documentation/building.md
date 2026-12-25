@@ -100,6 +100,8 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/menu/render/text` | Embedded fonts, text rendering and the label cache |
 | `src/gameplay` | Toggles and one-time actions |
 | `src/gameplay/camera` | Free camera and its movement |
+| `src/gameplay/player/outfits` | Reading and changing clothes |
+| `src/gameplay/player/bodyguards` | Hiring bodyguards and looking after them |
 | `src/gameplay/law` | Wanted level, heat and the criminal record |
 | `src/gameplay/travel` | Teleport, landmarks and places |
 | `src/gameplay/vehicle/customize` | Paint, parts, stance, lights and plates |
@@ -109,7 +111,10 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/settings` | `Veyron.ini` loading and saving |
 | `src/settings/profiles` | Profile files |
 | `src/settings/garage` | Saved car files |
-| `src/json` | JSON reader for profiles and saved cars |
+| `src/settings/outfits` | Saved outfit files |
+| `src/settings/locations` | Saved location files |
+| `src/settings/library.hpp` | Saving, renaming and deleting, shared by cars, outfits and locations |
+| `src/json` | JSON reader for profiles, saved cars, outfits and locations |
 | `src/update` | Update check on top of the GTA 6 Mods SDK |
 | `src/platform` | Windows helpers, the clipboard and Explorer |
 | `tests` | Offline tests, organized like `src` |

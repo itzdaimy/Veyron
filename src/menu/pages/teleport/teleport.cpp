@@ -6,7 +6,7 @@ namespace veyron::pages {
 
 PageView teleport_view(const Menu&) noexcept
 {
-    return {"Teleport", 5};
+    return {"Teleport", 6};
 }
 
 Row teleport_row(const Menu& menu, int index) noexcept
@@ -18,13 +18,16 @@ Row teleport_row(const Menu& menu, int index) noexcept
     case 1:
         return {.label = "Places", .icon = Icon::bag, .kind = RowKind::link, .target = {PageKind::places},
                 .note = "Shops, garages, banks and more."};
-    case 2: {
+    case 2:
+        return {.label = "Saved locations", .icon = Icon::map, .kind = RowKind::link, .target = {PageKind::locations},
+                .note = "Your own spots."};
+    case 3: {
         Row row{.label = landmarks[menu.location].name, .icon = Icon::globe, .kind = RowKind::choice,
                 .tool = Tool::location, .note = "Use Left or Right to choose a landmark."};
         format(row, "%d / %d", menu.location + 1, static_cast<int>(landmarks.size()));
         return row;
     }
-    case 3:
+    case 4:
         return {.label = "To my car", .icon = Icon::car, .tool = Tool::to_my_car,
                 .note = "Travel to the last vehicle you were in."};
     default:

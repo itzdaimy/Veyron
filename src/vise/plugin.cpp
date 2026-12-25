@@ -1,13 +1,18 @@
+#include "bodyguards.hpp"
 #include "controls.hpp"
 #include "garage.hpp"
+#include "locations.hpp"
+#include "outfits.hpp"
 #include "profiles.hpp"
 #include "gameplay/camera/free_camera.hpp"
 #include "gameplay/law/record/record.hpp"
 #include "gameplay/natives.hpp"
 #include "gameplay/player/animations/performer.hpp"
+#include "gameplay/player/bodyguards/squad.hpp"
 #include "gameplay/player/money/money.hpp"
 #include "gameplay/player/player.hpp"
 #include "gameplay/player/movement/movement.hpp"
+#include "gameplay/player/movement/noclip.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "gameplay/vehicle/autopilot/autopilot.hpp"
@@ -87,9 +92,14 @@ struct Session {
     veyron::CarTools tools;
     veyron::Garage garage;
     veyron::Valet valet;
+    veyron::Closet closet;
+    veyron::Atlas atlas;
+    veyron::Tailor tailor;
     CarView view;
     veyron::Performer performer;
     veyron::FreeCamera camera;
+    veyron::Noclip noclip;
+    veyron::Squad squad;
     veyron::FlightControls flight;
     ToolResult camera_news = ToolResult::none;
     bool flying = false;
@@ -383,7 +393,7 @@ bool shows_places(veyron::PageKind page)
 {
     using veyron::PageKind;
     return page == PageKind::teleport || page == PageKind::places || page == PageKind::place_list ||
-           page == PageKind::place_search || page == PageKind::menu_search;
+           page == PageKind::place_search || page == PageKind::locations || page == PageKind::menu_search;
 }
 
 void refresh_here(std::uint64_t now)
@@ -404,11 +414,21 @@ void refresh_here(std::uint64_t now)
         menu.set_here({spot->x, spot->y});
 }
 
+bool in_flight() noexcept
+{
+    return session.camera.active() || session.noclip.active();
+}
+
+ToolResult stop_flying(std::uint64_t now)
+{
+    return session.camera.active() ? session.camera.stop(session.host) : session.noclip.stop(session.host, now);
+}
+
 void update_speedometer(std::uint64_t now)
 {
     const auto& preferences = session.menu.preferences;
     std::int32_t menu_open = 0;
-    if (!preferences.speedometer.shown || panel != Panel::closed || session.camera.active() ||
+    if (!preferences.speedometer.shown || panel != Panel::closed || in_flight() ||
         session.host.is_menu_open(&menu_open) != VISE_OK || menu_open) {
         if (dash_until.exchange(0))
             session.speed.reset();
@@ -436,7 +456,7 @@ ToolResult spawn(std::uint16_t vehicle, std::uint64_t now)
 {
     auto& menu = session.menu;
     session.valet.forget();
-    session.camera.stop(session.host);
+    stop_flying(now);
     menu.spawned = vehicle;
     return session.spawner.request(session.host, vehicle, menu.preferences.spawn_options, now);
 }
@@ -478,9 +498,38 @@ ToolResult switch_camera(std::uint64_t now)
 {
     if (session.camera.active())
         return session.camera.stop(session.host);
+    stop_flying(now);
     session.autopilot.stop(session.host);
     session.flight.reset();
     return session.camera.start(session.host, session.menu.preferences.camera, now);
+}
+
+ToolResult switch_noclip(std::uint64_t now)
+{
+    if (session.noclip.active())
+        return session.noclip.stop(session.host, now);
+    stop_flying(now);
+    session.autopilot.stop(session.host);
+    session.performer.stop(session.host);
+    session.flight.reset();
+    return session.noclip.start(session.host);
+}
+
+void prepare_trip(std::uint64_t now)
+{
+    stop_flying(now);
+    session.autopilot.stop(session.host);
+    session.performer.stop(session.host);
+    loading_until = now + loading_timeout_ms;
+}
+
+ToolResult go_to_location(int index, std::uint64_t now)
+{
+    const auto* spot = session.atlas.spot(index);
+    if (!spot)
+        return ToolResult::location_failed;
+    prepare_trip(now);
+    return session.gameplay.go_to(session.host, *spot, now);
 }
 
 ToolResult go_to_camera(std::uint64_t now)
@@ -488,9 +537,7 @@ ToolResult go_to_camera(std::uint64_t now)
     if (!session.camera.active())
         return ToolResult::no_camera;
     const auto position = session.camera.position();
-    session.camera.stop(session.host);
-    session.performer.stop(session.host);
-    loading_until = now + loading_timeout_ms;
+    prepare_trip(now);
     return session.gameplay.land_below(session.host, position, now);
 }
 
@@ -503,6 +550,8 @@ ToolResult run_tool(const Command& command, std::uint64_t now)
         return switch_camera(now);
     case veyron::Tool::to_camera:
         return go_to_camera(now);
+    case veyron::Tool::noclip:
+        return switch_noclip(now);
     case veyron::Tool::fit_part:
         return tools.workshop.fit(session.host, command.slot, command.part);
     case veyron::Tool::full_upgrade:
@@ -522,7 +571,7 @@ ToolResult run_tool(const Command& command, std::uint64_t now)
     case veyron::Tool::save_loadout:
         return save_loadout(command.choice);
     case veyron::Tool::drive:
-        session.camera.stop(session.host);
+        stop_flying(now);
         if (!session.autopilot.active())
             return session.autopilot.start(session.host, preferences.drive, now);
         session.autopilot.stop(session.host);
@@ -532,23 +581,29 @@ ToolResult run_tool(const Command& command, std::uint64_t now)
     case veyron::Tool::place:
     case veyron::Tool::undo_teleport:
     case veyron::Tool::to_my_car:
-        session.camera.stop(session.host);
-        session.autopilot.stop(session.host);
-        session.performer.stop(session.host);
-        loading_until = now + loading_timeout_ms;
+        prepare_trip(now);
         break;
+    case veyron::Tool::saved_location:
+        return go_to_location(command.choice, now);
     case veyron::Tool::reveal_map:
         return session.map.start(session.host, now);
     case veyron::Tool::bring_car:
-        session.camera.stop(session.host);
+        stop_flying(now);
         return bring_car(now);
     case veyron::Tool::everything_off:
-        session.camera.stop(session.host);
+        stop_flying(now);
         session.menu.freeze_world = false;
         session.autopilot.stop(session.host);
         session.performer.stop(session.host);
+        session.squad.dismiss(session.host);
         return ToolResult::everything_off;
+    case veyron::Tool::hire_guard:
+    case veyron::Tool::bring_guards:
+    case veyron::Tool::heal_guards:
+    case veyron::Tool::dismiss_guards:
+        return veyron::run_squad_tool(session.host, session.squad, preferences.guards, command.tool, now);
     case veyron::Tool::play_animation:
+        session.noclip.stop(session.host, now);
         return session.performer.play(session.host, command.animation, now);
     case veyron::Tool::stop_animation:
         return session.performer.stop(session.host);
@@ -601,6 +656,8 @@ bool navigate(bool opening)
         const auto news = std::exchange(session.camera_news, ToolResult::none);
         if (session.camera.active() || news != ToolResult::none)
             menu.open_camera(news);
+        else if (session.noclip.active())
+            menu.open_noclip();
         keyboard = Action::none;
         typed.clear();
     }
@@ -645,7 +702,7 @@ bool navigate(bool opening)
     case Command::Kind::tool:
         if (!pending || command.tool == veyron::Tool::everything_off)
             menu.result = run_tool(command, now);
-        keep_open = command.tool != veyron::Tool::free_camera || !session.camera.active();
+        keep_open = (command.tool != veyron::Tool::free_camera && command.tool != veyron::Tool::noclip) || !in_flight();
         break;
     case Command::Kind::spawn:
         session.replacement = veyron::catalog::no_vehicle;
@@ -656,6 +713,12 @@ bool navigate(bool opening)
         break;
     case Command::Kind::garage:
         run_garage(command, now);
+        break;
+    case Command::Kind::outfit:
+        veyron::run_outfit_command(session.host, session.closet, session.tailor, menu, command, now);
+        break;
+    case Command::Kind::location:
+        veyron::run_location_command(session.host, session.atlas, menu, command);
         break;
     case Command::Kind::money:
         if (!pending)
@@ -683,6 +746,10 @@ bool navigate(bool opening)
         menu.progress = menu.update.progress;
     else if (menu.result == ToolResult::fitting || menu.result == ToolResult::reading_paints)
         menu.progress = static_cast<std::uint8_t>(session.tools.workshop.progress());
+    else if (menu.result == ToolResult::changing)
+        menu.progress = static_cast<std::uint8_t>(session.tailor.progress());
+    else if (menu.result == ToolResult::hiring)
+        menu.progress = static_cast<std::uint8_t>(session.squad.progress());
     else
         menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
     refresh_balance(now);
@@ -691,6 +758,8 @@ bool navigate(bool opening)
     refresh_temper(now);
     refresh_here(now);
     menu.filming = session.camera.active();
+    menu.flying = session.noclip.active();
+    menu.guards = static_cast<std::uint8_t>(session.squad.size());
     typing = menu.typing();
     if (menu.preferences != previous)
         session.save_at = now + 350;
@@ -759,6 +828,24 @@ void update_armory(std::uint64_t now)
     }
 }
 
+void update_outfit(std::uint64_t now)
+{
+    if (!session.tailor.busy())
+        return;
+    auto& menu = session.menu;
+    const auto result = session.tailor.update(session.host, now);
+    if (result != ToolResult::none) {
+        menu.result = result;
+        menu.arrived = static_cast<std::uint8_t>(session.tailor.worn());
+        menu.expected = static_cast<std::uint8_t>(session.tailor.expected());
+        menu.progress = 0;
+        display = menu;
+    } else if (menu.result == ToolResult::changing) {
+        menu.progress = static_cast<std::uint8_t>(session.tailor.progress());
+        display = menu;
+    }
+}
+
 void update_cars(std::uint64_t now)
 {
     auto& menu = session.menu;
@@ -809,13 +896,13 @@ void update_trip(std::uint64_t now)
 
 bool watching_controls()
 {
-    return session.autopilot.active() || session.performer.active() || session.camera.active();
+    return session.autopilot.active() || session.performer.active() || in_flight();
 }
 
 bool player_steered()
 {
     const bool pressed = steering.exchange(false);
-    if (!watching_controls() || session.camera.active())
+    if (!watching_controls() || in_flight())
         return false;
     if (panel == Panel::closed) {
         session.polling = true;
@@ -844,7 +931,8 @@ veyron::Steering fly(std::uint64_t now)
 {
     auto& menu = session.menu;
     if (!std::exchange(session.flying, true)) {
-        bar_style = veyron::BarStyle{menu.prompts, menu.preferences.scale, menu.preferences.opacity};
+        bar_style = veyron::BarStyle{menu.prompts, menu.preferences.scale, menu.preferences.opacity,
+                                    session.camera.active()};
         bar_until = now + bar_time_ms;
     }
     session.buttons.capture(veyron::Capture::flying);
@@ -853,18 +941,28 @@ veyron::Steering fly(std::uint64_t now)
     return session.flight.read(veyron::read_gamepad(), veyron::key_held);
 }
 
-void rest_camera()
+void rest_flight()
 {
     session.flying = false;
     session.flight.reset();
     bar_until = 0;
 }
 
-void update_camera(double seconds, std::uint64_t now)
+ToolResult move_flight(const veyron::Steering& wish, float seconds, std::uint64_t now)
 {
-    auto& camera = session.camera;
-    if (!camera.active()) {
-        rest_camera();
+    const auto& preferences = session.menu.preferences;
+    if (wish.stop)
+        return stop_flying(now);
+    if (session.camera.active())
+        return session.camera.update(session.host, preferences.camera, wish, seconds, now);
+    return session.noclip.update(session.host, preferences.noclip_speed, wish, seconds, now);
+}
+
+void update_flight(double seconds, std::uint64_t now)
+{
+    session.noclip.land(session.host, now);
+    if (!in_flight()) {
+        rest_flight();
         return;
     }
     std::int32_t game_menu = 0;
@@ -873,18 +971,16 @@ void update_camera(double seconds, std::uint64_t now)
     if (playing && panel == Panel::closed)
         wish = fly(now);
     else
-        rest_camera();
+        rest_flight();
     if (playing)
         veyron::suppress_player_actions(session.host);
 
     auto& menu = session.menu;
-    const auto result = wish.stop ? camera.stop(session.host)
-                                  : camera.update(session.host, menu.preferences.camera, wish,
-                                                  static_cast<float>(seconds), now);
-    if (camera.active())
+    const auto result = move_flight(wish, static_cast<float>(seconds), now);
+    if (in_flight())
         return;
-    rest_camera();
-    menu.filming = false;
+    rest_flight();
+    menu.filming = menu.flying = false;
     if (panel != Panel::closed) {
         menu.result = result;
     } else if (result == ToolResult::camera_refused && playing) {
@@ -951,8 +1047,11 @@ void VISE_CALL on_tick(void*, double seconds)
     const auto& preferences = session.menu.preferences;
     const auto now = veyron::now_ms();
     update_trip(now);
-    update_camera(seconds, now);
+    update_flight(seconds, now);
     update_cars(now);
+    update_outfit(now);
+    if (veyron::update_squad(session.host, session.squad, session.menu, !in_flight() && !session.gameplay.traveling(), now))
+        display = session.menu;
     session.gameplay.watch(session.host, now);
     update_armory(now);
     const bool steered = player_steered();
@@ -964,7 +1063,8 @@ void VISE_CALL on_tick(void*, double seconds)
     update_map(now);
     session.weapons.update(session.host, preferences.weapons, now);
     session.movement.update(session.host, preferences.run_speed, preferences.toggles, now, session.world.time_scale());
-    const auto safe = session.camera.active() ? bit(veyron::Toggle::god_mode) : veyron::ToggleSet{0};
+    const bool guarded = session.camera.active() || session.noclip.safe();
+    const auto safe = guarded ? bit(veyron::Toggle::god_mode) : veyron::ToggleSet{0};
     session.toggles.update(session.host, preferences.toggles | session.movement.safeguards() | safe, now);
     update_speedometer(now);
     if (auto* updater = session.updater.get()) {
@@ -1051,6 +1151,8 @@ vise_status_t start(vise::Host host)
                 banner = folder / L"Veyron" / L"banner.png";
                 session.profiles = veyron::ProfileLibrary(folder / L"Veyron" / L"profiles");
                 session.garage = veyron::Garage(folder / L"Veyron" / L"garage");
+                session.closet = veyron::Closet(folder / L"Veyron" / L"outfits");
+                session.atlas = veyron::Atlas(folder / L"Veyron" / L"locations");
             }
         } catch (...) {
             host.log(VISE_LOG_WARN, "Veyron: could not locate banner.png");

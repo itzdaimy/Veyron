@@ -16,6 +16,10 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::animations: return animations_view(menu);
     case PageKind::animation_list: return animation_list_view(menu, page.argument);
     case PageKind::animation_search: return animation_search_view(menu);
+    case PageKind::outfits: return outfits_view(menu);
+    case PageKind::saved_outfit: return saved_outfit_view(menu, page.argument);
+    case PageKind::outfit_name: return outfit_name_view(menu);
+    case PageKind::bodyguards: return bodyguards_view(menu);
     case PageKind::vehicle: return vehicle_view(menu);
     case PageKind::garage: return garage_view(menu);
     case PageKind::saved_car: return saved_car_view(menu, page.argument);
@@ -50,6 +54,9 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::place_list: return place_list_view(menu, page.argument);
     case PageKind::place_search: return place_search_view(menu);
     case PageKind::world: return world_view(menu);
+    case PageKind::locations: return locations_view(menu);
+    case PageKind::saved_location: return saved_location_view(menu, page.argument);
+    case PageKind::location_name: return location_name_view(menu);
     case PageKind::camera: return camera_view(menu);
     case PageKind::profiles: return profiles_view(menu);
     case PageKind::profile: return profile_view(menu, page.argument);
@@ -76,6 +83,10 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::animations: return animations_row(menu, index);
     case PageKind::animation_list: return animation_list_row(menu, page.argument, index);
     case PageKind::animation_search: return animation_search_row(menu, index);
+    case PageKind::outfits: return outfits_row(menu, index);
+    case PageKind::saved_outfit: return saved_outfit_row(menu, page.argument, index);
+    case PageKind::outfit_name: return outfit_name_row(menu, index);
+    case PageKind::bodyguards: return bodyguards_row(menu, index);
     case PageKind::vehicle: return vehicle_row(menu, index);
     case PageKind::garage: return garage_row(menu, index);
     case PageKind::saved_car: return saved_car_row(menu, page.argument, index);
@@ -110,6 +121,9 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::place_list: return place_list_row(menu, page.argument, index);
     case PageKind::place_search: return place_search_row(menu, index);
     case PageKind::world: return world_row(menu, index);
+    case PageKind::locations: return locations_row(menu, index);
+    case PageKind::saved_location: return saved_location_row(menu, page.argument, index);
+    case PageKind::location_name: return location_name_row(menu, index);
     case PageKind::camera: return camera_row(menu, index);
     case PageKind::profiles: return profiles_row(menu, index);
     case PageKind::profile: return profile_row(menu, page.argument, index);

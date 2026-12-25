@@ -530,6 +530,130 @@ void test_garage()
     CHECK(menu.handle(Action::select).garage == GarageAction::remove);
 }
 
+void test_outfits()
+{
+    Menu menu;
+    go(menu, "Player");
+    while (menu.selected().label != "Outfits")
+        menu.handle(Action::down);
+    auto command = menu.handle(Action::select);
+    CHECK(command.kind == Command::Kind::outfit && command.outfit == OutfitAction::refresh && menu.rows() == 3);
+    CHECK(menu.handle(Action::select).outfit == OutfitAction::save);
+
+    OutfitList list;
+    list.count = 2;
+    std::string_view("Beach").copy(list.outfits[0].label.data(), longest_name);
+    std::string_view("Heist").copy(list.outfits[1].label.data(), longest_name);
+    list.outfits[0].character = Character::lucia;
+    list.outfits[1].character = Character::jason;
+    menu.set_outfits(list, ToolResult::outfit_saved, 1);
+    CHECK(menu.rows() == 4 && menu.selected().label == "Heist" && menu.selected().detail == "Jason");
+    go(menu, "Heist");
+    command = menu.handle(Action::select);
+    CHECK(menu.rows() == 4 && command.outfit == OutfitAction::wear && command.choice == 1);
+    menu.set_outfits(list, ToolResult::changing, -1);
+    CHECK(menu.page().kind == PageKind::saved_outfit && menu.selected().label == "Wear");
+    menu.prompts = Prompts::xbox;
+    go(menu, "Rename");
+    CHECK(menu.page().kind == PageKind::saved_outfit && menu.result == ToolResult::typing_needs_keyboard);
+    menu.prompts = Prompts::keyboard;
+    go(menu, "Rename");
+    CHECK(menu.typing() && menu.query() == "Heist");
+    menu.type('s');
+    command = menu.handle(Action::select);
+    CHECK(command.outfit == OutfitAction::rename && command.choice == 1 && menu.query() == "Heists");
+    menu.set_outfits(list, ToolResult::outfit_renamed, 0);
+    CHECK(menu.page().kind == PageKind::outfits && menu.selected().label == "Beach");
+    go(menu, "Beach");
+    while (menu.selected().label != "Delete")
+        menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none && menu.result == ToolResult::confirm_delete);
+    CHECK(menu.handle(Action::select).outfit == OutfitAction::remove);
+}
+
+void test_noclip()
+{
+    Menu menu;
+    menu.flying = true;
+    menu.open_noclip();
+    CHECK(menu.page().kind == PageKind::movement && menu.selected().label == "Stop noclip");
+    CHECK(menu.handle(Action::select).tool == Tool::noclip);
+    menu.handle(Action::down);
+    menu.handle(Action::right);
+    menu.handle(Action::right);
+    menu.handle(Action::right);
+    CHECK(menu.preferences.noclip_speed == CameraSpeed::very_fast && menu.preferences.camera.speed == CameraSpeed::normal);
+    CHECK(menu.selected().shown_value() == "Very fast");
+    menu.handle(Action::back);
+    CHECK(menu.page().kind == PageKind::player);
+}
+
+void test_bodyguards()
+{
+    Menu menu;
+    while (menu.selected().label != "Player")
+        menu.handle(Action::down);
+    menu.handle(Action::select);
+    while (menu.selected().label != "Bodyguards")
+        menu.handle(Action::down);
+    menu.handle(Action::select);
+    CHECK(menu.page().kind == PageKind::bodyguards && menu.rows() == 6);
+    CHECK(menu.selected().shown_value() == "Private security" && menu.selected().note == "Nobody with you yet. Up to 7.");
+    menu.handle(Action::left);
+    CHECK(menu.selected().shown_value() == "Valentina's bodyguard");
+    menu.guards = 3;
+    CHECK(menu.selected().note == "3 of 7 with you." && menu.handle(Action::select).tool == Tool::hire_guard);
+    CHECK(menu.preferences.guards.kind == GuardKind::valentinas);
+    menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none);
+    CHECK(menu.preferences.guards.weapon == GuardWeapon::pistol);
+    menu.handle(Action::down);
+    menu.handle(Action::select);
+    CHECK(menu.preferences.guards.god_mode && menu.selected().on);
+    for (const auto tool : {Tool::bring_guards, Tool::heal_guards, Tool::dismiss_guards}) {
+        menu.handle(Action::down);
+        CHECK(menu.handle(Action::select).tool == tool);
+    }
+}
+
+void test_locations()
+{
+    Menu menu;
+    go(menu, "Teleport");
+    while (menu.selected().label != "Saved locations")
+        menu.handle(Action::down);
+    auto command = menu.handle(Action::select);
+    CHECK(command.kind == Command::Kind::location && command.location == LocationAction::refresh && menu.rows() == 2);
+    CHECK(menu.handle(Action::select).location == LocationAction::save);
+
+    LocationList list;
+    list.count = 2;
+    std::string_view("Bank").copy(list.locations[0].label.data(), longest_name);
+    std::string_view("Rooftop").copy(list.locations[1].label.data(), longest_name);
+    list.locations[1].spot = {300, 400};
+    menu.set_here({0, 0});
+    menu.set_locations(list, ToolResult::location_saved, 1);
+    CHECK(menu.rows() == 3 && menu.selected().label == "Rooftop");
+    menu.preferences.speedometer.unit = SpeedUnit::kmh;
+    CHECK(menu.selected().shown_value() == "500 m");
+    go(menu, "Rooftop");
+    command = menu.handle(Action::select);
+    CHECK(command.kind == Command::Kind::tool && command.tool == Tool::saved_location && command.choice == 1);
+    menu.handle(Action::down);
+    command = menu.handle(Action::select);
+    CHECK(command.location == LocationAction::move_here && command.choice == 1);
+    go(menu, "Rename");
+    CHECK(menu.typing() && menu.query() == "Rooftop");
+    CHECK(menu.handle(Action::select).location == LocationAction::rename);
+    menu.set_locations(list, ToolResult::location_renamed, 0);
+    CHECK(menu.page().kind == PageKind::locations && menu.selected().label == "Bank");
+    go(menu, "Bank");
+    while (menu.selected().label != "Delete")
+        menu.handle(Action::down);
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none && menu.result == ToolResult::confirm_delete);
+    CHECK(menu.handle(Action::select).location == LocationAction::remove);
+}
+
 void test_camera()
 {
     Menu menu;
@@ -949,8 +1073,8 @@ void test_tools()
     CHECK(menu.handle(Action::select).tool == Tool::reveal_map);
     menu.handle(Action::back);
     go(menu, "Teleport");
-    menu.handle(Action::down);
-    menu.handle(Action::down);
+    while (menu.selected().tool != Tool::location)
+        menu.handle(Action::down);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::location && command.choice == 17);
@@ -977,6 +1101,10 @@ int main()
     test_parts();
     test_stance();
     test_garage();
+    test_outfits();
+    test_noclip();
+    test_bodyguards();
+    test_locations();
     test_customize();
     test_plates();
     test_animations();

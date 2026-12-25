@@ -108,7 +108,8 @@ bool same_option(const Row& a, const Row& b) noexcept
     return a.kind == b.kind && a.target == b.target && a.tool == b.tool && a.toggle == b.toggle &&
            a.setting == b.setting && a.option == b.option && a.vehicle == b.vehicle && a.weapon == b.weapon &&
            a.place == b.place && a.animation == b.animation && a.light == b.light && a.profile == b.profile &&
-           a.paint == b.paint && a.stance == b.stance && a.garage == b.garage;
+           a.paint == b.paint && a.stance == b.stance && a.garage == b.garage && a.outfit == b.outfit &&
+           a.location == b.location;
 }
 
 }

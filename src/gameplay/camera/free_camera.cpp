@@ -1,11 +1,11 @@
 #include "free_camera.hpp"
 #include "gameplay/natives.hpp"
 #include "gameplay/player/player.hpp"
+#include "gameplay/vehicle/current.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <optional>
 
 namespace veyron {
 
@@ -20,14 +20,6 @@ static constexpr std::uint64_t give_up = 500;
 static constexpr float apart_from_game_camera = 0.25f;
 static constexpr std::array camera_types{vise::game::joaat32("DEFAULT_SCRIPTED_CAMERA"),
                                          vise::game::Camera::kCamDefaultAnimated};
-
-static std::optional<NativeHandle> body_of(NativeInvoker game, NativeHandle ped) noexcept
-{
-    const auto car = game.try_call<NativeHandle>(PED::GET_VEHICLE_PED_IS_USING, ped, false);
-    if (!car)
-        return std::nullopt;
-    return car->valid() && game.call<bool>(ENTITY::DOES_ENTITY_EXIST, *car) ? *car : ped;
-}
 
 static float mouse_axis(NativeInvoker game, std::uint32_t input) noexcept
 {

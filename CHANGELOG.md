@@ -2,6 +2,15 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-25
+
+### Added
+
+- Player → Outfits saves what Jason or Lucia is wearing, up to 50 outfits, and puts it back on later. Your face, hair and body stay as they are. Undo outfit change goes back to what you wore before. Every outfit is a `.json` file you can share.
+- Player → Bodyguards hires up to 7 people of eight kinds who follow you, ride with you and fight for you. Pick their weapon, make them invincible, heal them, bring them to you or send them away.
+- Player → Movement → Start noclip flies you, or the vehicle you are in, through walls and ground, with four speeds. You take no damage until you have landed.
+- Teleport → Saved locations keeps up to 50 spots of your own and takes you back to exactly where you stood, also indoors. Every spot is a `.json` file you can share.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

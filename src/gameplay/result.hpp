@@ -13,7 +13,8 @@ enum class Tool : std::uint8_t {
     bring_car, to_my_car, everything_off,
     place, clean_record, set_temper,
     fit_part, full_upgrade, back_to_stock, set_paint, original_paint, set_stance,
-    free_camera, to_camera, reveal_map
+    free_camera, to_camera, reveal_map, saved_location, noclip,
+    hire_guard, bring_guards, heal_guards, dismiss_guards
 };
 
 enum class ToolResult : std::uint8_t {
@@ -40,7 +41,13 @@ enum class ToolResult : std::uint8_t {
     nothing_changed, reading_paints, paint_refused, paint_restored, paints_unreadable, no_third_color, parts_off,
     needs_four_wheels, stance_lowered, stance_refused, stance_off,
     car_saved, cars_full, car_ready, car_renamed, car_deleted, car_failed, wrong_model, cant_save,
-    camera_stopped, camera_refused, no_camera,
+    camera_stopped, camera_refused, no_camera, noclip_stopped,
+    changing, still_changing, outfit_on, some_clothes, outfit_refused, outfit_timed_out, clothes_back,
+    clothes_unreadable, nothing_worn, saved_for_jason, saved_for_lucia,
+    outfit_saved, outfits_full, outfit_renamed, outfit_deleted, outfit_failed,
+    location_saved, locations_full, location_renamed, location_deleted, location_failed,
+    hiring, guard_hired, guard_missing, guard_is_police, guard_unarmed, guards_full, no_guards, guards_brought,
+    guards_healed, guards_gone,
     confirm_reveal, revealing_map, map_revealed
 };
 

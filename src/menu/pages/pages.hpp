@@ -1,6 +1,7 @@
 #pragma once
 
 #include "menu/model/row.hpp"
+#include "gameplay/vehicle/speed/options.hpp"
 #include "gameplay/weapons/catalog/weapons.hpp"
 
 #include <cstdio>
@@ -41,6 +42,14 @@ PageView animation_list_view(const Menu& menu, int kind) noexcept;
 Row animation_list_row(const Menu& menu, int kind, int index) noexcept;
 PageView animation_search_view(const Menu& menu) noexcept;
 Row animation_search_row(const Menu& menu, int index) noexcept;
+PageView outfits_view(const Menu& menu) noexcept;
+Row outfits_row(const Menu& menu, int index) noexcept;
+PageView saved_outfit_view(const Menu& menu, int number) noexcept;
+Row saved_outfit_row(const Menu& menu, int number, int index) noexcept;
+PageView outfit_name_view(const Menu& menu) noexcept;
+Row outfit_name_row(const Menu& menu, int index) noexcept;
+PageView bodyguards_view(const Menu& menu) noexcept;
+Row bodyguards_row(const Menu& menu, int index) noexcept;
 PageView vehicle_view(const Menu& menu) noexcept;
 Row vehicle_row(const Menu& menu, int index) noexcept;
 PageView garage_view(const Menu& menu) noexcept;
@@ -107,6 +116,12 @@ PageView place_list_view(const Menu& menu, int kind) noexcept;
 Row place_list_row(const Menu& menu, int kind, int index) noexcept;
 PageView place_search_view(const Menu& menu) noexcept;
 Row place_search_row(const Menu& menu, int index) noexcept;
+PageView locations_view(const Menu& menu) noexcept;
+Row locations_row(const Menu& menu, int index) noexcept;
+PageView saved_location_view(const Menu& menu, int number) noexcept;
+Row saved_location_row(const Menu& menu, int number, int index) noexcept;
+PageView location_name_view(const Menu& menu) noexcept;
+Row location_name_row(const Menu& menu, int index) noexcept;
 PageView camera_view(const Menu& menu) noexcept;
 Row camera_row(const Menu& menu, int index) noexcept;
 PageView world_view(const Menu& menu) noexcept;
@@ -128,6 +143,7 @@ Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept;
 Row place_row(const Menu& menu, std::uint16_t place) noexcept;
 Row toggle_row(const Menu& menu, Row row) noexcept;
 Row search_field(const Search& search, std::string_view hint) noexcept;
+void format_distance(Row& row, float meters, SpeedUnit unit) noexcept;
 Icon weapon_icon(arsenal::Kind kind) noexcept;
 
 template <typename... Args>

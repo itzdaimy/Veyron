@@ -27,6 +27,25 @@ static constexpr std::pair<std::string_view, CameraSpeed> camera_speed_keys[] = 
     {"very_fast", CameraSpeed::very_fast}
 };
 
+static constexpr std::pair<std::string_view, GuardKind> guard_kind_keys[] = {
+    {"private_security", GuardKind::private_security},
+    {"female_security", GuardKind::female_security},
+    {"penthouse_security", GuardKind::penthouse_security},
+    {"bouncers", GuardKind::bouncer},
+    {"guardia", GuardKind::guardia},
+    {"coast_guard", GuardKind::coast_guard},
+    {"hitman", GuardKind::hitman},
+    {"valentinas_bodyguard", GuardKind::valentinas}
+};
+
+static constexpr std::pair<std::string_view, GuardWeapon> guard_weapon_keys[] = {
+    {"own", GuardWeapon::own},
+    {"pistol", GuardWeapon::pistol},
+    {"smg", GuardWeapon::smg},
+    {"rifle", GuardWeapon::rifle},
+    {"shotgun", GuardWeapon::shotgun}
+};
+
 template <typename Value, std::size_t Size>
 static std::string_view key_of(const std::pair<std::string_view, Value> (&keys)[Size], Value value) noexcept
 {
@@ -104,6 +123,26 @@ std::string_view camera_speed_name(CameraSpeed speed) noexcept
 void read_camera_speed(std::string_view text, CameraSpeed& speed) noexcept
 {
     read_key(text, camera_speed_keys, speed);
+}
+
+std::string_view guard_kind_name(GuardKind kind) noexcept
+{
+    return key_of(guard_kind_keys, kind);
+}
+
+void read_guard_kind(std::string_view text, GuardKind& kind) noexcept
+{
+    read_key(text, guard_kind_keys, kind);
+}
+
+std::string_view guard_weapon_name(GuardWeapon weapon) noexcept
+{
+    return key_of(guard_weapon_keys, weapon);
+}
+
+void read_guard_weapon(std::string_view text, GuardWeapon& weapon) noexcept
+{
+    read_key(text, guard_weapon_keys, weapon);
 }
 
 void read_run_speed(std::string_view text, std::uint16_t& speed) noexcept

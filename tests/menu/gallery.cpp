@@ -71,6 +71,8 @@ Menu sample_menu()
     Menu menu;
     menu.balance = 112'345;
     menu.dirt = 4;
+    menu.guards = 2;
+    menu.preferences.guards.kind = GuardKind::valentinas;
     menu.current_temper = Temper::hardened;
     menu.set_here({-820, 960});
     for (const auto model : {"banshee", "akane"}) {
@@ -88,6 +90,18 @@ Menu sample_menu()
         std::string_view(i ? "Weekend car" : "Banshee").copy(car.label.data(), longest_name);
         car.vehicle = catalog::find_model(i ? "akane" : "banshee");
         car.plate = clean_plate(i ? "VICE6" : "VEYRON");
+    }
+    menu.outfits.count = 2;
+    for (std::size_t i = 0; i < 2; ++i) {
+        auto& outfit = menu.outfits.outfits[i];
+        std::string_view(i ? "Heist" : "Beach day").copy(outfit.label.data(), longest_name);
+        outfit.character = i ? Character::jason : Character::lucia;
+    }
+    menu.locations.count = 2;
+    for (std::size_t i = 0; i < 2; ++i) {
+        auto& location = menu.locations.locations[i];
+        std::string_view(i ? "Rooftop" : "Fishing spot").copy(location.label.data(), longest_name);
+        location.spot = {i ? 420.f : -3100.f, 250.f};
     }
     menu.profiles.count = 2;
     menu.profiles.profiles[0].rename("Chaos");
@@ -168,7 +182,9 @@ std::string_view example(PageKind page)
     case PageKind::animation_search: return "phone selfie";
     case PageKind::place_search: return "pizza";
     case PageKind::plate_text:
-    case PageKind::car_name: return "";
+    case PageKind::car_name:
+    case PageKind::outfit_name:
+    case PageKind::location_name: return "";
     default: return "Chaos";
     }
 }

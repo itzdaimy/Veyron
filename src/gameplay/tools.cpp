@@ -141,6 +141,15 @@ ToolResult Gameplay::land_below(vise::Host host, vise::Vec3 position, std::uint6
     return result == ToolResult::none ? travel.to_ground_below(host, ped, position, now) : result;
 }
 
+ToolResult Gameplay::go_to(vise::Host host, const SavedSpot& spot, std::uint64_t now) noexcept
+{
+    if (pending())
+        return ToolResult::checking;
+    NativeHandle ped;
+    const auto result = check_player(host, ped);
+    return result == ToolResult::none ? travel.to_spot(host, ped, {spot.x, spot.y, spot.z}, spot.heading, now) : result;
+}
+
 ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
 {
     if (travel.pending())

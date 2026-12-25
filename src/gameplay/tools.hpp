@@ -5,6 +5,7 @@
 #include <vise.hpp>
 #include "law/heat.hpp"
 #include "result.hpp"
+#include "travel/saved/spot.hpp"
 #include "travel/teleport.hpp"
 #include "vehicle/last/last_car.hpp"
 #include "world/weather.hpp"
@@ -15,6 +16,7 @@ class Gameplay {
 public:
     ToolResult run(vise::Host host, Tool tool, int choice, std::uint64_t now) noexcept;
     ToolResult land_below(vise::Host host, vise::Vec3 position, std::uint64_t now) noexcept;
+    ToolResult go_to(vise::Host host, const SavedSpot& spot, std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
     void watch(vise::Host host, std::uint64_t now) noexcept { car.watch(host, now); }
     std::uint16_t last_vehicle() const noexcept { return car.vehicle(); }

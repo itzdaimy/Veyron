@@ -2,48 +2,37 @@
 
 #include "car_file.hpp"
 #include "list.hpp"
-#include "gameplay/result.hpp"
-
-#include <filesystem>
-#include <set>
-#include <string>
-#include <string_view>
-#include <vector>
+#include "settings/library.hpp"
 
 namespace veyron {
 
-class Garage {
+struct CarFiles {
+    using File = CarFile;
+    using Value = SavedCar;
+
+    static constexpr auto value = &CarFile::car;
+    static constexpr std::string_view noun = "saved car";
+    static constexpr std::string_view expected = "a Veyron car";
+    static constexpr std::string_view prefix = "Car";
+    static constexpr std::size_t capacity = GarageList::capacity;
+    static constexpr auto saved = ToolResult::car_saved;
+    static constexpr auto full = ToolResult::cars_full;
+    static constexpr auto renamed = ToolResult::car_renamed;
+    static constexpr auto deleted = ToolResult::car_deleted;
+    static constexpr auto failed = ToolResult::car_failed;
+
+    static std::optional<CarFile> read(std::string_view text) { return read_car(text); }
+    static std::string write(std::string_view name, const SavedCar& car) { return write_car(name, car); }
+    static std::string usual_name(const SavedCar& car);
+};
+
+class Garage : public Library<CarFiles> {
 public:
-    Garage() = default;
-    explicit Garage(std::filesystem::path folder) : directory(std::move(folder)) {}
+    using Library::Library;
 
-    void refresh();
-    ToolResult park(const SavedCar& car, int& index);
-    ToolResult replace(int index, const SavedCar& car);
-    ToolResult rename(int index, std::string_view wanted, int& moved);
-    ToolResult remove(int index);
-
-    const SavedCar* car(int index) const noexcept;
+    ToolResult park(const SavedCar& car, int& index) { return save(car, index); }
+    const SavedCar* car(int index) const noexcept { return value(index); }
     GarageList list() const noexcept;
-    std::vector<std::string> take_warnings();
-
-private:
-    struct Entry {
-        std::string name;
-        SavedCar car;
-        std::filesystem::path path;
-    };
-
-    Entry* at(int index) noexcept;
-    bool name_taken(std::string_view name) const noexcept;
-    ToolResult store(std::string_view wanted, const SavedCar& car, std::filesystem::path& path);
-    int position(const std::filesystem::path& path) const noexcept;
-    void warn(const std::filesystem::path& file, std::string_view problem);
-
-    std::filesystem::path directory;
-    std::vector<Entry> entries;
-    std::set<std::filesystem::path> reported;
-    std::vector<std::string> warnings;
 };
 
 }

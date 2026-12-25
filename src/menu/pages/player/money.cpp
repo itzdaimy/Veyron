@@ -25,13 +25,13 @@ Row money_row(const Menu& menu, int index) noexcept
         if (menu.balance == money::unknown)
             format(row, "Not available");
         else
-            row.value = money::format(menu.balance);
+            format(row, "%s", money::format(menu.balance).data());
         return row;
     }
     case 2: {
         Row row{.label = "Amount", .icon = Icon::sliders, .kind = RowKind::choice, .setting = Setting::amount,
                 .note = "How much to add or remove at once."};
-        row.value = money::format(money::amounts[menu.amount]);
+        format(row, "%s", money::format(money::amounts[menu.amount]).data());
         return row;
     }
     case 3:

@@ -182,7 +182,8 @@ std::string_view select_label(const Row& row) noexcept
     case RowKind::toggle: return row.on ? "TURN OFF" : "TURN ON";
     case RowKind::field:
         return row.profile == ProfileAction::save_new || row.tool == Tool::set_plate ||
-                       row.garage == GarageAction::rename ? "SAVE" : std::string_view{};
+                       row.garage == GarageAction::rename || row.outfit == OutfitAction::rename ||
+                       row.location == LocationAction::rename ? "SAVE" : std::string_view{};
     case RowKind::info:
     case RowKind::binding: return {};
     default: break;
@@ -212,6 +213,20 @@ std::string_view select_label(const Row& row) noexcept
     case GarageAction::remove: return "DELETE";
     default: break;
     }
+    switch (row.outfit) {
+    case OutfitAction::save:
+    case OutfitAction::replace: return "SAVE";
+    case OutfitAction::wear: return "WEAR";
+    case OutfitAction::undo: return "UNDO";
+    case OutfitAction::remove: return "DELETE";
+    default: break;
+    }
+    switch (row.location) {
+    case LocationAction::save: return "SAVE";
+    case LocationAction::move_here: return "MOVE";
+    case LocationAction::remove: return "DELETE";
+    default: break;
+    }
     switch (row.setting) {
     case Setting::reset: return "RESTORE";
     case Setting::scale:
@@ -234,6 +249,8 @@ std::string_view select_label(const Row& row) noexcept
     case Setting::mix_layer:
     case Setting::camera_speed:
     case Setting::camera_fov:
+    case Setting::noclip_speed:
+    case Setting::guard_weapon:
     case Setting::amount: return "ADJUST";
     default: break;
     }
@@ -243,11 +260,16 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::waypoint:
     case Tool::to_my_car:
     case Tool::place:
+    case Tool::saved_location:
     case Tool::to_camera:
     case Tool::location: return "TELEPORT";
+    case Tool::bring_guards:
     case Tool::bring_car: return "BRING";
+    case Tool::hire_guard: return "HIRE";
+    case Tool::dismiss_guards: return "SEND AWAY";
     case Tool::everything_off: return "TURN OFF";
     case Tool::undo_teleport: return "UNDO";
+    case Tool::heal_guards:
     case Tool::heal: return "HEAL";
     case Tool::clean_record: return "CLEAN";
     case Tool::reveal_map: return "REVEAL";
@@ -271,6 +293,7 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::get_loadout: return "GET";
     case Tool::save_loadout: return "SAVE";
     case Tool::free_camera:
+    case Tool::noclip:
     case Tool::drive: return "SELECT";
     case Tool::add_money: return "ADD";
     case Tool::remove_money: return "REMOVE";

@@ -11,7 +11,7 @@ namespace veyron {
 
 struct Command {
     enum class Kind : std::uint8_t {
-        none, close, tool, spawn, money, profile, garage, update, cancel_update, copy_link
+        none, close, tool, spawn, money, profile, garage, outfit, location, update, cancel_update, copy_link
     };
 
     Kind kind = Kind::none;
@@ -26,6 +26,8 @@ struct Command {
     std::uint32_t part = 0;
     ProfileAction profile = ProfileAction::none;
     GarageAction garage = GarageAction::none;
+    OutfitAction outfit = OutfitAction::none;
+    LocationAction location = LocationAction::none;
 };
 
 }

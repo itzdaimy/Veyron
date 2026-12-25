@@ -215,6 +215,10 @@ Preferences load_preferences() noexcept
         bool dash = false;
         bool camera_speed = false;
         bool camera_fov = false;
+        bool noclip_speed = false;
+        bool guard_kind = false;
+        bool guard_weapon = false;
+        bool guard_god_mode = false;
         if (!std::getline(file, line) || line != "[Veyron]")
             return first_run();
         while (std::getline(file, line)) {
@@ -299,6 +303,18 @@ Preferences load_preferences() noexcept
             } else if (entry.starts_with("camera_fov=") && !camera_fov) {
                 parse_value(entry.substr(11), narrowest_fov, widest_fov, result.camera.fov);
                 camera_fov = true;
+            } else if (entry.starts_with("noclip_speed=") && !noclip_speed) {
+                read_camera_speed(entry.substr(13), result.noclip_speed);
+                noclip_speed = true;
+            } else if (entry.starts_with("bodyguard_kind=") && !guard_kind) {
+                read_guard_kind(entry.substr(15), result.guards.kind);
+                guard_kind = true;
+            } else if (entry.starts_with("bodyguard_weapon=") && !guard_weapon) {
+                read_guard_weapon(entry.substr(17), result.guards.weapon);
+                guard_weapon = true;
+            } else if (entry.starts_with("bodyguard_god_mode=") && !guard_god_mode) {
+                result.guards.god_mode = entry.substr(19) == "1";
+                guard_god_mode = true;
             } else if (!entry.empty()) {
                 return first_run();
             }
@@ -360,7 +376,11 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\nspeed_unit=" + std::string(unit_name(preferences.speedometer.unit)) +
                                  "\r\nspeedometer_position=" + std::string(dash_name(preferences.speedometer.spot)) +
                                  "\r\ncamera_speed=" + std::string(camera_speed_name(preferences.camera.speed)) +
-                                 "\r\ncamera_fov=" + std::to_string(preferences.camera.fov) + "\r\n";
+                                 "\r\ncamera_fov=" + std::to_string(preferences.camera.fov) +
+                                 "\r\nnoclip_speed=" + std::string(camera_speed_name(preferences.noclip_speed)) +
+                                 "\r\nbodyguard_kind=" + std::string(guard_kind_name(preferences.guards.kind)) +
+                                 "\r\nbodyguard_weapon=" + std::string(guard_weapon_name(preferences.guards.weapon)) +
+                                 "\r\nbodyguard_god_mode=" + (preferences.guards.god_mode ? "1" : "0") + "\r\n";
         return write_file(path, text, Existing::replace);
     } catch (...) {
         return false;

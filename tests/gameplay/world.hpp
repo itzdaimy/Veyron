@@ -28,6 +28,7 @@ struct World {
     int hour = 7;
     int minute = 15;
     int repairs = 0, tyres = 0, health = 0, clears = 0, changes = 0, calls = 0, washes = 0;
+    std::set<std::uint64_t> passable;
     std::set<std::uint64_t> invincible, stamina, frozen, burst_proof, strong, dent_proof, rigid, shielded;
     std::set<std::uint64_t> faded, steady, unseen, unnoticed, fast_legs;
     int stances = 0;
@@ -108,6 +109,12 @@ struct World {
     std::optional<float> ground, roof;
     int game_time = 0;
     std::uint32_t character = 0x072B3FF4;
+    std::uint64_t load_outfit = 0xCA5400000005ULL, outfit_item = 0xCA5400000006ULL;
+    std::map<std::uint32_t, std::uint32_t> worn, tags;
+    std::map<std::uint32_t, std::map<std::uint32_t, std::uint32_t>> collections;
+    std::set<std::uint32_t> unknown_clothes, slipping_clothes;
+    std::uint32_t loading_outfit = 0, next_collection = 0x10001;
+    int outfit_polls = 0, dressings = 0;
     float temper_score = -60;
     int temper_condition = 0;
     int cleaned = 0;
@@ -156,8 +163,10 @@ struct World {
                                            std::pair{"VISE::_ADD_CASH", add_cash},
                                            std::pair{"VISE::_BANK_CREDIT", bank_credit},
                                            std::pair{"VISE::_BANK_DEBIT", bank_debit},
-                                           std::pair{"VISE::_GIVE_ITEM_TO_PED", give_item}}) {
-            if (name == known) {
+                                           std::pair{"VISE::_GIVE_ITEM_TO_PED", give_item},
+                                           std::pair{"VISE::_LOAD_OUTFIT_COLLECTION", load_outfit},
+                                           std::pair{"VISE::_GET_OUTFIT_COLLECTION_ITEM", outfit_item}}) {
+            if (value && name == known) {
                 hash = value;
                 return VISE_OK;
             }
@@ -277,7 +286,65 @@ struct World {
             bank += hash == bank_credit ? change : -change;
             return number(args[0]);
         }
+        const auto collection = static_cast<std::uint32_t>(args[0]);
+        if (hash == load_outfit) {
+            require(count == 1 && collections.contains(collection) && !collections[collection].empty(), hash);
+            loading_outfit = collection;
+            return number(1);
+        }
+        if (hash == outfit_item) {
+            require(count == 2 && collections.contains(collection), hash);
+            const auto& held = collections[collection];
+            if (args[1] >= held.size())
+                return number(0);
+            const auto piece = *std::next(held.begin(), static_cast<std::ptrdiff_t>(args[1]));
+            return number(std::uint64_t{piece.second} << 32 | piece.first);
+        }
         switch (hash) {
+        case MISC::_REQUEST_OUTFIT_COLLECTION:
+            require(!count, hash);
+            collections[next_collection];
+            return number(next_collection++);
+        case MISC::_RELEASE_OUTFIT_COLLECTION:
+            require(count == 1 && collections.erase(collection), hash);
+            return VISE_OK;
+        case MISC::_COPY_PED_OUTFIT_TO_COLLECTION:
+            require(count == 3 && entity == player && collections.contains(static_cast<std::uint32_t>(args[2])), hash);
+            collections[static_cast<std::uint32_t>(args[2])] = worn;
+            return number(1);
+        case MISC::_INSERT_OUTFIT_COLLECTION_ITEM: {
+            const auto item = static_cast<std::uint32_t>(args[1]);
+            require(count == 2 && item && collections.contains(collection), hash);
+            if (unknown_clothes.contains(item))
+                return number(0);
+            collections[collection][item] = static_cast<std::uint32_t>(args[1] >> 32);
+            return number(1);
+        }
+        case MISC::_REMOVE_OUTFIT_COLLECTION_ITEMS_WITH_TAG: {
+            require(count == 2 && collections.contains(collection), hash);
+            auto& held = collections[collection];
+            const auto tagged = std::find_if(held.begin(), held.end(), [&](const auto& piece) {
+                return tags.contains(piece.first) && tags.at(piece.first) == static_cast<std::uint32_t>(args[1]);
+            });
+            if (tagged == held.end())
+                return number(0);
+            held.erase(tagged);
+            return number(1);
+        }
+        case MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION:
+            require(count == 1 && collections.contains(collection), hash);
+            return handle(loading_outfit == collection ? vise::NativeHandle{collection, 0xABCD00000001}
+                                                       : vise::NativeHandle{0xFF, 0xDCBA00000000});
+        case MISC::_HAS_OUTFIT_REQUEST_LOADED:
+            require(count == 2 && args[0] == loading_outfit && args[1] == 1, hash);
+            return number(outfit_polls-- <= 0);
+        case INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED:
+            require(count == 5 && entity == player && args[2] == loading_outfit && args[3] == 1 && !args[4] &&
+                    collections.contains(loading_outfit), hash);
+            ++dressings;
+            worn = collections[loading_outfit];
+            std::erase_if(worn, [&](const auto& piece) { return slipping_clothes.contains(piece.first); });
+            return number(1);
         case vise::story::mission_active_hash:
             require(!count, hash);
             return number(mission);
@@ -574,8 +641,12 @@ struct World {
         case PED::IS_PED_ON_FOOT:
             require(count == 2 && entity == player, hash);
             return number(!in_vehicle);
+        case ENTITY::SET_ENTITY_COLLISION:
+            require(count == 5 && known && args[2] == args[3] && !args[4], hash);
+            mark(passable, !args[2]);
+            return VISE_OK;
         case ENTITY::IS_ENTITY_IN_AIR:
-            require(count == 2 && entity == player, hash);
+            require(count == 2 && known, hash);
             return number(airborne);
         case PED::IS_PED_JUMPING:
             require(count == 2 && entity == player, hash);

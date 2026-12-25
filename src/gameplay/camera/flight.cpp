@@ -20,8 +20,13 @@ static constexpr std::array<float, camera_speed_names.size()> meters_per_second{
 void Flight::begin(const CameraView& from) noexcept
 {
     shot = from;
-    shot.rotation = {std::clamp(from.rotation.x, -steepest, steepest), 0, from.rotation.z};
+    face(from.rotation);
     velocity = {};
+}
+
+void Flight::face(Vec3 rotation) noexcept
+{
+    shot.rotation = {std::clamp(rotation.x, -steepest, steepest), 0, rotation.z};
 }
 
 void Flight::move(const Steering& steering, CameraSpeed speed, float seconds) noexcept

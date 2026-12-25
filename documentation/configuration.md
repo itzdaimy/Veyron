@@ -37,6 +37,10 @@ speed_unit=kmh
 speedometer_position=bottom_right
 camera_speed=normal
 camera_fov=60
+noclip_speed=normal
+bodyguard_kind=private_security
+bodyguard_weapon=own
+bodyguard_god_mode=0
 ```
 
 | Key | Values | Default |
@@ -68,8 +72,12 @@ camera_fov=60
 | `speedometer_position` | `bottom_right`, `bottom_middle` or `top_right` | `bottom_right` |
 | `camera_speed` | `slow`, `normal`, `fast` or `very_fast` | `normal` |
 | `camera_fov` | 20 to 110 degrees, a multiple of 5 | 60 |
+| `noclip_speed` | The same values as `camera_speed` | `normal` |
+| `bodyguard_kind` | `private_security`, `female_security`, `penthouse_security`, `bouncers`, `guardia`, `coast_guard`, `hitman` or `valentinas_bodyguard` | `private_security` |
+| `bodyguard_weapon` | `own`, `pistol`, `smg`, `rifle` or `shotgun` | `own` |
+| `bodyguard_god_mode` | `1` or `0` | `0` |
 
-Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `invisible`, `no_ragdoll`, `infinite_focus`, `infinite_breath`, `cops_ignore`, `everyone_ignore`, `super_jump`, `infinite_ammo`, `no_reload`, `drift_mode`, `nitrous`, `bulletproof_tires`, `infinite_fuel` and `no_crimes`. Other names are skipped. Any other value for `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power`, `top_speed`, `drive_style` or `drive_speed` means its default. With `remember_toggles=0`, Veyron ignores `toggles`, `run_speed`, `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power` and `top_speed`, and saves them as their defaults. Your loadouts, driving options, plate, speedometer and camera options are always kept. Freeze time, Freeze weather, Slow motion and Freeze the world are never saved.
+Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `invisible`, `no_ragdoll`, `infinite_focus`, `infinite_breath`, `cops_ignore`, `everyone_ignore`, `super_jump`, `infinite_ammo`, `no_reload`, `drift_mode`, `nitrous`, `bulletproof_tires`, `infinite_fuel` and `no_crimes`. Other names are skipped. Any other value for `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power`, `top_speed`, `drive_style` or `drive_speed` means its default. With `remember_toggles=0`, Veyron ignores `toggles`, `run_speed`, `damage`, `special_ammo`, `wind`, `traffic`, `people`, `engine_power` and `top_speed`, and saves them as their defaults. Your loadouts, driving options, plate, speedometer, camera, noclip and bodyguard options are always kept. Freeze time, Freeze weather, Slow motion and Freeze the world are never saved.
 
 Spawn option names are `warp_in`, `delete_previous`, `ready`, `remove_tracker` and `custom_plate`. `custom_plate` only counts when `plate` is set. Favorites and recent use the game's model names, such as `banshee`. Unknown option or model names are skipped, so a list survives a car being renamed or removed.
 
@@ -138,6 +146,44 @@ Every saved car is a `.json` file in `plugins/Veyron/garage`. You can copy, rena
 - `dirt` goes from 0 to 10. Heights and widths are in millimeters and camber is in degrees. Values outside the range in the menu are moved to the nearest limit.
 - `parts` has the game's hash of each slot with the hash of the part in it, or `none`. Paint is in there too. Parts that don't fit are skipped by the game.
 - Only the first 50 cars are listed.
+
+## Outfits
+
+Every saved outfit is a `.json` file in `plugins/Veyron/outfits`. You can copy, rename, share and delete these files yourself. Veyron reads the folder each time you open Outfits.
+
+```json
+{
+  "veyron_outfit": 1,
+  "name": "Beach day",
+  "character": "lucia",
+  "clothes": {
+    "CF773D5A": "44E21C90"
+  }
+}
+```
+
+- `veyron_outfit`, `character` and `clothes` are required. `character` is `jason` or `lucia`. Files without them, larger than 16 KB or with broken JSON are left alone and not listed, and `vise.log` says which one was skipped.
+- `name` follows the same rules as in profiles.
+- `clothes` has the game's hash of each piece with the hash of its variant, up to 128 pieces. Pieces the game doesn't know are skipped, and so is anything that belongs to a face, hair or body.
+- Only the first 50 outfits are listed.
+
+## Locations
+
+Every saved location is a `.json` file in `plugins/Veyron/locations`. You can copy, rename, share and delete these files yourself. Veyron reads the folder each time you open Saved locations.
+
+```json
+{
+  "veyron_location": 1,
+  "name": "Rooftop",
+  "position": [-1204.5, 318.2, 71.4],
+  "heading": 1.57
+}
+```
+
+- `veyron_location` and `position` are required. Files without them, with a position outside the map, larger than 16 KB or with broken JSON are left alone and not listed, and `vise.log` says which one was skipped.
+- `name` follows the same rules as in profiles.
+- `position` is east, north and height in meters. `heading` is the way you face, in radians.
+- Only the first 50 locations are listed.
 
 ## Header image
 

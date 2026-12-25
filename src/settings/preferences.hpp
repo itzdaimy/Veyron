@@ -2,6 +2,7 @@
 
 #include "game/plate/text.hpp"
 #include "gameplay/camera/options.hpp"
+#include "gameplay/player/bodyguards/options.hpp"
 #include "gameplay/player/movement/run_speed.hpp"
 #include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/autopilot/options.hpp"
@@ -29,6 +30,8 @@ struct Preferences {
     update::Version skip_update{};
     ToggleSet toggles = 0;
     std::uint16_t run_speed = run_speed::normal;
+    CameraSpeed noclip_speed = CameraSpeed::normal;
+    GuardOptions guards;
     WeaponOptions weapons;
     WorldOptions world;
     TuningOptions tuning;

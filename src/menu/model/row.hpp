@@ -33,13 +33,16 @@ enum class Setting : std::uint8_t {
     none, scale, opacity, remember, photos, updates, reset, run_speed, account, amount,
     damage, special_ammo, wind, slow_motion, traffic, people,
     engine_power, top_speed, drive_style, drive_speed, loadout,
-    speedometer, speed_unit, dash_spot, mix_layer, camera_speed, camera_fov, freeze_world
+    speedometer, speed_unit, dash_spot, mix_layer, camera_speed, camera_fov, freeze_world, noclip_speed,
+    guard_weapon, guard_god_mode
 };
 enum class ProfileAction : std::uint8_t {
     none, refresh, load, save_new, add_copied, open_folder, overwrite, show_file, copy_text, remove
 };
 enum class UpdateChoice : std::uint8_t { none, install, copy_link, later, skip };
 enum class GarageAction : std::uint8_t { none, refresh, park, spawn, put_on, replace, rename, remove };
+enum class OutfitAction : std::uint8_t { none, refresh, save, wear, undo, replace, rename, remove };
+enum class LocationAction : std::uint8_t { none, refresh, save, move_here, rename, remove };
 enum class PaintControl : std::uint8_t { none, primary, secondary, third, red, green, blue };
 
 struct Row {
@@ -63,13 +66,15 @@ struct Row {
     StancePart stance = StancePart::none;
     std::string_view note;
     std::string_view detail;
-    std::array<char, 16> value{};
+    std::array<char, 24> value{};
     bool on = false;
     bool pinned = false;
     std::uint8_t binding = 0;
     UpdateChoice update = UpdateChoice::none;
     ProfileAction profile = ProfileAction::none;
     GarageAction garage = GarageAction::none;
+    OutfitAction outfit = OutfitAction::none;
+    LocationAction location = LocationAction::none;
 
     std::string_view shown_value() const noexcept { return value.data(); }
 };

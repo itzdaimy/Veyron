@@ -9,7 +9,7 @@ static constexpr Icon kind_icons[] = {
 };
 static_assert(std::size(kind_icons) == places::kind_names.size());
 
-static void format_distance(Row& row, float meters, SpeedUnit unit) noexcept
+void format_distance(Row& row, float meters, SpeedUnit unit) noexcept
 {
     const float feet = meters * 3.28084f;
     if (unit == SpeedUnit::mph && feet < 1000)

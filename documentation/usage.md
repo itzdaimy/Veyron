@@ -42,11 +42,13 @@ The results are the real options. Select flips a toggle, runs an action or opens
 | Heal & armor | Fills your health and body armor. Also works during missions. |
 | God mode | Toggle. You take no damage. |
 | Invisible | Toggle. Hides your character. It is only visual, people still notice you. |
-| Movement | Opens Run speed, Super jump and No ragdoll. |
+| Movement | Opens Run speed, Super jump, No ragdoll and noclip. |
 | Abilities | Opens Infinite stamina, Infinite Focus and Infinite breath. |
 | Wanted & police | Opens the wanted level and police options. |
 | Money | Opens your wallet, bank and stash. |
 | Animations | Opens the animations, described below. |
+| Outfits | Opens your saved outfits, described below. |
+| Bodyguards | Opens your bodyguards, described below. |
 
 #### Movement
 
@@ -55,6 +57,12 @@ The results are the real options. Select flips a toggle, runs an action or opens
 | Run speed | 1.00x to 3.00x in steps of 0.25. Only works on foot. |
 | Super jump | Toggle. Jumps take you about 8 meters up, and you land without getting hurt. |
 | No ragdoll | Toggle. You stay on your feet when something hits you, explosions included. |
+| Start noclip | Closes the menu and flies you, or the vehicle you are in, through walls and ground. It becomes Stop noclip while you fly. |
+| Noclip speed | Slow, Normal, Fast or Very fast. |
+
+Noclip has the controls of the [free camera](#camera), without zoom and tilt: you fly where the game's own camera looks. They show at the bottom of the screen for five seconds. Backspace, Circle or B stops, and F3 opens the menu while you hover.
+
+You and your vehicle can't get hurt until you have landed, for 8 seconds at most. If you stop inside a floor, you are put on top of it. Noclip only works in free roam and stops by itself when a mission starts, when you die, when you switch characters and when you get in or out of a vehicle. Teleporting and the free camera stop it too. It never starts by itself.
 
 #### Abilities
 
@@ -98,6 +106,43 @@ Money changes are saved with your story, so back up your save first. If VISE is 
 | Groups | Dance, Sit, Lean, Lie down, Stand, Smoke & drink, Phone & camera, Workout and Work & chores, 640 animations in total. Left and Right jump four at a time. |
 
 An animation plays on the spot until you walk or choose Stop animation, also with the menu closed. Animations for sitting, leaning and lying down play without furniture, so stand in front of a chair, wall or bed for the best result. They only work on foot in free roam.
+
+#### Outfits
+
+| Option | What it does |
+| --- | --- |
+| Save this outfit | Saves the clothes, shoes, hats, glasses and jewelry you have on, up to 50 outfits. |
+| Undo outfit change | Puts back what you wore before the last change. |
+
+Your outfits are listed below that, with the character they belong to. Pick one for these options:
+
+| Option | What it does |
+| --- | --- |
+| Wear | Puts it on. It takes a moment, and the menu says how many pieces are on if some are missing. |
+| Save over it | Replaces the saved outfit with what you are wearing. |
+| Rename | Type a new name and press Enter. Needs a keyboard. |
+| Delete | Deletes the outfit and its file. It asks you to press again first. |
+
+Your face, hair and body stay as they are. An outfit only fits the character who wore it, so Lucia can't wear Jason's. Outfits only work in free roam as Jason or Lucia.
+
+Veyron doesn't change your story wardrobe or your save. The game puts its own clothes back when you load a save, change in a wardrobe or start some missions. Wear the outfit again after that. See [the file format](configuration.md#outfits) to share one.
+
+#### Bodyguards
+
+| Option | What it does |
+| --- | --- |
+| Hire | Use Left and Right to pick a kind, then Select to hire one. You can have up to 7. |
+| Weapon | Their own, Pistol, SMG, Rifle or Shotgun, for the ones you have and hire later. If a weapon doesn't arrive, they keep their own. |
+| Bodyguard god mode | Toggle. Your bodyguards take no damage. |
+| Bring them here | Puts them next to you, or in your vehicle if there is room. |
+| Heal them | Fills their health and body armor. |
+| Send them away | Removes all of them. |
+
+The kinds are Private security, Female security, Penthouse security, Bouncers, Guardia, Coast Guard, Hitman and Valentina's bodyguard. Police can't be bodyguards, because the game turns them against you as soon as you are wanted.
+
+They follow you, get in your vehicle and fight whoever fights you. Without a free seat they stay behind. Someone who is more than 60 meters away is brought back once you are on foot and they are not shooting. A bodyguard who dies leaves the group.
+
+Bodyguards only work in free roam. When a mission starts or you switch characters, they stop following you. The kind, weapon and god mode are saved, the people are not.
 
 ### Weapons
 
@@ -282,6 +327,7 @@ When a car is selected, a card next to the menu shows the game's photo of it wit
 | --- | --- |
 | To waypoint | Teleports to your map waypoint. Without one it says “Set a map waypoint first”. |
 | Places | Opens 876 shops, garages, banks and other places, described below. |
+| Saved locations | Opens your own spots, described below. |
 | Location | Use Left and Right to pick one of 18 landmarks, then Select to go there. |
 | To my car | Teleports you next to the last vehicle you were in. You have to be on foot. If the game already removed it, it says “Your car is gone”. |
 | Undo teleport | Returns you to where you were before the last teleport, facing the same way. Use it again to go back. |
@@ -295,6 +341,19 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 Places has eleven kinds: Gun stores, Pay 'n' Spray & garages, Safehouses & properties, Clothing, Gyms, Tattoos, Pawn shops & jewelers, Banks, Gas stations, Food & drinks and Shops. The nearest place is on top, with the distance on the right. Select takes you there at street level. If there is no ground at that height, Veyron looks higher up. Search finds a place by name, and so does Search on Home. It needs a keyboard.
 
 Places can be closed, for example when you haven't reached them in the story. Going there does not open them.
+
+#### Saved locations
+
+Save this spot keeps where you stand and which way you face, up to 50 spots. A spot gets the name of the nearest shop, garage or other place within 100 meters. Your spots are listed below that, with the distance on the right. Pick one for these options:
+
+| Option | What it does |
+| --- | --- |
+| Teleport | Takes you back to exactly that spot, also indoors, with the vehicle you are in. |
+| Move it here | Replaces the saved spot with where you stand now. |
+| Rename | Type a new name and press Enter. Needs a keyboard. |
+| Delete | Deletes the spot and its file. It asks you to press again first. |
+
+Undo teleport works here too. See [the file format](configuration.md#locations) to share one.
 
 ### World
 
@@ -338,11 +397,11 @@ Your character stays in place and can't get hurt. If you were driving, your car 
 
 ### Profiles
 
-A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, number plate, saved cars, favorites, recent cars, spawn options, speedometer, camera and menu settings are not part of it.
+A profile is your whole setup under a name: all toggles, run speed, weapon and world options, engine power, top speed, and the driving style and speed. Your loadouts, number plate, saved cars, outfits, locations, bodyguards, noclip speed, favorites, recent cars, spawn options, speedometer, camera and menu settings are not part of it.
 
 | Option | What it does |
 | --- | --- |
-| Everything off | Turns off every toggle and puts run speed, damage, special ammo, wind, slow motion, traffic, people, engine power and top speed back to normal. It also stops Drive to waypoint, the free camera and the animation that is playing. Money, weapons, your wanted level, the time and your car's looks stay as they are. |
+| Everything off | Turns off every toggle and puts run speed, damage, special ammo, wind, slow motion, traffic, people, engine power and top speed back to normal. It also stops Drive to waypoint, the free camera, noclip and the animation that is playing, and sends your bodyguards away. Money, weapons, your wanted level, the time and your car's looks stay as they are. |
 | Save as new | Type a name and press Enter to save your current setup. Without a name, or with a controller, it becomes Profile 1, Profile 2 and so on. |
 | Add from clipboard | Adds a profile someone shared as text. Copy the text first. Adding a profile never loads it. |
 | Open folder | Opens the folder with your profiles. |

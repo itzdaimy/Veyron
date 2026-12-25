@@ -11,6 +11,7 @@ struct BarStyle {
     Prompts prompts = Prompts::keyboard;
     std::uint8_t scale = 100;
     std::uint8_t opacity = 95;
+    bool lens = true;
 };
 
 class CameraBar {

@@ -101,6 +101,7 @@ int main()
     test_speedometer(1280, 720, {{true, SpeedUnit::kmh, DashSpot::bottom_right}, 0, 80}, L"speedometer-small.png");
     test_camera_bar(1920, 1080, {}, L"camera-bar.png");
     test_camera_bar(1920, 1080, {Prompts::playstation}, L"camera-bar-playstation.png");
+    test_camera_bar(1920, 1080, {Prompts::keyboard, 100, 95, false}, L"noclip-bar.png");
     test_camera_bar(1280, 720, {Prompts::xbox, 80}, L"camera-bar-small.png");
     test_camera_bar(1920, 1440, {Prompts::keyboard, 125}, L"camera-bar-large.png");
     GdiplusShutdown(token);

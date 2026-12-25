@@ -18,6 +18,8 @@ public:
     void begin(const CameraView& from) noexcept;
     void move(const Steering& steering, CameraSpeed speed, float seconds) noexcept;
     void set_fov(float fov) noexcept { shot.fov = fov; }
+    void place(vise::Vec3 position) noexcept { shot.position = position; }
+    void face(vise::Vec3 rotation) noexcept;
     const CameraView& view() const noexcept { return shot; }
 
 private:

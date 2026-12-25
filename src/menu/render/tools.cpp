@@ -9,7 +9,7 @@ namespace veyron::ui {
 static bool teleporting(Tool tool) noexcept
 {
     return tool == Tool::waypoint || tool == Tool::place || tool == Tool::location || tool == Tool::undo_teleport ||
-           tool == Tool::to_my_car || tool == Tool::to_camera;
+           tool == Tool::to_my_car || tool == Tool::to_camera || tool == Tool::saved_location;
 }
 
 static std::string_view waiting_for(Tool tool) noexcept
@@ -73,7 +73,20 @@ static bool success(ToolResult result) noexcept
     case ToolResult::car_ready:
     case ToolResult::car_renamed:
     case ToolResult::car_deleted:
+    case ToolResult::outfit_on:
+    case ToolResult::clothes_back:
+    case ToolResult::outfit_saved:
+    case ToolResult::outfit_renamed:
+    case ToolResult::outfit_deleted:
+    case ToolResult::location_saved:
+    case ToolResult::location_renamed:
+    case ToolResult::location_deleted:
     case ToolResult::camera_stopped:
+    case ToolResult::noclip_stopped:
+    case ToolResult::guard_hired:
+    case ToolResult::guards_brought:
+    case ToolResult::guards_healed:
+    case ToolResult::guards_gone:
     case ToolResult::map_revealed:
         return true;
     default:
@@ -215,7 +228,8 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::story_character_only: return "Play as Jason or Lucia first";
     case ToolResult::fitting: return "Fitting parts";
     case ToolResult::still_fitting: return "Still fitting the last parts";
-    case ToolResult::part_fitted: return "It's on";
+    case ToolResult::part_fitted:
+    case ToolResult::outfit_on: return "It's on";
     case ToolResult::part_refused: return "This car didn't take that part";
     case ToolResult::some_parts:
         return written(buffer, std::snprintf(buffer, size, "%d of %d parts are on", menu.arrived, menu.expected), size);
@@ -240,14 +254,46 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
             return written(buffer, std::snprintf(buffer, size, "Ready, %d of %d parts are on", menu.arrived,
                                                  menu.expected), size);
         return "Ready";
-    case ToolResult::car_renamed: return "Renamed";
+    case ToolResult::car_renamed:
+    case ToolResult::location_renamed:
+    case ToolResult::outfit_renamed: return "Renamed";
     case ToolResult::car_deleted: return "Car deleted";
     case ToolResult::car_failed: return "Couldn't change the car file";
     case ToolResult::wrong_model: return "Get in the same model first";
     case ToolResult::cant_save: return "This vehicle can't be saved";
     case ToolResult::camera_stopped: return "Camera stopped";
+    case ToolResult::noclip_stopped: return "Noclip stopped";
+    case ToolResult::hiring: return "Hiring";
+    case ToolResult::guard_hired: return "Bodyguard hired";
+    case ToolResult::guard_missing: return "They didn't show up";
+    case ToolResult::guard_is_police: return "The game sees them as police";
+    case ToolResult::guard_unarmed: return "They kept their own weapon";
+    case ToolResult::guards_full: return "You can have up to 7 bodyguards";
+    case ToolResult::no_guards: return "Hire a bodyguard first";
+    case ToolResult::guards_brought: return "Your bodyguards are here";
+    case ToolResult::guards_healed: return "Bodyguards healed";
+    case ToolResult::guards_gone: return "Bodyguards sent away";
     case ToolResult::camera_refused: return "The game didn't start the camera";
     case ToolResult::no_camera: return "Start the free camera first";
+    case ToolResult::changing: return "Changing";
+    case ToolResult::still_changing: return "Still changing";
+    case ToolResult::some_clothes:
+        return written(buffer, std::snprintf(buffer, size, "%d of %d pieces are on", menu.arrived, menu.expected), size);
+    case ToolResult::outfit_refused: return "The game didn't take this outfit";
+    case ToolResult::outfit_timed_out: return "The clothes didn't load";
+    case ToolResult::clothes_back: return "Your old clothes are back";
+    case ToolResult::clothes_unreadable: return "Couldn't read your clothes";
+    case ToolResult::nothing_worn: return "You're not wearing anything";
+    case ToolResult::saved_for_jason: return "Saved for Jason";
+    case ToolResult::saved_for_lucia: return "Saved for Lucia";
+    case ToolResult::outfit_saved: return "Outfit saved";
+    case ToolResult::outfits_full: return "You can keep up to 50 outfits";
+    case ToolResult::outfit_deleted: return "Outfit deleted";
+    case ToolResult::outfit_failed: return "Couldn't change the outfit file";
+    case ToolResult::location_saved: return "Location saved";
+    case ToolResult::locations_full: return "You can keep up to 50 locations";
+    case ToolResult::location_deleted: return "Location deleted";
+    case ToolResult::location_failed: return "Couldn't change the location file";
     case ToolResult::confirm_reveal: return "Can't be undone. Press again.";
     case ToolResult::revealing_map: return "Clearing the fog";
     case ToolResult::map_revealed: return "Map revealed";
@@ -263,7 +309,8 @@ void tool_note(const Drawing& d, const Menu& menu, const Row& row, float y) noex
     const bool waiting = menu.result == ToolResult::checking || menu.result == ToolResult::spawning ||
                          menu.result == ToolResult::fetching || menu.result == ToolResult::downloading ||
                          menu.result == ToolResult::fitting || menu.result == ToolResult::reading_paints ||
-                         menu.result == ToolResult::revealing_map;
+                         menu.result == ToolResult::revealing_map || menu.result == ToolResult::changing ||
+                         menu.result == ToolResult::hiring;
     if (menu.result == ToolResult::none || waiting) {
         d.text(text, 22, y, 16, muted, VISE_TEXT_ALIGN_LEFT, Face::body);
         if (waiting) {

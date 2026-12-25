@@ -77,13 +77,27 @@ void Menu::opened() noexcept
     open_update();
 }
 
+void Menu::enter(PageKind kind) noexcept
+{
+    while (selected().target.kind != kind && row() + 1 < rows())
+        navigator.select(row() + 1, rows());
+    navigator.open({kind});
+}
+
 void Menu::open_camera(ToolResult news) noexcept
 {
     home();
-    while (selected().target.kind != PageKind::camera && row() + 1 < rows())
-        navigator.select(row() + 1, rows());
-    navigator.open({PageKind::camera});
+    enter(PageKind::camera);
     result = news;
+}
+
+void Menu::open_noclip() noexcept
+{
+    home();
+    enter(PageKind::player);
+    enter(PageKind::movement);
+    while (selected().tool != Tool::noclip && row() + 1 < rows())
+        navigator.select(row() + 1, rows());
 }
 
 void Menu::open_update() noexcept
@@ -140,17 +154,36 @@ void Menu::set_profiles(const ProfileList& list, ToolResult outcome, int saved) 
         navigator.select(saved >= 0 ? first_profile_row + saved : row(), rows());
 }
 
+void Menu::show_saved(const SavedPages& pages, ToolResult outcome, bool finished, int chosen) noexcept
+{
+    result = outcome;
+    if (page().kind == pages.name && (finished || outcome == ToolResult::none))
+        navigator.back();
+    if (page().kind == pages.item && finished)
+        navigator.back();
+    if (page().kind == pages.list)
+        navigator.select(chosen >= 0 ? pages.first_row + chosen : row(), rows());
+}
+
 void Menu::set_garage(const GarageList& list, ToolResult outcome, int chosen) noexcept
 {
     garage = list;
-    result = outcome;
-    const bool finished = outcome == ToolResult::car_renamed || outcome == ToolResult::car_deleted;
-    if (page().kind == PageKind::car_name && (finished || outcome == ToolResult::none))
-        navigator.back();
-    if (page().kind == PageKind::saved_car && finished)
-        navigator.back();
-    if (page().kind == PageKind::garage)
-        navigator.select(chosen >= 0 ? first_car_row + chosen : row(), rows());
+    show_saved({PageKind::garage, PageKind::saved_car, PageKind::car_name, first_car_row}, outcome,
+               outcome == ToolResult::car_renamed || outcome == ToolResult::car_deleted, chosen);
+}
+
+void Menu::set_outfits(const OutfitList& list, ToolResult outcome, int chosen) noexcept
+{
+    outfits = list;
+    show_saved({PageKind::outfits, PageKind::saved_outfit, PageKind::outfit_name, first_outfit_row}, outcome,
+               outcome == ToolResult::outfit_renamed || outcome == ToolResult::outfit_deleted, chosen);
+}
+
+void Menu::set_locations(const LocationList& list, ToolResult outcome, int chosen) noexcept
+{
+    locations = list;
+    show_saved({PageKind::locations, PageKind::saved_location, PageKind::location_name, first_location_row}, outcome,
+               outcome == ToolResult::location_renamed || outcome == ToolResult::location_deleted, chosen);
 }
 
 void Menu::set_shelf(const PartShelf& found, bool opened) noexcept
@@ -226,6 +259,8 @@ Command Menu::choose(const Row& row) noexcept
             preferences.speedometer.shown = !preferences.speedometer.shown;
         else if (row.setting == Setting::freeze_world)
             freeze_world = !freeze_world;
+        else if (row.setting == Setting::guard_god_mode)
+            preferences.guards.god_mode = !preferences.guards.god_mode;
         return {};
     default:
         break;
@@ -236,6 +271,10 @@ Command Menu::choose(const Row& row) noexcept
         return choose_profile(row.profile);
     if (row.garage != GarageAction::none)
         return choose_car(row.garage);
+    if (row.outfit != OutfitAction::none)
+        return choose_outfit(row.outfit);
+    if (row.location != LocationAction::none)
+        return choose_location(row.location);
     if (row.setting == Setting::reset) {
         auto kept = Preferences{};
         apply(kept, setup_of(preferences));
@@ -243,6 +282,8 @@ Command Menu::choose(const Row& row) noexcept
         kept.plate = preferences.plate;
         kept.speedometer = preferences.speedometer;
         kept.camera = preferences.camera;
+        kept.noclip_speed = preferences.noclip_speed;
+        kept.guards = preferences.guards;
         kept.favorites = preferences.favorites;
         kept.recent = preferences.recent;
         preferences = kept;
@@ -285,8 +326,7 @@ Command Menu::open(PageId target) noexcept
             profile_name = {};
             return choose_profile(ProfileAction::save_new);
         }
-        const bool search_page = target.kind != PageKind::plate_text && target.kind != PageKind::car_name;
-        result = search_page ? ToolResult::needs_keyboard : ToolResult::typing_needs_keyboard;
+        result = searches(target.kind) ? ToolResult::needs_keyboard : ToolResult::typing_needs_keyboard;
         return {};
     }
     result = ToolResult::none;
@@ -306,11 +346,27 @@ Command Menu::open(PageId target) noexcept
         fill(plate_input, preferences.plate.view());
     else if (target.kind == PageKind::car_name)
         fill(car_name, garage.at(target.argument) ? garage.at(target.argument)->name() : std::string_view{});
+    else if (target.kind == PageKind::outfit_name)
+        fill(outfit_name, outfits.at(target.argument) ? outfits.at(target.argument)->name() : std::string_view{});
+    else if (target.kind == PageKind::location_name)
+        fill(location_name, locations.at(target.argument) ? locations.at(target.argument)->name() : std::string_view{});
     else if (target.kind == PageKind::garage)
         return choose_car(GarageAction::refresh);
+    else if (target.kind == PageKind::outfits)
+        return choose_outfit(OutfitAction::refresh);
+    else if (target.kind == PageKind::locations)
+        return choose_location(LocationAction::refresh);
     else if (typed)
         refresh_search();
     return target.kind == PageKind::profiles ? choose_profile(ProfileAction::refresh) : Command{};
+}
+
+bool Menu::confirmed(bool deleting) noexcept
+{
+    if (!deleting || result == ToolResult::confirm_delete)
+        return true;
+    result = ToolResult::confirm_delete;
+    return false;
 }
 
 Command Menu::choose_profile(ProfileAction action) noexcept
@@ -323,10 +379,8 @@ Command Menu::choose_profile(ProfileAction action) noexcept
         }
         return {};
     }
-    if (action == ProfileAction::remove && result != ToolResult::confirm_delete) {
-        result = ToolResult::confirm_delete;
+    if (!confirmed(action == ProfileAction::remove))
         return {};
-    }
     Command command{Command::Kind::profile};
     command.profile = action;
     command.choice = chosen;
@@ -335,13 +389,31 @@ Command Menu::choose_profile(ProfileAction action) noexcept
 
 Command Menu::choose_car(GarageAction action) noexcept
 {
-    if (action == GarageAction::remove && result != ToolResult::confirm_delete) {
-        result = ToolResult::confirm_delete;
+    if (!confirmed(action == GarageAction::remove))
         return {};
-    }
     Command command{Command::Kind::garage};
     command.garage = action;
     command.choice = page().kind == PageKind::garage ? -1 : page().argument;
+    return command;
+}
+
+Command Menu::choose_outfit(OutfitAction action) noexcept
+{
+    if (!confirmed(action == OutfitAction::remove))
+        return {};
+    Command command{Command::Kind::outfit};
+    command.outfit = action;
+    command.choice = page().argument;
+    return command;
+}
+
+Command Menu::choose_location(LocationAction action) noexcept
+{
+    if (!confirmed(action == LocationAction::remove))
+        return {};
+    Command command{Command::Kind::location};
+    command.location = action;
+    command.choice = page().argument;
     return command;
 }
 
@@ -445,6 +517,9 @@ Command Menu::choose_tool(const Row& row) noexcept
     case Tool::place:
         command.choice = row.place;
         break;
+    case Tool::saved_location:
+        command.choice = page().argument;
+        break;
     case Tool::reveal_map:
         if (result == ToolResult::revealing_map)
             return {};
@@ -533,6 +608,13 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
         if (temper() != Temper::unknown)
             picked_temper = static_cast<Temper>(turn(static_cast<int>(temper()), step, temper_names.size()));
         result = ToolResult::none;
+    } else if (row.tool == Tool::hire_guard) {
+        auto& kind = preferences.guards.kind;
+        kind = static_cast<GuardKind>(turn(static_cast<int>(kind), step, guard_kind_names.size()));
+        result = ToolResult::none;
+    } else if (row.setting == Setting::guard_weapon) {
+        auto& chosen = preferences.guards.weapon;
+        chosen = static_cast<GuardWeapon>(turn(static_cast<int>(chosen), step, guard_weapon_names.size()));
     } else if (row.setting == Setting::scale) {
         preferences.scale = static_cast<std::uint8_t>(slide(preferences.scale, 5 * step, 80, 125, cycle));
     } else if (row.setting == Setting::opacity) {
@@ -567,9 +649,9 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
         auto& spot = preferences.speedometer.spot;
         spot = static_cast<DashSpot>(turn(static_cast<int>(spot), step, dash_spot_names.size()));
     } else if (row.setting == Setting::camera_speed) {
-        const int speed = slide(static_cast<int>(preferences.camera.speed), step, 0,
-                                static_cast<int>(camera_speed_names.size()) - 1, cycle);
-        preferences.camera.speed = static_cast<CameraSpeed>(speed);
+        preferences.camera.speed = next_level(camera_speeds, preferences.camera.speed, step, cycle);
+    } else if (row.setting == Setting::noclip_speed) {
+        preferences.noclip_speed = next_level(camera_speeds, preferences.noclip_speed, step, cycle);
     } else if (row.setting == Setting::camera_fov) {
         preferences.camera.fov = static_cast<std::uint8_t>(
             slide(preferences.camera.fov, 5 * step, narrowest_fov, widest_fov, cycle));

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gameplay/camera/options.hpp"
+#include "gameplay/player/bodyguards/options.hpp"
 #include "gameplay/toggle.hpp"
 #include "gameplay/vehicle/autopilot/options.hpp"
 #include "gameplay/vehicle/speed/options.hpp"
@@ -53,6 +54,10 @@ std::string_view dash_name(DashSpot spot) noexcept;
 void read_dash(std::string_view text, DashSpot& spot) noexcept;
 std::string_view camera_speed_name(CameraSpeed speed) noexcept;
 void read_camera_speed(std::string_view text, CameraSpeed& speed) noexcept;
+std::string_view guard_kind_name(GuardKind kind) noexcept;
+void read_guard_kind(std::string_view text, GuardKind& kind) noexcept;
+std::string_view guard_weapon_name(GuardWeapon weapon) noexcept;
+void read_guard_weapon(std::string_view text, GuardWeapon& weapon) noexcept;
 void read_run_speed(std::string_view text, std::uint16_t& speed) noexcept;
 
 template <typename Value, std::size_t Size>

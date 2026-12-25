@@ -2,6 +2,7 @@
 #include "input/gamepad.hpp"
 #include "platform/platform.hpp"
 #include "vise/controls.hpp"
+#include "../gameplay/crowd.hpp"
 #include "../gameplay/world.hpp"
 
 #include <vise_game.hpp>
@@ -50,6 +51,7 @@ bool swapping = false;
 std::set<int> held_keys;
 std::filesystem::path preferences;
 test::World world;
+test::Crowd crowd;
 std::set<std::uint32_t> disabled[3];
 bool fail_controls = false;
 bool bridge_available = true;
@@ -76,7 +78,7 @@ vise_host_api_v1 make_host()
         return VISE_OK;
     };
     host.resolve_native_name = [](void*, vise_str_view_t name, uint64_t* out) {
-        return world.resolve(vise::view(name), *out);
+        return crowd.resolve(vise::view(name), *out) ? VISE_OK : world.resolve(vise::view(name), *out);
     };
     host.is_menu_open = [](void*, int32_t* open) {
         *open = menu_open;
@@ -91,6 +93,8 @@ vise_host_api_v1 make_host()
             CHECK(disabled[group].insert(static_cast<std::uint32_t>(call->args[1])).second || swapping);
             return fail_controls ? VISE_ERR_UNAVAILABLE : VISE_OK;
         }
+        if (const auto handled = crowd.invoke(world, hash, *call))
+            return *handled;
         return world.invoke(hash, *call);
     };
     host.register_tick = [](void*, vise_tick_fn fn, void*, vise_handle_t* handle) {
@@ -163,7 +167,7 @@ void render(bool visible)
 
 bool filming()
 {
-    return world.filming;
+    return world.filming || !world.passable.empty();
 }
 
 void step(bool visible)
@@ -509,8 +513,7 @@ void test_animation()
     toggle();
     step(true);
     press(VK_RETURN);
-    press(VK_UP);
-    press(VK_RETURN);
+    open("Animations");
     CHECK(screen.find("Stop animation") != std::string::npos);
     press(VK_DOWN);
     press(VK_DOWN);
@@ -725,6 +728,171 @@ void test_garage()
     CHECK(screen.find("Spawning") != std::string::npos);
     wait_for("Needs GTA VI 1.0.2.1");
     CHECK(world.created);
+    toggle();
+    step(false);
+    std::filesystem::remove_all(folder.parent_path());
+}
+
+void test_outfits()
+{
+    using vise::game::joaat32;
+    const auto folder = preferences.parent_path() / "Veyron" / "outfits";
+    world = {};
+    world.character = joaat32("player_jason");
+    world.tags = {{0x10, joaat32("heads")}, {0x20, joaat32("tops")}, {0x21, joaat32("tops")}};
+    world.worn = {{0x10, 1}, {0x20, 2}};
+    toggle();
+    step(true);
+    open("Player");
+    open("Outfits");
+    press(VK_RETURN);
+    CHECK(screen.find("Outfit saved") != std::string::npos && std::filesystem::exists(folder / "Jason outfit.json"));
+    world.worn = {{0x10, 1}, {0x21, 2}};
+    open("Jason outfit");
+    press(VK_RETURN);
+    CHECK(screen.find("Changing") != std::string::npos);
+    const auto settle = [] {
+        for (int i = 0; i < 3; ++i) {
+            clock_ms += 400;
+            step(true);
+        }
+    };
+    settle();
+    wait_for("It's on");
+    CHECK(world.worn.contains(0x20) && !world.worn.contains(0x21) && world.collections.empty());
+    press(VK_BACK);
+    open("Undo outfit change");
+    settle();
+    wait_for("Your old clothes are back");
+    CHECK(world.worn.contains(0x21));
+    toggle();
+    step(false);
+    std::filesystem::remove_all(folder.parent_path());
+}
+
+void test_noclip()
+{
+    world = {};
+    world.game_view = {0, 0, 0};
+    world.ground = 0.f;
+    toggle();
+    step(true);
+    open("Player");
+    open("Movement");
+    pick("Start noclip");
+    flying = bar_expected = true;
+    expected_flags = VH_BLOCK_PAD_NAV | VH_BLOCK_KEYBOARD;
+    held_keys = {'W'};
+    key(nullptr, VK_RETURN, 1, 0);
+    swap_input();
+    const auto fly = [](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            clock_ms += 16;
+            step(false);
+        }
+    };
+    fly(60);
+    CHECK(world.position.y > 30 && world.passable.contains(world.player.lo) && world.frozen.contains(world.player.lo));
+    CHECK(world.invincible.contains(world.player.lo) && screen.find("STOP") != std::string::npos);
+    CHECK(screen.find("ZOOM") == std::string::npos);
+
+    held_keys.clear();
+    clock_ms += 5000;
+    bar_expected = false;
+    step(false);
+    flying = false;
+    expected_flags = VH_BLOCK_PAD_NAV;
+    toggle();
+    step(true);
+    CHECK(screen.find("MOVEMENT") != std::string::npos && screen.find("Stop noclip") != std::string::npos);
+    for (int i = 0; i < 90; ++i)
+        step(true);
+    const auto y = world.position.y;
+    step(true);
+    CHECK(world.position.y - y < 0.001f);
+    press(VK_RETURN);
+    CHECK(screen.find("Noclip stopped") != std::string::npos && world.passable.empty() && world.frozen.empty());
+    toggle();
+    step(false);
+    fly(100);
+    CHECK(world.invincible.empty());
+    CHECK(read_settings().find("camera_fov=60\nnoclip_speed=normal\n") != std::string::npos);
+}
+
+void test_bodyguards()
+{
+    world = {};
+    world.ground = 29.f;
+    crowd = {};
+    toggle();
+    step(true);
+    open("Player");
+    open("Bodyguards");
+    press(VK_RIGHT);
+    CHECK(screen.find("Female security") != std::string::npos);
+    press(VK_RETURN);
+    CHECK(screen.find("Hiring") != std::string::npos);
+    for (int i = 0; i < 10; ++i) {
+        clock_ms += 100;
+        step(true);
+    }
+    CHECK(screen.find("Bodyguard hired") != std::string::npos && crowd.people.size() == 1);
+    pick("Weapon");
+    CHECK(screen.find("Their own") != std::string::npos);
+    press(VK_RIGHT);
+    pick("Bodyguard god mode");
+    press(VK_RETURN);
+    for (int i = 0; i < 10; ++i) {
+        clock_ms += 300;
+        step(true);
+    }
+    const auto& guard = crowd.people.begin()->second;
+    CHECK(guard.invincible && guard.in_hand == 0x5875B5DC && !world.invincible.contains(world.player.lo));
+    CHECK(read_settings().find("bodyguard_kind=female_security\nbodyguard_weapon=pistol\nbodyguard_god_mode=1\n") !=
+          std::string::npos);
+    pick("Heal them");
+    press(VK_RETURN);
+    CHECK(screen.find("Bodyguards healed") != std::string::npos && guard.health == 200);
+    pick("Send them away");
+    press(VK_RETURN);
+    CHECK(screen.find("Bodyguards sent away") != std::string::npos && crowd.people.empty());
+    press(VK_RETURN);
+    CHECK(screen.find("Hire a bodyguard first") != std::string::npos);
+
+    pick("Hire");
+    press(VK_RETURN);
+    for (int i = 0; i < 10; ++i) {
+        clock_ms += 100;
+        step(true);
+    }
+    CHECK(crowd.people.size() == 1);
+    toggle();
+    step(false);
+    world.mission = true;
+    clock_ms += 600;
+    step(false);
+    CHECK(crowd.people.begin()->second.let_go);
+    world.mission = false;
+}
+
+void test_locations()
+{
+    const auto folder = preferences.parent_path() / "Veyron" / "locations";
+    world = {};
+    world.position = {9000, 9000, 40};
+    world.scene_loaded = true;
+    toggle();
+    step(true);
+    open("Teleport");
+    open("Saved locations");
+    press(VK_RETURN);
+    CHECK(screen.find("Location saved") != std::string::npos && std::filesystem::exists(folder / "Location.json"));
+    world.position = {100, 200, 5};
+    open("Location");
+    press(VK_RETURN);
+    CHECK(screen.find("Teleporting") != std::string::npos);
+    wait_for("Teleported");
+    CHECK(world.position.x == 9000 && world.position.z == 40 && world.frozen.empty());
     toggle();
     step(false);
     std::filesystem::remove_all(folder.parent_path());
@@ -1168,6 +1336,10 @@ int main()
     test_last_car();
     test_speedometer();
     test_garage();
+    test_outfits();
+    test_noclip();
+    test_bodyguards();
+    test_locations();
     test_camera();
     test_places();
     toggle();

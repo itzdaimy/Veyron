@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.7.0 LANGUAGES CXX)
+project(Veyron VERSION 0.7.1 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -106,13 +106,16 @@ add_library(veyron_menu STATIC
     src/menu/pages/pages.cpp
     src/menu/pages/player/abilities.cpp
     src/menu/pages/player/animations.cpp
+    src/menu/pages/player/bodyguards.cpp
     src/menu/pages/player/money.cpp
     src/menu/pages/player/movement.cpp
+    src/menu/pages/player/outfits.cpp
     src/menu/pages/player/player.cpp
     src/menu/pages/player/police.cpp
     src/menu/pages/profiles/profiles.cpp
     src/menu/pages/search.cpp
     src/menu/pages/settings.cpp
+    src/menu/pages/teleport/locations.cpp
     src/menu/pages/teleport/places.cpp
     src/menu/pages/teleport/teleport.cpp
     src/menu/pages/update.cpp
@@ -167,16 +170,24 @@ add_library(veyron_gameplay STATIC
     src/gameplay/law/heat.cpp
     src/gameplay/law/record/record.cpp
     src/gameplay/player/animations/performer.cpp
+    src/gameplay/player/bodyguards/loyalty.cpp
+    src/gameplay/player/bodyguards/recruiter.cpp
+    src/gameplay/player/bodyguards/squad.cpp
+    src/gameplay/player/character.cpp
     src/gameplay/player/health.cpp
     src/gameplay/player/money/money.cpp
     src/gameplay/player/movement/landing.cpp
     src/gameplay/player/movement/movement.cpp
+    src/gameplay/player/movement/noclip.cpp
     src/gameplay/player/movement/running.cpp
     src/gameplay/player/movement/super_jump.cpp
+    src/gameplay/player/outfits/collection.cpp
+    src/gameplay/player/outfits/tailor.cpp
     src/gameplay/player/player.cpp
     src/gameplay/player/toggles.cpp
     src/gameplay/toggles.cpp
     src/gameplay/tools.cpp
+    src/gameplay/travel/saved/spot.cpp
     src/gameplay/travel/teleport.cpp
     src/gameplay/vehicle/autopilot/autopilot.cpp
     src/gameplay/vehicle/current.cpp
@@ -210,15 +221,19 @@ add_library(veyron_settings STATIC
     src/settings/file.cpp
     src/settings/garage/car_file.cpp
     src/settings/garage/garage.cpp
+    src/settings/locations/atlas.cpp
+    src/settings/locations/location_file.cpp
     src/settings/named_files.cpp
     src/settings/names.cpp
+    src/settings/outfits/closet.cpp
+    src/settings/outfits/outfit_file.cpp
     src/settings/preferences.cpp
     src/settings/profiles/library.cpp
     src/settings/profiles/profile.cpp
 )
-target_link_libraries(veyron_settings PUBLIC veyron_catalog veyron_arsenal veyron_json vise::sdk_cpp)
+target_link_libraries(veyron_settings PUBLIC veyron_catalog veyron_arsenal veyron_places veyron_json vise::sdk_cpp)
 
-add_library(veyron_core OBJECT src/vise/garage.cpp src/vise/plugin.cpp src/vise/profiles.cpp)
+add_library(veyron_core OBJECT src/vise/bodyguards.cpp src/vise/garage.cpp src/vise/locations.cpp src/vise/outfits.cpp src/vise/plugin.cpp src/vise/profiles.cpp)
 target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay veyron_settings veyron_update)
 target_compile_definitions(veyron_core PRIVATE VEYRON_VERSION="${PROJECT_VERSION}"
     VEYRON_VISE_ABI_MAJOR=${VEYRON_VISE_ABI_MAJOR} VEYRON_VISE_ABI_MINOR=${VEYRON_VISE_ABI_MINOR}
@@ -331,6 +346,18 @@ if(BUILD_TESTING)
     target_link_libraries(animation_tests PRIVATE veyron_gameplay veyron_animations)
     add_test(NAME animations COMMAND animation_tests)
 
+    add_executable(outfit_tests tests/gameplay/outfits.cpp)
+    target_link_libraries(outfit_tests PRIVATE veyron_gameplay)
+    add_test(NAME outfits COMMAND outfit_tests)
+
+    add_executable(bodyguard_tests tests/gameplay/bodyguards.cpp)
+    target_link_libraries(bodyguard_tests PRIVATE veyron_gameplay)
+    add_test(NAME bodyguards COMMAND bodyguard_tests)
+
+    add_executable(noclip_tests tests/gameplay/noclip.cpp)
+    target_link_libraries(noclip_tests PRIVATE veyron_gameplay)
+    add_test(NAME noclip COMMAND noclip_tests)
+
     add_executable(armory_tests tests/gameplay/weapons/armory.cpp)
     target_link_libraries(armory_tests PRIVATE veyron_gameplay)
     add_test(NAME armory COMMAND armory_tests)
@@ -342,6 +369,14 @@ if(BUILD_TESTING)
     add_executable(garage_tests tests/settings/garage.cpp)
     target_link_libraries(garage_tests PRIVATE veyron_settings)
     add_test(NAME garage COMMAND garage_tests)
+
+    add_executable(closet_tests tests/settings/outfits.cpp)
+    target_link_libraries(closet_tests PRIVATE veyron_settings)
+    add_test(NAME closet COMMAND closet_tests)
+
+    add_executable(location_tests tests/settings/locations.cpp)
+    target_link_libraries(location_tests PRIVATE veyron_settings)
+    add_test(NAME locations COMMAND location_tests)
 
     add_executable(navigation_tests tests/menu/navigation.cpp)
     target_link_libraries(navigation_tests PRIVATE veyron_menu)

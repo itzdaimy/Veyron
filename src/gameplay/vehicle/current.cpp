@@ -16,4 +16,12 @@ ToolResult current_vehicle(vise::game::NativeInvoker game, vise::NativeHandle pe
     return ToolResult::none;
 }
 
+std::optional<vise::NativeHandle> body_of(vise::game::NativeInvoker game, vise::NativeHandle ped) noexcept
+{
+    const auto car = game.try_call<vise::NativeHandle>(vise::natives::PED::GET_VEHICLE_PED_IS_USING, ped, false);
+    if (!car)
+        return std::nullopt;
+    return car->valid() && game.call<bool>(vise::natives::ENTITY::DOES_ENTITY_EXIST, *car) ? *car : ped;
+}
+
 }

@@ -57,6 +57,18 @@ float distance(const Place& place, Spot from) noexcept
     return std::hypot(place.x - from.x, place.y - from.y);
 }
 
+const Place* nearest(Spot from, float within) noexcept
+{
+    const Place* closest = nullptr;
+    for (const auto& place : all()) {
+        if (const float away = distance(place, from); away <= within) {
+            within = away;
+            closest = &place;
+        }
+    }
+    return closest;
+}
+
 void fill(List& list, Kind kind, std::optional<Spot> from) noexcept
 {
     const auto known = of(kind);

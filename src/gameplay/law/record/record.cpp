@@ -1,5 +1,6 @@
 #include "record.hpp"
 #include "gameplay/natives.hpp"
+#include "gameplay/player/character.hpp"
 
 namespace veyron {
 
@@ -25,9 +26,9 @@ ToolResult clean_record(NativeInvoker game, NativeHandle ped) noexcept
 
 static std::uint32_t story_character(NativeInvoker game) noexcept
 {
-    switch (game.call<std::uint32_t>(PLAYER::_GET_PLAYER_CHARACTER_HASH, std::int32_t{0})) {
-    case vise::game::joaat32("player_jason"): return vise::game::joaat32("jason");
-    case vise::game::joaat32("player_lucia"): return vise::game::joaat32("lucia");
+    switch (playing_as(game)) {
+    case Character::jason: return vise::game::joaat32("jason");
+    case Character::lucia: return vise::game::joaat32("lucia");
     default: return 0;
     }
 }

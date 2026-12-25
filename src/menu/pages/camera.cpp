@@ -21,7 +21,7 @@ Row camera_row(const Menu& menu, int index) noexcept
     case 1: {
         Row row{.label = "Speed", .icon = Icon::speed, .kind = RowKind::choice, .setting = Setting::camera_speed,
                 .note = "Hold Shift or L3 to go faster."};
-        format(row, "%s", camera_speed_names[static_cast<std::size_t>(options.speed)].data());
+        format(row, "%s", name_of(options.speed).data());
         return row;
     }
     case 2: {
