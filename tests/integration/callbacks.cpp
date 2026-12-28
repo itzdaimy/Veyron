@@ -13,10 +13,13 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <utility>
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1*, vise_plugin_info_v1*);
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*);
@@ -29,6 +32,7 @@ namespace {
 } } while (false)
 
 bool foreground = true;
+thread_local bool on_menu_thread = false;
 std::uint64_t clock_ms = 1000;
 bool menu_open = false;
 bool in_tick = false;
@@ -58,6 +62,7 @@ bool bridge_available = true;
 bool pad_blocked = false;
 std::set<int> blocked_keys;
 std::set<int> extra_keys;
+unsigned opener = VK_F3;
 std::uint32_t expected_flags = VH_BLOCK_PAD_NAV;
 bool watching_pad = false;
 std::string clipboard;
@@ -184,7 +189,7 @@ void step(bool visible)
     const bool captured = bridge_available && navigated;
     CHECK(pad_blocked == captured);
     if (captured) {
-        std::set<int> menu_keys{VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+        std::set<int> menu_keys{static_cast<int>(opener), VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
         if (flying)
             menu_keys.insert({'W', 'A', 'S', 'D', 'Q', 'E', 'Z', 'X', VK_SPACE, VK_SHIFT, VK_CONTROL});
         menu_keys.insert(extra_keys.begin(), extra_keys.end());
@@ -225,8 +230,8 @@ void swap_input()
 
 void toggle()
 {
-    key(nullptr, VK_F3, 1, 0);
-    key(nullptr, VK_F3, 0, 0);
+    key(nullptr, opener, 1, 0);
+    key(nullptr, opener, 0, 0);
 }
 
 void press(unsigned vk)
@@ -1057,6 +1062,75 @@ void test_places()
 
 }
 
+namespace {
+
+struct Painter {
+    int marks = 0;
+    std::function<void()> interrupt;
+};
+
+void paint(Painter& painter)
+{
+    vise_draw_api_v1 draw{};
+    draw.size = sizeof(draw);
+    draw.ctx = &painter;
+    draw.viewport_width = 1920;
+    draw.viewport_height = 1080;
+    draw.draw_line = [](void*, float, float, float, float, float, float, float, float, float) {};
+    draw.draw_rect = [](void* ctx, float, float, float, float, float, float, float, float, float) {
+        auto& current = *static_cast<Painter*>(ctx);
+        ++current.marks;
+        if (const auto interrupt = std::exchange(current.interrupt, {}))
+            interrupt();
+    };
+    draw.draw_text_px = [](void* ctx, float, float, vise_str_view_t, float, int32_t,
+                           float, float, float, float, int32_t) { ++static_cast<Painter*>(ctx)->marks; };
+    if (on_menu_thread)
+        draw.create_canvas = [](void*, uint32_t, uint32_t) -> uint32_t {
+            CHECK(!"VISE Menu's overlay has no canvases");
+            return 0;
+        };
+    hud(nullptr, &draw);
+}
+
+int menu_marks()
+{
+    Painter painter;
+    std::thread([&] {
+        on_menu_thread = true;
+        paint(painter);
+    }).join();
+    return painter.marks;
+}
+
+void test_two_overlays()
+{
+    clock_ms += 6000;
+    step(false);
+    toggle();
+    step(true);
+    Painter first, second;
+    first.interrupt = [&] { std::thread([&] { paint(second); }).join(); };
+    paint(first);
+    CHECK(first.marks > 0 && second.marks == 0);
+    CHECK(menu_marks() == 0);
+    step(true);
+
+    clock_ms += 600;
+    CHECK(menu_marks() == 0);
+    swap_input();
+    toggle();
+    CHECK(menu_marks() == 0);
+    swap_input();
+    CHECK(menu_marks() > 0);
+    step(true);
+    CHECK(menu_marks() == 0);
+    toggle();
+    step(false);
+}
+
+}
+
 namespace veyron {
 MenuButtons menu_buttons() noexcept
 {
@@ -1074,6 +1148,10 @@ std::filesystem::path settings_path() { return preferences; }
 bool focused() noexcept { return foreground; }
 std::uint64_t now_ms() noexcept { return clock_ms; }
 bool uses_miles() noexcept { return false; }
+bool thread_started_by(const wchar_t* module) noexcept
+{
+    return std::wstring_view(module) == L"vise-menu.asi" && on_menu_thread;
+}
 bool key_held(int name) noexcept { return held_keys.contains(name); }
 std::optional<std::string> clipboard_text() { return clipboard; }
 bool copy_text(std::string_view text)
@@ -1134,6 +1212,7 @@ int main()
     pad = {1, veyron::Prompts::xbox, 0, 0, true, true};
     step(false);
     CHECK(polls == 0);
+    CHECK(read_settings().find("menu_key=F3\n") != std::string::npos);
     pad = {};
     hud(nullptr, nullptr);
     toggle();
@@ -1342,6 +1421,7 @@ int main()
     test_locations();
     test_camera();
     test_places();
+    test_two_overlays();
     toggle();
     step(true);
     press(VK_UP);
@@ -1449,6 +1529,28 @@ int main()
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     CHECK(world.invincible.contains(world.player.lo));
+    vise_plugin_shutdown(&host);
+    std::ofstream(preferences) << "[Veyron]\nscale=105\nopacity=95\nmenu_key=PageDown\n";
+    bridge_available = true;
+    CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    step(false);
+    toggle();
+    step(false);
+    opener = VK_NEXT;
+    toggle();
+    step(true);
+    open("Settings");
+    press(VK_UP);
+    press(VK_RETURN);
+    press(VK_DOWN);
+    CHECK(screen.find("100%") != std::string::npos);
+    press(VK_BACK);
+    open("Controls");
+    pick("Close menu");
+    CHECK(screen.find("PageDown / Backspace") != std::string::npos && screen.find("F3") == std::string::npos);
+    toggle();
+    step(false);
+    CHECK(read_settings().find("menu_key=PageDown\n") != std::string::npos);
     vise_plugin_shutdown(&host);
     CHECK(std::filesystem::remove(preferences));
     CHECK(std::filesystem::remove(directory));

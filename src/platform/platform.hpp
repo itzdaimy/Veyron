@@ -10,6 +10,7 @@ namespace veyron {
 std::filesystem::path settings_path();
 bool focused() noexcept;
 bool key_held(int key) noexcept;
+bool thread_started_by(const wchar_t* module) noexcept;
 std::uint64_t now_ms() noexcept;
 bool uses_miles() noexcept;
 std::optional<std::string> clipboard_text();

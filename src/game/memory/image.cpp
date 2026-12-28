@@ -8,13 +8,13 @@
 namespace veyron::memory {
 
 static constexpr std::uint32_t known_timestamp = 0x6AF783D4;
-static constexpr std::uint64_t known_size = 184995840;
+static constexpr std::uint64_t original_size = 184995840;
 
 std::optional<vise_target_image_info_v1> known_image(vise::Host host) noexcept
 {
     vise_target_image_info_v1 image{};
     if (host.target_image(&image) != VISE_OK || vise::view(image.build) != vise::natives::kBuild ||
-        image.coff_timestamp != known_timestamp || image.image_size != known_size)
+        image.coff_timestamp != known_timestamp || image.image_size < original_size)
         return std::nullopt;
     return image;
 }

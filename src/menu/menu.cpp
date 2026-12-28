@@ -278,6 +278,7 @@ Command Menu::choose(const Row& row) noexcept
     if (row.setting == Setting::reset) {
         auto kept = Preferences{};
         apply(kept, setup_of(preferences));
+        kept.menu_key = preferences.menu_key;
         kept.loadouts = preferences.loadouts;
         kept.plate = preferences.plate;
         kept.speedometer = preferences.speedometer;

@@ -164,6 +164,30 @@ void test_preferences()
     CHECK(loaded.tuning == veyron::TuningOptions{} && loaded.drive.speed == 140 && loaded.loadouts[1].count == 2);
 }
 
+void test_menu_key()
+{
+    using namespace veyron;
+    CHECK(find_menu_key("f7") == VK_F7 && find_menu_key("PAGEDOWN") == VK_NEXT && find_menu_key("Insert") == VK_INSERT);
+    for (const auto name : {"", "F", "F13", "F33", "A", "5", "Up", "Enter", "Backspace", " F7"})
+        CHECK(!find_menu_key(name));
+    CHECK(menu_key_name(VK_F12) == "F12" && menu_key_name('A') == "F3");
+
+    std::filesystem::remove(settings);
+    SettingsReport report;
+    CHECK(load_preferences(&report).menu_key == VK_F3 && report.missing && !report.unknown_menu_key);
+
+    std::ofstream(settings) << "[Veyron]\nscale=110\nopacity=95\nmenu_key=home\n";
+    report = {};
+    auto loaded = load_preferences(&report);
+    CHECK(loaded.menu_key == VK_HOME && loaded.scale == 110 && !report.missing && !report.unknown_menu_key);
+    CHECK(save_preferences(loaded) && load_preferences() == loaded);
+    CHECK(read_settings().find("menu_key=Home\n") != std::string::npos);
+
+    std::ofstream(settings) << "[Veyron]\nscale=110\nopacity=95\nmenu_key=Q\n";
+    loaded = load_preferences(&report);
+    CHECK(loaded.menu_key == VK_F3 && loaded.scale == 110 && report.unknown_menu_key);
+}
+
 }
 
 namespace veyron {
@@ -181,6 +205,7 @@ int main()
     test_search();
     test_lists();
     test_preferences();
+    test_menu_key();
     std::filesystem::remove_all(directory);
     std::puts("catalog tests passed");
 }

@@ -17,10 +17,6 @@ struct Hint {
     bool lens = false;
 };
 
-constexpr std::array<Hint, 8> keyboard_hints{{
-    {"MOVE", {"W", "A", "S", "D"}}, {"LOOK", {"Mouse"}}, {"UP / DOWN", {"Space", "Ctrl"}}, {"FAST", {"Shift"}},
-    {"ZOOM", {"Z", "X"}, true}, {"TILT", {"Q", "E"}, true}, {"MENU", {"F3"}}, {"STOP", {"Backspace"}}
-}};
 constexpr std::array<Hint, 7> playstation_hints{{
     {"MOVE", {"Left stick"}}, {"LOOK", {"Right stick"}}, {"UP / DOWN", {"R2", "L2"}}, {"FAST", {"L3"}},
     {"ZOOM", {"R1", "L1"}, true}, {"TILT", {"D-pad"}, true}, {"STOP", {"Circle"}}
@@ -40,13 +36,22 @@ constexpr float key_size = 15;
 constexpr float key_gap = 6;
 constexpr float hint_gap = 26;
 
-std::span<const Hint> hints_for(Prompts device) noexcept
+std::array<Hint, 8> keyboard_hints(std::uint8_t menu_key) noexcept
+{
+    return {{
+        {"MOVE", {"W", "A", "S", "D"}}, {"LOOK", {"Mouse"}}, {"UP / DOWN", {"Space", "Ctrl"}}, {"FAST", {"Shift"}},
+        {"ZOOM", {"Z", "X"}, true}, {"TILT", {"Q", "E"}, true}, {"MENU", {menu_key_name(menu_key)}},
+        {"STOP", {"Backspace"}}
+    }};
+}
+
+std::span<const Hint> hints_for(Prompts device, std::span<const Hint> keyboard) noexcept
 {
     switch (device) {
     case Prompts::playstation: return playstation_hints;
     case Prompts::xbox: return xbox_hints;
     case Prompts::nintendo: return nintendo_hints;
-    default: return keyboard_hints;
+    default: return keyboard;
     }
 }
 
@@ -77,7 +82,8 @@ void CameraBar::draw(const vise_draw_api_v1& api, const BarStyle& style, float s
 {
     visible = true;
     const float scale = std::min(api.viewport_width / 1600.f, api.viewport_height / 900.f) * style.scale / 100.f;
-    const auto hints = hints_for(style.prompts);
+    const auto keyboard = keyboard_hints(style.menu_key);
+    const auto hints = hints_for(style.prompts, keyboard);
     Drawing d{api, 0, 0, scale, &type, true};
     const auto shown = [&](const Hint& hint) { return style.lens || !hint.lens; };
     float total = -hint_gap;

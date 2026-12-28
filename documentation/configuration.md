@@ -1,6 +1,6 @@
 # Configuration
 
-Everything can be changed from the Settings page in game. This page documents the files behind it.
+Almost everything can be changed in game. The [menu key](#menu-key) is only in the file. This page documents the files behind the menu.
 
 ## Veyron.ini
 
@@ -10,6 +10,7 @@ Veyron keeps its settings in `Veyron.ini`, in the same folder as `Veyron.asi`. W
 [Veyron]
 scale=100
 opacity=95
+menu_key=F3
 remember_toggles=1
 toggles=god_mode,auto_flip
 run_speed=100
@@ -47,6 +48,7 @@ bodyguard_god_mode=0
 | --- | --- | --- |
 | `scale` | 80 to 125, a multiple of 5 | 100 |
 | `opacity` | 60 to 100, a multiple of 5 | 95 |
+| `menu_key` | The key that opens and closes the menu, see [Menu key](#menu-key). Any other value means F3. | `F3` |
 | `remember_toggles` | `1` or `0` | `1` |
 | `toggles` | Comma-separated toggle names, or empty | empty |
 | `run_speed` | Percentage from 100 to 300, a multiple of 25. Any other value means 100. | 100 |
@@ -85,9 +87,21 @@ The first line must be `[Veyron]`, and `scale` and `opacity` are required. The o
 
 An older Veyron does not know keys that were added later, so keep a copy of the file if you want to go back a version.
 
+### Menu key
+
+`menu_key` picks the key that opens and closes the menu. To change it:
+
+1. Close the game. While it runs, Veyron saves its own settings over your edit.
+2. Open `plugins/Veyron.ini` and change the line, for example to `menu_key=F7`. Don't put spaces around the `=`. If the line isn't there yet, add it on its own line below `[Veyron]`.
+3. Start the game. The Controls page and the bar of the free camera and noclip show your key.
+
+You can use `F1` to `F12`, `Insert`, `Delete`, `Home`, `End`, `PageUp` and `PageDown`, in upper or lower case. Letters, digits, arrows, Enter and Backspace don't work, because the menu, search and the free camera use them. With a key Veyron can't use, the menu opens with F3 and `vise.log` says so.
+
+VISE itself uses F6, F9 and F10, and VISE Menu uses F4 and Insert. Pick one of those only if you changed or turned off the other one. Restore defaults keeps your key, and profiles don't contain it.
+
 ### When it saves
 
-Veyron saves shortly after you change a setting or a toggle, when the menu closes and when the game exits. It writes a temporary file first and then replaces `Veyron.ini`, so a failed write never leaves a half-written file. If saving fails, the menu shows Save failed and keeps your changes for the current session.
+Veyron writes the file with the defaults the first time the game starts without one. After that it saves shortly after you change a setting or a toggle, when the menu closes and when the game exits. It writes a temporary file first and then replaces `Veyron.ini`, so a failed write never leaves a half-written file. If saving fails, the menu shows Save failed and keeps your changes for the current session.
 
 ## Profiles
 

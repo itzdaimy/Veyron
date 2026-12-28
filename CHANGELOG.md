@@ -2,6 +2,21 @@
 
 All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2]
+
+### Added
+
+- `menu_key` in `Veyron.ini` sets the key that opens and closes the menu: F1 to F12, Insert, Delete, Home, End, PageUp or PageDown. The default is still F3, and the Controls page and the camera bar show your key.
+
+### Changed
+
+- Veyron writes `Veyron.ini` the first time the game starts without one, so there is a file to edit.
+
+### Fixed
+
+- The menu flashed once and stayed closed for the rest of the session with VISE 1.2.0, because two overlays drew it at the same time.
+- Paint, parts, stance, number plates and clearing heat were off in Tequila's native version of the game.
+
 ## [0.7.1] - 2026-12-25
 
 ### Added

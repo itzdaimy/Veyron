@@ -43,6 +43,23 @@ bool key_held(int key) noexcept
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
 
+bool thread_started_by(const wchar_t* module) noexcept
+{
+    using ThreadQuery = LONG(NTAPI*)(HANDLE, int, void*, ULONG, ULONG*);
+    constexpr int start_address = 9;
+    const HMODULE expected = GetModuleHandleW(module);
+    const HMODULE system = GetModuleHandleW(L"ntdll.dll");
+    if (!expected || !system)
+        return false;
+    const auto query = reinterpret_cast<ThreadQuery>(GetProcAddress(system, "NtQueryInformationThread"));
+    void* start = nullptr;
+    HMODULE owner = nullptr;
+    return query && query(GetCurrentThread(), start_address, &start, sizeof(start), nullptr) >= 0 &&
+           GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              static_cast<LPCWSTR>(start), &owner) &&
+           owner == expected;
+}
+
 std::uint64_t now_ms() noexcept
 {
     return GetTickCount64();

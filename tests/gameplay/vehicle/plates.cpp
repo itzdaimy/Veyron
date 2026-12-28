@@ -158,14 +158,20 @@ static void test_build(vise_host_api_v1 api)
     CHECK(memory::first_difference(0, openings) == &openings[0]);
 
     static std::uint32_t timestamp = 0x6AF783D4;
+    static std::uint64_t image_size = 184995840;
     api.target_image = [](void*, vise_target_image_info_v1* target) {
         target->build = vise::view("1.0.2.1");
-        target->image_size = 184995840;
+        target->image_size = image_size;
         target->coff_timestamp = timestamp;
         target->base_address = 0;
         return VISE_OK;
     };
     CHECK(memory::known_image(vise::Host(&api)));
+    image_size = 185020416;
+    CHECK(memory::known_image(vise::Host(&api)));
+    image_size = 184995839;
+    CHECK(!memory::known_image(vise::Host(&api)));
+    image_size = 184995840;
     timestamp = 1;
     CHECK(!memory::known_image(vise::Host(&api)));
     Plates plates;

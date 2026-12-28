@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Veyron VERSION 0.7.1 LANGUAGES CXX)
+project(Veyron VERSION 0.7.2 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "Veyron requires Windows x64. Configure Visual Studio with -A x64.")
@@ -40,6 +40,7 @@ endif()
 add_library(veyron_input STATIC
     src/input/dualsense.cpp
     src/input/flight.cpp
+    src/input/menu_key.cpp
     src/input/navigation.cpp
 )
 target_link_libraries(veyron_input PUBLIC veyron_common)
@@ -231,7 +232,7 @@ add_library(veyron_settings STATIC
     src/settings/profiles/library.cpp
     src/settings/profiles/profile.cpp
 )
-target_link_libraries(veyron_settings PUBLIC veyron_catalog veyron_arsenal veyron_places veyron_json vise::sdk_cpp)
+target_link_libraries(veyron_settings PUBLIC veyron_input veyron_catalog veyron_arsenal veyron_places veyron_json vise::sdk_cpp)
 
 add_library(veyron_core OBJECT src/vise/bodyguards.cpp src/vise/garage.cpp src/vise/locations.cpp src/vise/outfits.cpp src/vise/plugin.cpp src/vise/profiles.cpp)
 target_link_libraries(veyron_core PUBLIC veyron_menu veyron_gameplay veyron_settings veyron_update)

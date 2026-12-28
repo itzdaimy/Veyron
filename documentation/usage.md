@@ -1,6 +1,6 @@
 # Using the menu
 
-Veyron starts closed. Press **F3** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
+Veyron starts closed. Press **F3** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive. F3 is the default, and [`menu_key`](configuration.md#menu-key) in `Veyron.ini` changes it. This page says F3 everywhere, so read your own key there.
 
 ## Controls
 

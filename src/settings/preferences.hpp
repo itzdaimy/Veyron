@@ -13,6 +13,7 @@
 #include "gameplay/weapons/loadout/loadout.hpp"
 #include "gameplay/weapons/options.hpp"
 #include "gameplay/world/options.hpp"
+#include "input/menu_key.hpp"
 #include "update/version.hpp"
 
 #include <cstdint>
@@ -22,6 +23,7 @@ namespace veyron {
 struct Preferences {
     std::uint8_t scale = 100;
     std::uint8_t opacity = 95;
+    std::uint8_t menu_key = default_menu_key;
     bool remember_toggles = true;
     bool photos = true;
     bool updates = true;
@@ -46,7 +48,12 @@ struct Preferences {
     bool has(SpawnOption option) const noexcept { return (spawn_options & bit(option)) != 0; }
 };
 
-Preferences load_preferences() noexcept;
+struct SettingsReport {
+    bool missing = false;
+    bool unknown_menu_key = false;
+};
+
+Preferences load_preferences(SettingsReport* report = nullptr) noexcept;
 bool save_preferences(const Preferences& preferences) noexcept;
 
 }

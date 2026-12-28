@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace veyron {
@@ -181,14 +182,19 @@ static Preferences first_run() noexcept
     return preferences;
 }
 
-Preferences load_preferences() noexcept
+Preferences load_preferences(SettingsReport* report) noexcept
 {
     try {
-        std::ifstream file(settings_path());
+        const auto path = settings_path();
+        std::error_code error;
+        if (report)
+            report->missing = !path.empty() && !std::filesystem::exists(path, error) && !error;
+        std::ifstream file(path);
         std::string line;
         Preferences result = first_run();
         bool scale = false;
         bool opacity = false;
+        bool menu_key = false;
         bool remember = false;
         bool toggles = false;
         bool speed = false;
@@ -229,7 +235,13 @@ Preferences load_preferences() noexcept
                 scale = parse_value(entry.substr(6), 80, 125, result.scale);
             else if (entry.starts_with("opacity=") && !opacity)
                 opacity = parse_value(entry.substr(8), 60, 100, result.opacity);
-            else if (entry.starts_with("remember_toggles=") && !remember && parse_switch(entry.substr(17), result.remember_toggles))
+            else if (entry.starts_with("menu_key=") && !menu_key) {
+                const auto key = find_menu_key(entry.substr(9));
+                result.menu_key = key.value_or(default_menu_key);
+                if (report)
+                    report->unknown_menu_key = !key;
+                menu_key = true;
+            } else if (entry.starts_with("remember_toggles=") && !remember && parse_switch(entry.substr(17), result.remember_toggles))
                 remember = true;
             else if (entry.starts_with("toggles=") && !toggles && parse_toggles(entry.substr(8), result.toggles))
                 toggles = true;
@@ -353,6 +365,7 @@ bool save_preferences(const Preferences& preferences) noexcept
             loadouts += "\r\nloadout" + std::to_string(i + 1) + "=" + weapon_list(preferences.loadouts[i]);
         const std::string text = "[Veyron]\r\nscale=" + std::to_string(preferences.scale) +
                                  "\r\nopacity=" + std::to_string(preferences.opacity) +
+                                 "\r\nmenu_key=" + std::string(menu_key_name(preferences.menu_key)) +
                                  "\r\nremember_toggles=" + (preferences.remember_toggles ? "1" : "0") +
                                  "\r\ntoggles=" + saved +
                                  "\r\nrun_speed=" + std::to_string(speed) +

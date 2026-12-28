@@ -1,5 +1,7 @@
 #pragma once
 
+#include "input/menu_key.hpp"
+
 #include <vise_game.hpp>
 #include <vise_natives.hpp>
 #include <compat/vicehook/main.h>
@@ -12,7 +14,7 @@ namespace veyron {
 
 enum class Capture : std::uint8_t { menu, car_list, typing, flying };
 
-inline constexpr std::array<int, 7> menu_keys = {VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+inline constexpr std::array<int, 6> menu_keys = {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
 inline constexpr int pin_key = 'F';
 inline constexpr std::array<int, 11> flight_keys = {
     'W', 'A', 'S', 'D', 'Q', 'E', 'Z', 'X', VK_SPACE, VK_SHIFT, VK_CONTROL
@@ -21,6 +23,7 @@ inline constexpr std::array<int, 11> flight_keys = {
 struct MenuButtons {
     decltype(&blockGameInput) block_input = nullptr;
     decltype(&blockGameKey) block_key = nullptr;
+    int opener = default_menu_key;
 
     void capture(Capture mode = Capture::menu) const noexcept
     {
@@ -29,6 +32,7 @@ struct MenuButtons {
             block_input(whole_keyboard ? VH_BLOCK_PAD_NAV | VH_BLOCK_KEYBOARD : VH_BLOCK_PAD_NAV);
         if (!block_key)
             return;
+        block_key(opener);
         for (const int key : menu_keys)
             block_key(key);
         if (mode == Capture::car_list)

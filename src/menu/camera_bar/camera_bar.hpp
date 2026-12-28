@@ -1,5 +1,6 @@
 #pragma once
 
+#include "input/menu_key.hpp"
 #include "input/navigation.hpp"
 #include "menu/render/text/typesetter.hpp"
 
@@ -12,6 +13,7 @@ struct BarStyle {
     std::uint8_t scale = 100;
     std::uint8_t opacity = 95;
     bool lens = true;
+    std::uint8_t menu_key = default_menu_key;
 };
 
 class CameraBar {

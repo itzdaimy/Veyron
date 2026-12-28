@@ -6,7 +6,8 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 
 | Message | Meaning | What to do |
 | --- | --- | --- |
-| `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (F3)` | Veyron loaded and is waiting for F3. | Nothing. |
+| `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (F3)` | Veyron loaded and is waiting for F3, or for the key you chose. | Nothing. |
+| `menu_key is not a key Veyron can use, using F3` | `Veyron.ini` has a key Veyron does not support. | Pick one from the [list](configuration.md#menu-key). |
 | `expected GTA VI build 1.0.2.1` | The game build is not supported. | Use GTA VI 1.0.2.1. |
 | `incompatible host, requires VISE ABI 1.10` | The VISE host ABI does not match. | Use a VISE release with ABI 1.10, such as 0.9.10. |
 | `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature Veyron needs. | Enable the VISE overlay and use a full VISE install. |
@@ -24,13 +25,14 @@ Most problems show up in `vise.log`. Every Veyron message starts with `Veyron:`.
 | `update check failed, …` | gta6mods.site could not be reached or answered with an error. | Check your connection. The check runs again next session. |
 | `installed …, restart the game to use it` | The update is in place. | Restart the game. |
 | `update … was not installed, …` | The download failed or did not match its checksum, or `Veyron.asi` could not be replaced. | Try Update now again. Make sure `plugins` is writable and no antivirus blocks the game. |
+| `menu opened on VISE Menu's overlay` | VISE's own overlay is not drawing, so the menu uses plain text and shows no photos. | Set `enable_overlay = true` in `vise.ini`, and `frame_gen_compat = off` if frame generation is on. |
 | `some menu inputs may also trigger game actions` | Veyron could not reserve every menu button. | Report it with your input device. |
 | `DualSense HID input active` | A DualSense is being read directly. | Nothing. |
 | `SDL or XInput controller active` | Another controller is in use. | Nothing. |
 
 ## Common problems
 
-**F3 does nothing.** Check that `Veyron: ready` is in `vise.log`. Click into the game window first, since Veyron ignores F3 when the game is not focused. Close VISE Menu, because Veyron stays closed while it is open. Make sure no other plugin or overlay uses F3.
+**F3 does nothing.** Check that `Veyron: ready` is in `vise.log`. Click into the game window first, since Veyron ignores F3 when the game is not focused. Close VISE Menu, because Veyron stays closed while it is open. Make sure no other plugin or overlay uses F3, or pick [another key](configuration.md#menu-key). If you already did, the `ready` line in `vise.log` shows which key Veyron uses.
 
 **The menu closes by itself.** Veyron closes when the game loses focus, when VISE Menu opens and when the game stops drawing frames for half a second, for example in a loading screen. It waits up to five seconds while you teleport. Press F3 to open it again.
 

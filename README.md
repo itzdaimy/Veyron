@@ -38,7 +38,7 @@ Veyron opens a small panel in the top-left corner while the world keeps running.
 - **Camera**: free camera with zoom, tilt and a frozen world, for photos and videos
 - **Search**: find any option, weapon, animation or car from Home and use it right there
 - **Profiles**: save up to 20 setups, switch with one press, share them as `.json`, or turn everything off at once
-- **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars
+- **Settings**: UI scale, panel opacity and remembered toggles, saved to `Veyron.ini` with your spawn options, favorites and recent cars, plus your own key to open the menu
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using
 - Optional photo header from your own screenshot
@@ -66,7 +66,7 @@ See the [installation guide](documentation/installation.md) for checksums, updat
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
-| Open or close | F3 | Use F3 |
+| Open or close | F3, or your own [`menu_key`](documentation/configuration.md#menu-key) | Use F3 |
 | Move the selection | Up, Down | D-pad |
 | Change a value | Left, Right | D-pad |
 | Select | Enter | Cross, A |

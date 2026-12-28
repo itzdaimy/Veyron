@@ -75,11 +75,14 @@ Caption breadcrumb(const Menu& menu) noexcept
     return trail;
 }
 
-void binding(const Drawing& d, int row, Prompts device, float y, Color color) noexcept
+void binding(const Drawing& d, int row, const Menu& menu, float y, Color color) noexcept
 {
-    constexpr std::string_view keyboard[] = {"F3", "Up / Down", "Left / Right", "Enter", "Backspace",
-                                             "F3 / Backspace", "F"};
-    constexpr std::string_view gamepad[] = {"F3", "D-pad", "D-pad Left / Right"};
+    const auto device = menu.prompts;
+    const auto open = menu_key_name(menu.preferences.menu_key);
+    std::array<char, 32> close{};
+    std::snprintf(close.data(), close.size(), "%.*s / Backspace", static_cast<int>(open.size()), open.data());
+    const std::string_view keyboard[] = {open, "Up / Down", "Left / Right", "Enter", "Backspace", close.data(), "F"};
+    const std::string_view gamepad[] = {open, "D-pad", "D-pad Left / Right"};
     if (device != Prompts::keyboard && row >= 3)
         face_button(d, device, row == 3 ? Button::select : row == 6 ? Button::pin : Button::back, 340, y);
     else
@@ -102,7 +105,7 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
 
     if (row.kind == RowKind::binding) {
         d.text(row.label, 28 + inset, y, 20, color, VISE_TEXT_ALIGN_LEFT, face);
-        binding(d, row.binding, menu.prompts, y, color);
+        binding(d, row.binding, menu, y, color);
         return;
     }
     if (row.kind == RowKind::field) {

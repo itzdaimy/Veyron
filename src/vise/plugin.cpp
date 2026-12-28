@@ -32,6 +32,7 @@
 #include "input/dualsense.hpp"
 #include "input/flight.hpp"
 #include "input/gamepad.hpp"
+#include "input/menu_key.hpp"
 #include "menu/camera_bar/camera_bar.hpp"
 #include "menu/overlay.hpp"
 #include "menu/speedometer/speedometer.hpp"
@@ -61,6 +62,7 @@ using veyron::Prompts;
 using veyron::ToolResult;
 
 enum class Panel { closed, requested, visible };
+enum class Painter : std::uint8_t { none, game, vise_menu };
 
 struct CarView {
     vise::NativeHandle car{};
@@ -160,8 +162,12 @@ TypedLetters typed;
 std::atomic<bool> typing{false};
 std::atomic<bool> steering{false};
 std::atomic<Panel> panel{Panel::closed};
+std::atomic<std::uint32_t> menu_key{veyron::default_menu_key};
 std::atomic<veyron::Menu> display{};
 veyron::Overlay overlay;
+std::mutex drawing;
+std::atomic<Painter> painter{Painter::none};
+std::atomic<std::uint64_t> game_frame{0};
 std::atomic<Action> keyboard{Action::none};
 std::atomic<std::uint64_t> last_frame{0};
 std::atomic<std::uint64_t> last_tick{0};
@@ -215,7 +221,7 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     if (steers(key) && !typing)
         steering = true;
     const bool repeat = (modifiers & VISE_KEY_MOD_REPEAT) != 0;
-    if (key == VK_F3 && !repeat) {
+    if (key == menu_key && !repeat) {
         Panel expected = Panel::closed;
         if (!veyron::focused()) {
             panel = Panel::closed;
@@ -248,41 +254,80 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     }
 }
 
+Painter calling_painter() noexcept
+{
+    thread_local const bool from_menu = veyron::thread_started_by(L"vise-menu.asi");
+    return from_menu ? Painter::vise_menu : Painter::game;
+}
+
+bool game_is_drawing(std::uint64_t now) noexcept
+{
+    const auto seen = game_frame.load();
+    return seen && now <= seen + patience(now);
+}
+
+vise_draw_api_v1 without_canvases(vise_draw_api_v1 draw) noexcept
+{
+    draw.create_canvas = nullptr;
+    draw.update_canvas = nullptr;
+    draw.draw_canvas = nullptr;
+    draw.destroy_canvas = nullptr;
+    return draw;
+}
+
+void draw_hud(const vise_draw_api_v1& draw, std::uint64_t now)
+{
+    const auto state = panel.load();
+    const auto tick_time = last_tick.load();
+    const auto previous = last_frame.exchange(now);
+    if (state == Panel::closed) {
+        overlay.hide(draw);
+        if (now < dash_until)
+            speedometer.draw(draw, dash.load());
+        else
+            speedometer.hide(draw);
+        if (const auto until = bar_until.load(); now < until)
+            camera_bar.draw(draw, bar_style.load(),
+                            static_cast<float>(std::min(until - now, bar_fade_ms)) / bar_fade_ms);
+        else
+            camera_bar.hide(draw);
+        return;
+    }
+    speedometer.hide(draw);
+    camera_bar.hide(draw);
+    if (!veyron::focused() || (previous && now - previous > patience(now)) ||
+        (state == Panel::visible && now - tick_time > patience(now))) {
+        panel = Panel::closed;
+        overlay.hide(draw);
+        return;
+    }
+    if (state == Panel::visible && panel == Panel::visible)
+        overlay.draw(draw, display.load(), now);
+}
+
 void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
 {
+    const auto caller = calling_painter();
+    if (caller == Painter::vise_menu && game_is_drawing(veyron::now_ms()))
+        return;
+    const std::unique_lock turn(drawing, std::try_to_lock);
+    if (!turn)
+        return;
     if (!veyron::drawable(draw)) {
         last_frame = 0;
         panel = Panel::closed;
         return;
     }
 
-    const auto state = panel.load();
-    const auto tick_time = last_tick.load();
     const auto now = veyron::now_ms();
-    const auto previous = last_frame.exchange(now);
-    if (state == Panel::closed) {
+    if (caller == Painter::game)
+        game_frame = now;
+    if (painter.exchange(caller) != caller) {
         overlay.hide(*draw);
-        if (now < dash_until)
-            speedometer.draw(*draw, dash.load());
-        else
-            speedometer.hide(*draw);
-        if (const auto until = bar_until.load(); now < until)
-            camera_bar.draw(*draw, bar_style.load(),
-                            static_cast<float>(std::min(until - now, bar_fade_ms)) / bar_fade_ms);
-        else
-            camera_bar.hide(*draw);
-        return;
+        speedometer.hide(*draw);
+        camera_bar.hide(*draw);
     }
-    speedometer.hide(*draw);
-    camera_bar.hide(*draw);
-    if (!veyron::focused() || (previous && now - previous > patience(now)) ||
-        (state == Panel::visible && now - tick_time > patience(now))) {
-        panel = Panel::closed;
-        overlay.hide(*draw);
-        return;
-    }
-    if (state == Panel::visible && panel == Panel::visible)
-        overlay.draw(*draw, display.load(), now);
+    draw_hud(caller == Painter::game ? *draw : without_canvases(*draw), now);
 }
 
 void change_money(const Command& command, std::uint64_t now)
@@ -795,7 +840,8 @@ void update_panel()
     last_tick = veyron::now_ms();
     Panel pending = Panel::requested;
     if (panel.compare_exchange_strong(pending, Panel::visible))
-        session.host.log(VISE_LOG_INFO, "Veyron: menu opened");
+        session.host.log(VISE_LOG_INFO, painter == Painter::vise_menu ? "Veyron: menu opened on VISE Menu's overlay"
+                                                                      : "Veyron: menu opened");
 }
 
 void save_changes()
@@ -932,7 +978,7 @@ veyron::Steering fly(std::uint64_t now)
     auto& menu = session.menu;
     if (!std::exchange(session.flying, true)) {
         bar_style = veyron::BarStyle{menu.prompts, menu.preferences.scale, menu.preferences.opacity,
-                                    session.camera.active()};
+                                    session.camera.active(), menu.preferences.menu_key};
         bar_until = now + bar_time_ms;
     }
     session.buttons.capture(veyron::Capture::flying);
@@ -1102,6 +1148,8 @@ void stop()
     camera_bar = {};
     bar_until = 0;
     last_frame = 0;
+    game_frame = 0;
+    painter = Painter::none;
     last_tick = 0;
     loading_until = 0;
     dismissed = false;
@@ -1116,6 +1164,28 @@ void start_updater(const vise::Host& host)
     } catch (...) {
         host.log(VISE_LOG_WARN, "Veyron: update checks are off for this session");
     }
+}
+
+void load_settings(const vise::Host& host)
+{
+    veyron::SettingsReport report;
+    auto& preferences = session.menu.preferences;
+    preferences = veyron::load_preferences(&report);
+    menu_key = preferences.menu_key;
+    session.buttons.opener = preferences.menu_key;
+    if (report.unknown_menu_key)
+        host.log(VISE_LOG_WARN, "Veyron: menu_key is not a key Veyron can use, using F3");
+    if (report.missing)
+        session.save_at = veyron::now_ms();
+}
+
+void log_ready(const vise::Host& host)
+{
+    const auto key = veyron::menu_key_name(session.menu.preferences.menu_key);
+    char message[128];
+    std::snprintf(message, sizeof(message), "Veyron: ready, v" VEYRON_VERSION ", ABI " VEYRON_VISE_ABI
+                  ", GTA VI " VEYRON_GAME_BUILD ", closed (%.*s)", static_cast<int>(key.size()), key.data());
+    host.log(VISE_LOG_INFO, message);
 }
 
 vise_status_t start(vise::Host host)
@@ -1143,6 +1213,7 @@ vise_status_t start(vise::Host host)
         return result;
     if (!session.offline) {
         session.buttons = veyron::menu_buttons();
+        load_settings(host);
         std::filesystem::path banner;
         std::filesystem::path folder;
         try {
@@ -1167,7 +1238,6 @@ vise_status_t start(vise::Host host)
             return result;
         if (auto result = host.register_key(on_key, nullptr, &session.key); result != VISE_OK)
             return result;
-        session.menu.preferences = veyron::load_preferences();
         start_updater(host);
     }
     return VISE_OK;
@@ -1196,9 +1266,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
         stop();
         return status;
     }
-    host.log(VISE_LOG_INFO, session.offline
-        ? "Veyron: offline host, ABI " VEYRON_VISE_ABI ", tick only"
-        : "Veyron: ready, v" VEYRON_VERSION ", ABI " VEYRON_VISE_ABI ", GTA VI " VEYRON_GAME_BUILD ", closed (F3)");
+    if (session.offline)
+        host.log(VISE_LOG_INFO, "Veyron: offline host, ABI " VEYRON_VISE_ABI ", tick only");
+    else
+        log_ready(host);
     return VISE_OK;
 }
 
