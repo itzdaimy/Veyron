@@ -11,6 +11,7 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 ### Changed
 
 - Veyron writes `Veyron.ini` the first time the game starts without one, so there is a file to edit.
+- Built against the VISE 1.2.0 Developer SDK. Older VISE versions with ABI 1.10 still work.
 
 ### Fixed
 

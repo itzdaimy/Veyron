@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 
 namespace veyron {
@@ -15,7 +16,8 @@ using namespace ui;
 
 bool drawable(const vise_draw_api_v1* draw) noexcept
 {
-    return draw && draw->size >= sizeof(*draw) && draw->draw_rect && draw->draw_line && draw->draw_text_px &&
+    constexpr auto needed = offsetof(vise_draw_api_v1, destroy_canvas) + sizeof(draw->destroy_canvas);
+    return draw && draw->size >= needed && draw->draw_rect && draw->draw_line && draw->draw_text_px &&
            std::isfinite(draw->viewport_width) && draw->viewport_width > 0 &&
            std::isfinite(draw->viewport_height) && draw->viewport_height > 0;
 }

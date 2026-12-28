@@ -46,12 +46,13 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string_view>
 #include <utility>
 
-static_assert(VISE_ABI_MAJOR == VEYRON_VISE_ABI_MAJOR && VISE_ABI_MINOR == VEYRON_VISE_ABI_MINOR);
+static_assert(VISE_ABI_MAJOR == VEYRON_VISE_ABI_MAJOR && VISE_ABI_MINOR >= VEYRON_VISE_ABI_MINOR);
 static_assert(std::string_view(VEYRON_GAME_BUILD) == std::string_view(vise::natives::kBuild));
 
 namespace {
@@ -266,8 +267,12 @@ bool game_is_drawing(std::uint64_t now) noexcept
     return seen && now <= seen + patience(now);
 }
 
-vise_draw_api_v1 without_canvases(vise_draw_api_v1 draw) noexcept
+vise_draw_api_v1 without_canvases(const vise_draw_api_v1& source) noexcept
 {
+    vise_draw_api_v1 draw{};
+    const auto size = std::min<std::size_t>(source.size, sizeof(draw));
+    std::memcpy(&draw, &source, size);
+    draw.size = static_cast<std::uint32_t>(size);
     draw.create_canvas = nullptr;
     draw.update_canvas = nullptr;
     draw.draw_canvas = nullptr;
@@ -327,7 +332,10 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
         speedometer.hide(*draw);
         camera_bar.hide(*draw);
     }
-    draw_hud(caller == Painter::game ? *draw : without_canvases(*draw), now);
+    if (caller == Painter::game)
+        draw_hud(*draw, now);
+    else
+        draw_hud(without_canvases(*draw), now);
 }
 
 void change_money(const Command& command, std::uint64_t now)
@@ -1188,6 +1196,15 @@ void log_ready(const vise::Host& host)
     host.log(VISE_LOG_INFO, message);
 }
 
+vise_status_t check_host(const vise_host_api_v1* api) noexcept
+{
+    if (!api)
+        return VISE_ERR_INVALID_ARG;
+    const bool supported = api->size >= sizeof(*api) && api->abi_major == VEYRON_VISE_ABI_MAJOR &&
+                           api->abi_minor >= VEYRON_VISE_ABI_MINOR;
+    return supported ? VISE_OK : VISE_ERR_ABI_MISMATCH;
+}
+
 vise_status_t start(vise::Host host)
 {
     const auto* api = host.get();
@@ -1248,7 +1265,7 @@ vise_status_t start(vise::Host host)
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
 {
     const vise::Host host(api);
-    if (const auto status = host.check(); status != VISE_OK) {
+    if (const auto status = check_host(api); status != VISE_OK) {
         if (api && api->size >= sizeof(*api) && api->abi_major == VISE_ABI_MAJOR)
             host.log(VISE_LOG_ERROR, "Veyron: incompatible host, requires VISE ABI " VEYRON_VISE_ABI);
         return status;
@@ -1257,6 +1274,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
         return VISE_ERR_ALREADY_REGISTERED;
     if (const auto status = vise::fill_info(info, "Veyron", VEYRON_VERSION, "Daimy"); status != VISE_OK)
         return status;
+    info->abi_minor = VEYRON_VISE_ABI_MINOR;
 
     session.host = host;
     if (const auto status = start(host); status != VISE_OK) {

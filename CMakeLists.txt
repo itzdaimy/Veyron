@@ -11,14 +11,14 @@ set(VEYRON_GAME_BUILD "1.0.2.1")
 
 include(FetchContent)
 set(VISE_SDK_ARCHIVE
-    "https://github.com/letilav0/VISE/releases/download/v0.9.10/VISE-Developer-SDK-0.9.10-windows-x64.zip"
+    "https://github.com/letilav0/VISE/releases/download/v1.2.0/VISE-Developer-SDK-1.2.0-windows-x64.zip"
     CACHE STRING "Release URL or absolute path to the pinned VISE Developer SDK zip")
 if(IS_ABSOLUTE "${VISE_SDK_ARCHIVE}")
     file(TO_CMAKE_PATH "${VISE_SDK_ARCHIVE}" VISE_SDK_ARCHIVE)
 endif()
 FetchContent_Declare(vise_sdk
     URL "${VISE_SDK_ARCHIVE}"
-    URL_HASH SHA256=b21330baf41f780c9061f173247020a487c589b673f0c6f771e09c299e858671
+    URL_HASH SHA256=3012b12467edd214e2f364666c58e95b865465a9568be8c29500e524f540a318
 )
 FetchContent_MakeAvailable(vise_sdk)
 find_package(VISE 0.1.0 EXACT CONFIG REQUIRED PATHS "${vise_sdk_SOURCE_DIR}" NO_DEFAULT_PATH)

@@ -144,7 +144,7 @@ std::string read_settings()
 void render(bool visible)
 {
     vise_draw_api_v1 draw{};
-    draw.size = sizeof(draw);
+    draw.size = offsetof(vise_draw_api_v1, draw_game_backdrop);
     draw.viewport_width = 1920;
     draw.viewport_height = 1080;
     draw.draw_line = [](void*, float, float, float, float, float, float, float, float, float) {};
@@ -1190,9 +1190,9 @@ int main()
     preferences = directory / "Veyron.ini";
     auto host = make_host();
     vise_plugin_info_v1 info{};
-    --host.abi_minor;
+    host.abi_minor = 9;
     CHECK(vise_plugin_init(&host, &info) == VISE_ERR_ABI_MISMATCH);
-    ++host.abi_minor;
+    host.abi_minor = 10;
     for (auto capability : {"keyboard", "overlay_draw", "script_tick", "natives"}) {
         missing = capability;
         CHECK(vise_plugin_init(&host, &info) == VISE_ERR_NOT_SUPPORTED);
@@ -1207,6 +1207,7 @@ int main()
 
     host = make_host();
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    CHECK(info.abi_major == 1 && info.abi_minor == 10);
     CHECK(vise::view(info.name) == "Veyron" && tick && hud && key);
     CHECK(vise_plugin_init(&host, &info) == VISE_ERR_ALREADY_REGISTERED);
     pad = {1, veyron::Prompts::xbox, 0, 0, true, true};
